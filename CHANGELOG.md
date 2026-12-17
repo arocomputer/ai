@@ -1,6 +1,10 @@
-# Aro AI releases
+# Ai releases
 
 ## Unreleased
+
+### Improved
+
+- Ai has a new wordmark, a shorter quick start and a [guide](docs/usage.md) for working with model turns. The package name stays `@arocomputer/ai`.
 
 ## v0.1.0 · 2026-12-17
 

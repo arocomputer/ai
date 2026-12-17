@@ -1,6 +1,6 @@
-# Aro AI roadmap
+# Ai roadmap
 
-Aro AI should make a single model turn predictable across providers and
+Ai should make a single model turn predictable across providers and
 languages. An application supplies its transcript, credential, tools and time
 budget. It receives text, proposed calls, usage and a clear outcome. The
 application keeps the loop, permission checks, persistence and interface.
