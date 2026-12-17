@@ -41,6 +41,33 @@ For a repeatable check, use a reviewed snapshot like the
 and environment variable names as untrusted metadata. Choose trusted
 destinations and keys in your app. The provider determines account access.
 
+## Find matching models
+
+In the current source build, load the public catalog explicitly or pass
+a saved document to `parseCatalog`. The download has a 32 MiB limit and
+a 30-second default timeout. Supply your own `signal` to change the deadline.
+
+```ts
+import { listModels, loadCatalog } from "@arocomputer/ai"
+
+const catalog = await loadCatalog()
+const choices = listModels(catalog, {
+  provider: "google",
+  tools: true,
+  input: 6000,
+  output: 1024,
+})
+console.log(choices.map(model => model.id))
+```
+
+`input` is your estimate, including conversation history and tools. Ai checks
+any separate input limit, the output limit and room for both in the context
+window. Set `context` for a larger minimum window. You can also filter by
+`protocol`, `structured` and `reasoning`. Results exclude unsupported routes
+and models known to lack text output. Models requiring a resource-specific
+URL may be absent. Availability and billing depend on your provider.
+Selecting a model never sends a request.
+
 ## Estimate a turn
 
 Pass the catalog entry for the model that actually served the request
@@ -55,11 +82,18 @@ export function price(model: Model, turn: Response) {
 }
 ```
 
-The estimate uses flat USD rates per million text tokens. For example,
+The estimate uses USD rates per million text tokens. For example,
 1,000 uncached input tokens at $2 per million and 100 output tokens at
 $10 per million add up to $0.003. Cache reads and writes are already part
 of total input. Ai applies their separate rates where needed.
 
+In the current source build, `costBreakdown(model, turn)` returns
+`input`, `output`, `cacheRead`, `cacheWrite` and `total` in USD. For context
+tiers, Ai uses the highest threshold strictly exceeded by total input
+tokens, including cached tokens. The legacy 200k threshold applies only
+when the catalog supplies no tiers.
+
 A known free turn returns zero. Missing usage, missing applicable rates,
-tiered pricing and separate reasoning prices return `undefined`. Keep
-unknown prices visible and reconcile charges with the provider.
+unsupported tiers and distinct reasoning prices return `undefined`.
+Keep unknown prices visible. These estimates describe text tokens at
+catalog prices. Check your provider for plan credits, discounts and fees.

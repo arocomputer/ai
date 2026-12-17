@@ -11,8 +11,12 @@ It runs on Bun and Node.js 24+ with no runtime dependencies.
 | No API key | [Run the offline example](first.md#run-the-example) with Bun. |
 | An existing project | [Install Ai](install.md) and [stream a reply](first.md#stream-a-live-reply). |
 | A model running locally | [Connect to your server](providers.md#local-servers). |
+| A subscription | [Check which accounts your app can use](accounts.md). |
 | A working client | [Ask a follow-up](usage.md), [call a tool](tools.md) or [validate JSON](structured.md). |
 | A failed request | [Find the cause](errors.md) using the outcome or error code. |
+
+Follow [the source build instructions](install.md#try-the-source-build) for
+unreleased features, including [streaming iterators](stream.md).
 
 ## Where is my preview?
 

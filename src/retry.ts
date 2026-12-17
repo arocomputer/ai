@@ -10,8 +10,9 @@ const defaultPolicy: RetryPolicy = { budget: 60_000, slow: 20_000 }
 export function withRetries(
   p: Provider,
   onRetry?: (attempt: number, err: ProviderError) => void,
-  policy = defaultPolicy,
+  options: Partial<RetryPolicy> = {},
 ): Provider {
+  const policy = { ...defaultPolicy, ...options }
   const attempts = policy.maxAttempts ?? 4
   if (
     !Number.isSafeInteger(attempts) ||
@@ -21,7 +22,7 @@ export function withRetries(
     throw new RangeError("invalid retry policy")
   return {
     async complete(req) {
-      const start = Date.now()
+      const start = performance.now()
       let delivered = false
       const { onText } = req
       const input = { ...req }
@@ -32,7 +33,7 @@ export function withRetries(
         }
       for (let attempt = 1; ; attempt++) {
         req.signal?.throwIfAborted()
-        const began = Date.now()
+        const began = performance.now()
         try {
           return await p.complete(input)
         } catch (err) {
@@ -46,9 +47,16 @@ export function withRetries(
             throw err
           const wait =
             err.retryAfter !== undefined ? err.retryAfter * 1000 : Math.min(2 ** (attempt - 1) * 1000, 30_000)
-          if (Date.now() - began > policy.slow || Date.now() - start + wait > policy.budget) throw err
+          if (
+            performance.now() - began > policy.slow ||
+            performance.now() - start + wait > policy.budget ||
+            wait > 2_147_483_647
+          )
+            throw err
+          req.onRetry?.({ attempt, delayMs: wait, status: err.status, code: err.code })
           onRetry?.(attempt, err)
           await sleep(wait, req.signal)
+          if (performance.now() - start > policy.budget) throw err
         }
       }
     },

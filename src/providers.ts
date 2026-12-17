@@ -1,0 +1,50 @@
+import { endpoints } from "./catalog.ts"
+import type { Protocol } from "./turn.ts"
+
+const defaults = {
+  openai: [endpoints["@ai-sdk/openai"], "responses"],
+  chatgpt: [endpoints["@ai-sdk/openai"], "responses"],
+  anthropic: [endpoints["@ai-sdk/anthropic"], "anthropic"],
+  google: [endpoints["@ai-sdk/google"], "chat"],
+  openrouter: ["https://openrouter.ai/api/v1", "chat"],
+  "opencode-go": ["https://opencode.ai/inference/go/openai/v1", "chat"],
+  ollama: ["http://127.0.0.1:11434/v1", "chat"],
+  "ollama-cloud": ["https://ollama.com/v1", "chat"],
+  azure: ["", "responses"],
+  "amazon-bedrock": ["", "chat"],
+  custom: ["", "chat"],
+} as const
+
+export type ProviderName = keyof typeof defaults
+
+/** Resolve the trusted preset before requesting a key. Only custom and legacy routes accept arbitrary hosts. */
+export function destination(provider: ProviderName, url?: string, override?: Protocol) {
+  if (!Object.hasOwn(defaults, provider)) throw new Error("Unknown provider")
+  const [root, protocol] = defaults[provider]
+  if (provider === "opencode-go") {
+    const baseURL = override === "anthropic" ? "https://opencode.ai/inference/go/anthropic/v1" : root
+    if (url !== undefined && url.replace(/\/+$/, "") !== baseURL)
+      throw new Error("OpenCode Go requires its public endpoint for this protocol")
+    return { baseURL, protocol: override ?? protocol }
+  }
+  if (provider === "custom" || provider === "openai" || provider === "anthropic") {
+    if (!url && !root) throw new Error("A custom provider requires a base URL")
+    return { baseURL: url ?? root, protocol: override ?? protocol }
+  }
+  if (provider === "chatgpt" && ((url !== undefined && url !== root) || (override && override !== protocol)))
+    throw new Error("ChatGPT requires the public Responses endpoint")
+  const baseURL = (url ?? root).replace(/\/+$/, "")
+  if (provider === "azure") {
+    if (!/^https:\/\/[a-z0-9-]+\.openai\.azure\.com\/openai\/v1$/.test(baseURL))
+      throw new Error("Use the Azure resource URL ending in .openai.azure.com/openai/v1")
+  } else if (provider === "amazon-bedrock") {
+    if (
+      !/^https:\/\/(bedrock-runtime\.[a-z0-9-]+\.amazonaws\.com\/openai|bedrock-mantle\.[a-z0-9-]+\.api\.aws)\/v1$/.test(
+        baseURL,
+      )
+    )
+      throw new Error("Use a regional Bedrock Runtime or Mantle OpenAI endpoint")
+  } else if (baseURL !== root) throw new Error("Use the public " + provider + " endpoint")
+  if (override && override !== protocol) throw new Error("Unsupported protocol for " + provider)
+  return { baseURL, protocol }
+}

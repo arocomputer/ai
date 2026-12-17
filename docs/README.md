@@ -10,7 +10,9 @@ have a project, pick the task you need.
 
 ## Build with Ai
 
-- [Connect a provider](providers.md) — Use OpenAI, Anthropic or a local server.
+- [Connect a provider](providers.md) — Choose a hosted API or a local server.
+- [Connect an account](accounts.md) — Check plan access, usage and billing.
+- [Stream a reply](stream.md) — Display provisional text and handle cancellation.
 - [Continue a conversation](usage.md) — Send the context a follow-up question needs.
 - [Call a tool](tools.md) — Let the model ask your app for the current port.
 - [Validate JSON](structured.md) — Extract a port number from a log and reject invalid values.

@@ -1,5 +1,5 @@
 // Anthropic Messages replays signed thinking blocks and groups tool results into user turns.
-import { send, type Stream } from "./stream.ts"
+import { interrupted, send, type Stream } from "./stream.ts"
 import { result, invalid } from "./result.ts"
 import {
   ProviderError,
@@ -187,5 +187,5 @@ async function decode(events: Stream, onText?: (delta: string) => void): Promise
       }
     }
   }
-  invalid("the response stream ended before the response completed")
+  interrupted()
 }

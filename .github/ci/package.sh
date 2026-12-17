@@ -46,6 +46,8 @@ for runtime in node bun; do
   test "$("$runtime" examples/catalog.ts)" = "org/small responses 8192"
   test "$("$runtime" examples/structured.ts)" = "4173"
   test "$("$runtime" examples/tools.ts)" = "Preview port 4173"
+  test "$("$runtime" examples/stream.ts)" = 'Retrying after 503
+Preview port 4173'
   test "$("$runtime" examples/retry.ts)" = "Ready 2"
   test "$(echo hello | "$runtime" examples/bridge/turn.ts)" = "Offline echo hello"
   echo "Verified $archive with $runtime"

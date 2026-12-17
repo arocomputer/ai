@@ -78,5 +78,6 @@ the answer twice. A stream can fail after the first words arrive, so use
 the fragments for display and check the [outcome](usage.md#read-the-outcome)
 before acting on a reply.
 
+For a `for await` loop, see [Stream a reply](stream.md).
 To explain why the port changed, [ask a follow-up](usage.md). To use the
 port in your UI, [extract a number from the log](structured.md).

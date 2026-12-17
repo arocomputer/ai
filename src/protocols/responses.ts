@@ -1,5 +1,5 @@
 // Stateless Responses turns replay encrypted reasoning from the caller’s transcript.
-import { send, type Stream } from "./stream.ts"
+import { interrupted, send, type Stream } from "./stream.ts"
 import { result, invalid } from "./result.ts"
 import {
   ProviderError,
@@ -195,5 +195,5 @@ async function decode(
         )
     }
   }
-  throw new ProviderError("the response stream ended before the response completed")
+  interrupted()
 }
