@@ -1,5 +1,5 @@
 // Resolve a reviewed models.dev snapshot offline, including a nested model ID.
-import { find, parseCatalog } from "@arocomputer/ai"
+import { listModels, parseCatalog } from "@arocomputer/ai"
 
 const catalog = parseCatalog({
   gateway: {
@@ -17,6 +17,6 @@ const catalog = parseCatalog({
     },
   },
 })
-const model = find(catalog, "gateway/org/small")
-if (!model.tools || !model.context || model.context < 4096) throw new Error("Model cannot handle this task")
+const [model] = listModels(catalog, { provider: "gateway", tools: true, input: 4096, output: 1024 })
+if (!model) throw new Error("No compatible model")
 console.log(model.id, model.protocol, model.context)

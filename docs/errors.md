@@ -19,6 +19,11 @@ partial. Make a deliberate choice about starting over. The
 [retry helper](limits.md#retry-a-transient-failure) stops replaying a
 request as soon as it delivers text.
 
+A `ProviderError` with `stream_interrupted` means the connection closed
+before the expected terminal event. Check [first-byte and idle timeouts](limits.md#set-a-deadline)
+for stalled connections. If an iterator throws after displaying text,
+keep that text marked as partial.
+
 ## A tool call is missing
 
 Incomplete turns expose no calls. A duplicate call ID, malformed JSON

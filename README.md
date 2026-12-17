@@ -67,6 +67,14 @@ Here’s one possible reply.
 
 > Port 4173 was busy, so your preview is running at `http://localhost:4174`.
 
+## In the current source build
+
+[Iterate over replies](docs/stream.md), [validate a batch of tool calls](docs/tools.md#parse-a-typed-batch)
+or [filter models by capability and context](docs/catalog.md#find-matching-models).
+See [provider setup](docs/providers.md) and [account access](docs/accounts.md)
+for Gemini, OpenCode Go, OpenRouter, Ollama, Azure and Bedrock.
+These additions are unreleased. The example above works on npm 0.1.0.
+
 ## Build on it
 
 Switch [providers](docs/providers.md) with the same `complete` call, or

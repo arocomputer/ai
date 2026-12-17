@@ -19,6 +19,15 @@ npm install @arocomputer/ai
 The examples use `.mts` so Node treats each file as a TypeScript ES module,
 even in a CommonJS project.
 
+## Try the source build
+
+Streaming iterators, the additional provider presets, typed tools and
+catalog discovery are unreleased. To try them in a separate project,
+run `npm pack` in the [example checkout](first.md#run-the-example).
+Install the resulting archive in your project with
+`npm install /path/to/arocomputer-ai-0.1.0.tgz`, using its actual path.
+The workspace still uses the last published version number.
+
 ## Check the import
 
 Save this as `check.mts`.

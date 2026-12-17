@@ -1,14 +1,19 @@
 // Replay a complete tool round trip against a scripted Chat Completions endpoint.
-import { connect, type Message } from "@arocomputer/ai"
+import { connect, parseCalls, tool, type Message } from "@arocomputer/ai"
 import { events } from "./fixture.ts"
 
 const messages: Message[] = [{ role: "user", text: "Which port is the preview on?" }]
 const tools = [
-  {
+  tool({
     name: "preview_port",
     description: "Return the preview port",
     parameters: { type: "object", properties: {}, additionalProperties: false },
-  },
+    parse(value) {
+      if (!value || typeof value !== "object" || Object.keys(value).length)
+        throw new Error("Expected an empty object")
+      return {}
+    },
+  }),
 ]
 
 const client = connect({
@@ -31,9 +36,7 @@ const client = connect({
 
 const first = await client.complete({ messages, tools })
 if (first.incomplete || first.message.calls.length !== 1) throw new Error("Expected one complete call")
-const [call] = first.message.calls
-if (call.name !== "preview_port" || JSON.stringify(JSON.parse(call.arguments)) !== "{}")
-  throw new Error("Unexpected tool or arguments")
+const [call] = parseCalls(first.message.calls, tools)
 
 messages.push(first.message, { role: "tool", id: call.id, name: call.name, output: "4173" })
 const second = await client.complete({ messages, tools })

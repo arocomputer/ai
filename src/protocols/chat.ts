@@ -1,5 +1,6 @@
 // Chat Completions delivers tool calls in fragments keyed by index.
-import { send, type Stream } from "./stream.ts"
+import { endpoints } from "../catalog.ts"
+import { interrupted, send, type Stream } from "./stream.ts"
 import { result, invalid } from "./result.ts"
 import {
   ProviderError,
@@ -11,13 +12,14 @@ import {
 } from "../turn.ts"
 
 export function chat(endpoint: Endpoint): Provider {
+  const google = endpoint.baseURL.replace(/\/+$/, "") === endpoints["@ai-sdk/google"]
   return {
     async complete(req) {
       const body: Record<string, unknown> = {
         model: req.model,
         messages: [
           ...(req.instructions ? [{ role: "system", content: req.instructions }] : []),
-          ...req.messages.map(encode),
+          ...req.messages.map((message) => encode(message, google)),
         ],
         stream: true,
         stream_options: { include_usage: true },
@@ -40,19 +42,33 @@ export function chat(endpoint: Endpoint): Provider {
         (key) => ({ authorization: `Bearer ${key}` }),
         req,
         body,
-        decode,
+        (events, onText) => decode(events, onText, google),
       )
     },
   }
 }
 
-function encode(m: Message): unknown {
+function encode(m: Message, google: boolean): unknown {
   switch (m.role) {
     case "user":
       return { role: "user", content: m.text }
     case "tool":
       return { role: "tool", tool_call_id: m.id, content: m.output }
-    case "assistant":
+    case "assistant": {
+      const signatures = new Map<string, string>()
+      if (google && m.native?.protocol === "chat") {
+        for (const item of m.native.items) {
+          if (
+            item &&
+            typeof item === "object" &&
+            "id" in item &&
+            typeof item.id === "string" &&
+            "signature" in item &&
+            typeof item.signature === "string"
+          )
+            signatures.set(item.id, item.signature)
+        }
+      }
       return {
         role: "assistant",
         content: m.text || null,
@@ -61,15 +77,24 @@ function encode(m: Message): unknown {
               tool_calls: m.calls.map((c) => ({
                 id: c.id,
                 type: "function",
+                ...(signatures.has(c.id)
+                  ? { extra_content: { google: { thought_signature: signatures.get(c.id) } } }
+                  : {}),
                 function: { name: c.name, arguments: c.arguments },
               })),
             }
           : {}),
       }
+    }
   }
 }
 
-async function decode(events: Stream, onText?: (delta: string) => void): Promise<Response> {
+async function decode(
+  events: Stream,
+  onText: ((delta: string) => void) | undefined,
+  google: boolean,
+): Promise<Response> {
+  const signatures = new Map<number, string>()
   let text = ""
   const parts: { id: string; name: string; arguments: string }[] = []
   let finish = ""
@@ -102,10 +127,22 @@ async function decode(events: Stream, onText?: (delta: string) => void): Promise
       text += delta.content
       onText?.(delta.content)
     }
+    if (delta.tool_calls != null && !Array.isArray(delta.tool_calls)) invalid("invalid tool fragments")
     for (const t of delta.tool_calls ?? []) {
+      if (!t || typeof t !== "object") invalid("invalid tool fragment")
       const i = t.index ?? parts.length
       if (!Number.isSafeInteger(i) || i < 0 || i > 4095) throw new ProviderError("invalid tool index", 200)
       const p = (parts[i] ??= { id: "", name: "", arguments: "" })
+      const signature = t.extra_content?.google?.thought_signature
+      if (google && signature != null) {
+        if (
+          typeof signature !== "string" ||
+          !signature ||
+          (signatures.has(i) && signatures.get(i) !== signature)
+        )
+          invalid("invalid tool signature")
+        signatures.set(i, signature)
+      }
       if (t.type && t.type !== "function") invalid("unsupported tool call type")
       if (t.id && p.id && t.id !== p.id) invalid("conflicting tool call IDs")
       if (t.id) p.id = t.id
@@ -119,7 +156,7 @@ async function decode(events: Stream, onText?: (delta: string) => void): Promise
     }
     if (choice.finish_reason) finish = choice.finish_reason
   }
-  if (!finish) invalid("the response stream ended before the response completed")
+  if (!finish) interrupted()
   if (!["stop", "tool_calls", "length", "content_filter"].includes(finish))
     invalid("unknown Chat finish reason")
   const calls: Call[] = parts.filter(Boolean)
@@ -128,6 +165,12 @@ async function decode(events: Stream, onText?: (delta: string) => void): Promise
   return result({
     text,
     calls,
+    native: signatures.size
+      ? {
+          protocol: "chat",
+          items: Array.from(signatures, ([i, signature]) => ({ id: calls[i].id, signature })),
+        }
+      : undefined,
     stop: finish,
     input,
     output,

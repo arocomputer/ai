@@ -2,13 +2,24 @@
 
 ## Unreleased
 
-A new look and a hands-on guide
+Streaming, model discovery and more ways to connect
+
+### New
+
+- [Stream a reply](docs/stream.md) with an async iterator. Set deadlines and retry limits directly on the client.
+- [Parse tool calls](docs/tools.md#parse-a-typed-batch) with typed validators before deciding what can run.
+- [Filter models](docs/catalog.md#find-matching-models) by capability and token limits. Inspect cost components and context tiers.
+- [Connect accounts](docs/accounts.md) with OpenCode Go keys, Ollama Cloud keys or OpenRouter PKCE. Use Gemini, local Ollama, Azure OpenAI and Amazon Bedrock through compatible endpoints.
 
 ### Improved
 
 - Follow a preview server example from a [first request](docs/first.md) through tool calls and structured answers.
 - [Choose a guide](docs/overview.md#choose-a-starting-point) for your setup, from an offline example to a local server.
 - Use the new Ai wordmark. The package name stays `@arocomputer/ai`.
+
+### Fixed
+
+- Handle premature stream endings consistently across providers. Stop automatic retries after delivering text.
 
 ## v0.1.0 · 2026-12-17
 

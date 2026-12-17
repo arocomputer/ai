@@ -8,8 +8,20 @@ You can reuse the client across conversations.
 | --- | --- | --- |
 | `openai` | Responses | OpenAI API key |
 | `anthropic` | Messages | Anthropic API key |
+| `google` | Chat Completions | [Gemini API key](https://ai.google.dev/gemini-api/docs/openai) |
+| `openrouter` | Chat Completions | API key or [user sign-in](accounts.md#sign-in-with-openrouter) |
+| `opencode-go` | Chat Completions | [Go key, user agent and session](accounts.md#use-opencode-go) |
+| `ollama` | Chat Completions | Local server at `127.0.0.1:11434`, usually `apiKey: ""` |
+| `ollama-cloud` | Chat Completions | [Ollama Cloud key](accounts.md#use-ollama-cloud) |
+| `azure` | Responses | Resource URL, deployment name and Azure API key |
+| `amazon-bedrock` | Chat Completions | Regional URL and Bedrock API key |
 | `custom` | Chat Completions | Trusted `baseURL` and key, or `""` for a server that needs none |
 | `chatgpt` | Responses | Eligible plan token and an app-specific `namespace` |
+
+The additional presets beyond OpenAI, Anthropic, ChatGPT and custom
+servers require the current source build. Check [account access](accounts.md)
+before using a subscription. Each preset uses the provider’s compatible
+endpoint. Model features can differ from its native API.
 
 ## OpenAI and Anthropic
 
@@ -64,6 +76,21 @@ Run `bun local.mts` or `node local.mts`. You should see a short explanation
 of what a preview server does. If the server returns a 404, check the API
 root and protocol. The default for `custom` is `"chat"`. Use `"responses"`
 or `"anthropic"` for servers that implement those protocols.
+
+## Azure and Bedrock
+
+For [Azure OpenAI](https://learn.microsoft.com/en-us/azure/ai-foundry/openai/api-version-lifecycle),
+set `baseURL` to `https://RESOURCE.openai.azure.com/openai/v1` with your
+resource name. Set `model` to the deployment name.
+
+For [Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-chat-completions.html),
+use `https://bedrock-runtime.REGION.amazonaws.com/openai/v1` or
+`https://bedrock-mantle.REGION.api.aws/v1` with your region. Choose a model
+that supports streaming Chat Completions on that endpoint. This preset
+uses a Bedrock bearer key. AWS SigV4 signing is outside its scope.
+
+The presets check the URL format. Verify your own resource and region
+before supplying a key. For a different compatible gateway use `custom`.
 
 ## Renew a credential
 

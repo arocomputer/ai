@@ -64,6 +64,44 @@ The example accepts one tool call followed by a text answer. If the model
 answers immediately or requests another call, the example stops with an
 error. Both requests share a 30-second deadline.
 
+## Parse a typed batch
+
+In the current source build, define a parser alongside the schema. The
+schema tells the model what to send. Your synchronous parser checks the
+actual value and determines the TypeScript type of `args`.
+
+```ts
+import { tool, parseCalls, type Call } from "@arocomputer/ai"
+
+const lookup = tool({
+  name: "preview_port",
+  description: "Read a project’s preview port.",
+  parameters: {
+    type: "object",
+    properties: { project: { type: "string" } },
+    required: ["project"],
+    additionalProperties: false,
+  },
+  parse(value) {
+    if (!value || typeof value !== "object" || Object.keys(value).length !== 1 ||
+        !("project" in value) || typeof value.project !== "string" || !value.project.trim())
+      throw new Error("Expected a project name")
+    return value.project
+  },
+})
+
+export function projects(calls: Call[]) {
+  return parseCalls(calls, [lookup]).map(call => call.args)
+}
+```
+
+Pass `tools: [lookup]` to `complete`. For a tools outcome, pass
+`turn.message.calls` to `projects`. The result is a string array.
+`parseCalls` throws on duplicate JSON keys, duplicate call IDs, unknown
+tools or parser errors. Keep parsers free of side effects. Authorize each
+project before running any tool. The [offline example](../examples/tools.ts)
+uses the same helpers with a tool that takes no arguments.
+
 ## Decide what can run
 
 Ai checks the entire batch for valid identities, unique call IDs and

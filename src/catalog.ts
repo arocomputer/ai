@@ -1,5 +1,6 @@
-// Resolve models.dev metadata without making a network request or reading credentials.
+// Resolve local models.dev snapshots or explicitly load the public catalog.
 
+import { readJSON, type FetchOptions } from "./json.ts"
 import type { Protocol, Response } from "./turn.ts"
 
 export const source = "https://models.dev/api.json"
@@ -16,23 +17,27 @@ type Entry = {
   models: Record<string, ModelEntry>
 }
 
-type Prices = {
+type Rates = {
   input?: number
   output?: number
   cache_read?: number
   cache_write?: number
+  reasoning?: number
+}
+
+type Prices = Rates & {
   tiers?: unknown
   context_over_200k?: unknown
-  reasoning?: number
 }
 
 type ModelEntry = {
   id: string
   name: string
+  modalities?: { output?: string[] }
   tool_call?: boolean
   structured_output?: boolean
   reasoning?: boolean
-  limit?: { context?: number; output?: number }
+  limit?: { context?: number; input?: number; output?: number }
   cost?: Prices
   provider?: { npm?: string; api?: string }
 }
@@ -46,6 +51,7 @@ export type Model = {
   /** Environment variables that may hold the provider's credential, in order. */
   env: string[]
   context?: number
+  input?: number
   output?: number
   cost?: Prices
   tools?: boolean
@@ -55,6 +61,7 @@ export type Model = {
 
 /** Fallback URLs for models.dev entries that only specify the SDK. */
 export const endpoints: Record<string, string> = {
+  "@ai-sdk/google": "https://generativelanguage.googleapis.com/v1beta/openai",
   "@ai-sdk/openai": "https://api.openai.com/v1",
   "@ai-sdk/anthropic": "https://api.anthropic.com/v1",
   "@ai-sdk/xai": "https://api.x.ai/v1",
@@ -88,6 +95,11 @@ function numbers(value: unknown, keys: string[], integer = false) {
   })
 }
 
+/** Fetch only the public catalog. Pass stored snapshots directly to parseCatalog instead. */
+export async function loadCatalog(options: FetchOptions = {}): Promise<Catalog> {
+  return parseCatalog(await readJSON(source, options, {}, 32 << 20))
+}
+
 /** Validate a models.dev document from a caller-selected source. */
 export function parseCatalog(value: unknown): Catalog {
   if (!record(value)) throw new Error("invalid model catalog")
@@ -109,8 +121,13 @@ export function parseCatalog(value: unknown): Catalog {
         [model.tool_call, model.reasoning, model.structured_output].some(
           (v) => v !== undefined && typeof v !== "boolean",
         ) ||
+        (model.modalities !== undefined &&
+          (!record(model.modalities) ||
+            (model.modalities.output !== undefined &&
+              (!Array.isArray(model.modalities.output) ||
+                model.modalities.output.some((v) => typeof v !== "string"))))) ||
         (model.provider !== undefined && (!record(model.provider) || !route(model.provider))) ||
-        !numbers(model.limit, ["context", "output"], true) ||
+        !numbers(model.limit, ["context", "input", "output"], true) ||
         !numbers(model.cost, ["input", "output", "cache_read", "cache_write", "reasoning"])
       )
         throw new Error("invalid catalog model")
@@ -127,24 +144,28 @@ export function find(catalog: Catalog, name: string): Model {
   if (slash <= 0 || !mid) throw new Error("expected provider/model")
   const p = Object.hasOwn(catalog, pid) && catalog[pid]
   if (!p || !Object.hasOwn(p.models, mid)) throw new Error(`no model ${name} in the catalog`)
-  const m = p.models[mid]
+  const model = resolve(p, p.models[mid])
+  if (!model) throw new Error(name + " needs an unsupported provider SDK or endpoint")
+  return model
+}
+
+function resolve(p: Entry, m: ModelEntry): Model | undefined {
   const npm = m.provider?.npm ?? p.npm ?? ""
-  const baseURL = (m.provider?.api ?? p.api ?? (Object.hasOwn(endpoints, npm) ? endpoints[npm] : "")).replace(
-    /\/+$/,
-    "",
-  )
+  const google = p.id === "google" && npm === "@ai-sdk/google" && !m.provider?.api && !p.api
+  const fallback = Object.hasOwn(endpoints, npm) ? endpoints[npm] : ""
+  const baseURL = (m.provider?.api ?? p.api ?? fallback).replace(/\/+$/, "")
   const protocol: Protocol =
     npm === "@ai-sdk/openai" ? "responses" : npm === "@ai-sdk/anthropic" ? "anthropic" : "chat"
-  if (unsupportedSDK.test(npm) || !baseURL)
-    throw new Error(`${name} needs ${npm || "an SDK"}, which is unsupported`)
+  if ((!google && unsupportedSDK.test(npm)) || !baseURL) return
   return {
-    provider: pid,
-    id: mid,
+    provider: p.id,
+    id: m.id,
     name: m.name,
     protocol,
     baseURL,
     env: p.env ?? [],
     context: m.limit?.context,
+    input: m.limit?.input,
     output: m.limit?.output,
     ...(m.cost ? { cost: m.cost } : {}),
     tools: m.tool_call,
@@ -153,18 +174,49 @@ export function find(catalog: Catalog, name: string): Model {
   }
 }
 
+export type Requirements = {
+  tools?: boolean
+  structured?: boolean
+  reasoning?: boolean
+  context?: number
+  input?: number
+  output?: number
+}
+
+/** Discover usable catalog routes. No credentials, model selection or network requests. */
+export function listModels(
+  catalog: Catalog,
+  filter: Requirements & { provider?: string; protocol?: Protocol } = {},
+): Model[] {
+  const matches: Model[] = []
+  for (const p of Object.values(catalog)) {
+    if (filter.provider && p.id !== filter.provider) continue
+    for (const entry of Object.values(p.models)) {
+      if (entry.modalities?.output && !entry.modalities.output.includes("text")) continue
+      const model = resolve(p, entry)
+      if (!model || (filter.protocol && model.protocol !== filter.protocol)) continue
+      if (!unsupported(model, filter).length) matches.push(model)
+    }
+  }
+  return matches
+}
+
 /** Explain unmet requirements without selecting another provider or route. */
-export function unsupported(
-  model: Model,
-  needs: { tools?: boolean; structured?: boolean; context?: number; output?: number },
-) {
+export function unsupported(model: Model, needs: Requirements) {
   const reasons: string[] = []
-  for (const key of ["tools", "structured"] as const)
+  for (const key of ["tools", "structured", "reasoning"] as const)
     if (needs[key] && !model[key]) reasons.push(key + (model[key] === false ? " unsupported" : " unknown"))
+  for (const n of [needs.input, needs.context, needs.output])
+    if (n !== undefined && (!Number.isSafeInteger(n) || n < 1))
+      throw new RangeError("invalid token requirement")
+  if (needs.input && model.input !== undefined && model.input < needs.input)
+    reasons.push("input limit " + model.input + " below " + needs.input)
+  const combined = needs.input === undefined ? 0 : needs.input + (needs.output ?? 0)
+  if (!Number.isSafeInteger(combined)) throw new RangeError("invalid combined context")
+  const context = Math.max(combined, needs.context ?? 0) || undefined
   for (const key of ["context", "output"] as const) {
-    const requested = needs[key]
+    const requested = key === "context" ? context : needs.output
     if (requested === undefined) continue
-    if (!Number.isSafeInteger(requested) || requested < 1) throw new RangeError("invalid token requirement")
     const limit = model[key]
     if (!limit) reasons.push(key + " limit unknown")
     else if (limit < requested) reasons.push(key + " limit " + limit + " below " + requested)
@@ -172,20 +224,57 @@ export function unsupported(
   return reasons
 }
 
-/** Estimate a flat USD text-token charge. Unreported counts or ambiguous rates have no estimate. */
-export function estimateCost(model: Model, turn: Pick<Response, "usage" | "usageKnown">): number | undefined {
-  const price = model.cost
-  if (!turn.usageKnown || !price || price.tiers || price.context_over_200k || price.reasoning != null) return
+function ratesFor(price: Prices, input: number): Rates | undefined {
+  if (price.reasoning != null && price.reasoning !== price.output) return
+  let rates: Rates = price
+  let threshold = 0
+  if (price.tiers !== undefined) {
+    if (!Array.isArray(price.tiers) || !price.tiers.length) return
+    const seen = new Set<number>()
+    for (const tier of price.tiers) {
+      if (!record(tier) || !record(tier.tier) || tier.tier.type !== "context") return
+      const size = tier.tier.size
+      if (typeof size !== "number" || !Number.isSafeInteger(size) || size < 1 || seen.has(size)) return
+      seen.add(size)
+      if (input > size && size > threshold) {
+        threshold = size
+        rates = tier
+      }
+    }
+  } else if (input > 200_000 && price.context_over_200k !== undefined) {
+    if (!record(price.context_over_200k)) return
+    rates = price.context_over_200k
+  }
+  if (rates.reasoning != null && rates.reasoning !== rates.output) return
+  return rates
+}
+
+/** Estimate the text-token components in USD. Unknown usage or rates have no estimate. */
+export function costBreakdown(model: Model, turn: Pick<Response, "usage" | "usageKnown">) {
+  if (!turn.usageKnown || !model.cost) return
   const { input, output, cached, cacheWrite = 0 } = turn.usage
+  if (![input, output, cached, cacheWrite].every((n) => Number.isSafeInteger(n) && n >= 0)) return
+  const price = ratesFor(model.cost, input)
+  if (!price) return
   const amounts = [input - cached - cacheWrite, output, cached, cacheWrite]
   const rates = [price.input, price.output, price.cache_read, price.cache_write]
-  let total = 0
+  const costs: number[] = []
   for (const [i, n] of amounts.entries()) {
-    if (!Number.isSafeInteger(n) || n < 0) return
-    if (n === 0) continue
     const rate = rates[i]
-    if (rate == null || !Number.isFinite(rate) || rate < 0) return
-    total += n * rate
+    if (n < 0 || (n && (rate == null || !Number.isFinite(rate) || rate < 0))) return
+    costs.push(n ? n * rate! : 0)
   }
-  return Number.isFinite(total) ? total / 1_000_000 : undefined
+  const total = costs.reduce((sum, value) => sum + value, 0)
+  if (!Number.isFinite(total)) return
+  return {
+    input: costs[0] / 1e6,
+    output: costs[1] / 1e6,
+    cacheRead: costs[2] / 1e6,
+    cacheWrite: costs[3] / 1e6,
+    total: total / 1e6,
+  }
+}
+
+export function estimateCost(model: Model, turn: Pick<Response, "usage" | "usageKnown">): number | undefined {
+  return costBreakdown(model, turn)?.total
 }

@@ -21,6 +21,10 @@ rewriting Git history cannot invalidate a token.
   authorize every operation in the application.
 - Applications own ChatGPT registration and token storage. Keep refreshes
   serialized, use a private store and clear tokens on sign-out.
+- Use only provider-approved account flows. Keep OpenRouter PKCE attempts
+  per user and treat callback URLs, authorization codes, API keys and usage
+  details as private. Revoke issued keys at the provider. A catalog result
+  does not confer an account entitlement.
 - Error messages may contain provider-supplied text. Redact them before logging
   or sharing reports.
 
