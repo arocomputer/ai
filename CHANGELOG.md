@@ -20,6 +20,9 @@ Streaming, model discovery and more ways to connect
 ### Fixed
 
 - Handle premature stream endings consistently across providers. Stop automatic retries after delivering text.
+- Stream initial Messages text and reject missing blocks, malformed text and conflicting completion data before exposing tool calls.
+- Reject duplicate keys in structured answers before calling the application parser.
+- Count CRLF bytes in event limits and use normal backoff for malformed numeric `Retry-After` values.
 
 ## v0.1.0 · 2026-12-17
 

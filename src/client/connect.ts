@@ -4,6 +4,7 @@ import { responses } from "../protocols/responses.ts"
 import { destination, endpoints, type ProviderName } from "../providers/endpoints.ts"
 import { deadline, duration } from "../transport/deadline.ts"
 import type { Endpoint, Protocol, Provider, Response, Turn } from "../turn.ts"
+import { parseUnique } from "./parse.ts"
 import { withRetries } from "./retry.ts"
 import { streamTurn } from "./stream.ts"
 
@@ -92,7 +93,7 @@ export function connect(settings: Connection) {
         throw new Error("Expected a complete JSON answer, received " + response.outcome)
       let value: unknown
       try {
-        value = JSON.parse(response.message.text)
+        value = parseUnique(response.message.text)
       } catch {
         throw new Error("Invalid JSON answer")
       }
