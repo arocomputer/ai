@@ -16,6 +16,8 @@
     "build": "tsc -p build.json",
     "check": "tsc",
     "test": "node --test 'test/*.test.ts' && bun test ./test/",
+    "verify": "npm run build && sh .github/ci/package.sh",
+    "bridge": "npm run build && sh .github/ci/bridge.sh",
     "prepack": "npm run build"
   },
   "publishConfig": { "access": "public" },

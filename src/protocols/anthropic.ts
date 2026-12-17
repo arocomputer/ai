@@ -20,7 +20,7 @@ export function anthropic(endpoint: Endpoint): Provider {
       const budget = req.effort ? budgets[req.effort] : undefined
       const body: Record<string, unknown> = {
         model: req.model,
-        max_tokens: Math.max(req.maxOutput ?? 32000, (budget ?? 0) + 4096),
+        max_tokens: budget ? Math.max(req.maxOutput ?? 32000, budget + 4096) : (req.maxOutput ?? 32000),
         stream: true,
         messages: encode(req.messages),
       }

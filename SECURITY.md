@@ -1,0 +1,26 @@
+# Security
+
+Report vulnerabilities privately to **security@aro.computer**. Include the
+package version or commit, runtime, affected protocol, expected behavior and
+a minimal reproduction with synthetic data. Never include keys, OAuth callback
+URLs, signed or encrypted reasoning, model transcripts or private source.
+
+If a credential was exposed, revoke it with its issuer. Removing a post or
+rewriting Git history cannot invalidate a token.
+
+## Trust boundaries
+
+- The application chooses a trusted endpoint and credential. Check models.dev
+  metadata against your own allowed destinations before supplying a key.
+- A custom fetch implementation can see credentials and content. Treat it as
+  trusted application code and enforce redirect, timeout and byte limits there.
+- Provider replies, text deltas and proposed tool arguments are untrusted.
+  Wait for a complete turn, check its outcome, validate each argument and
+  authorize every operation in the application.
+- Applications own ChatGPT registration and token storage. Keep refreshes
+  serialized, use a private store and clear tokens on sign-out.
+- Error messages may contain provider-supplied text. Redact them before logging
+  or sharing reports.
+
+The library is pre-release. Include the exact Git commit when reporting an
+issue with a snapshot.

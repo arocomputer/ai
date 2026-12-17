@@ -1,0 +1,22 @@
+name: Feature request
+description: Propose a capability for a client or a language you use.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is your application trying to do?
+      description: Include your language and provider, and describe the workaround you use today.
+    validations:
+      required: true
+  - type: textarea
+    id: contract
+    attributes:
+      label: What should a successful turn look like?
+      description: A short calling example, expected result, or provider specification helps. Use synthetic data.
+    validations:
+      required: true
+  - type: textarea
+    id: failure
+    attributes:
+      label: What should happen on failure or cancellation?

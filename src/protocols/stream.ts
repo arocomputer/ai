@@ -9,6 +9,8 @@ export async function send(
   req: Request,
   body: object,
 ): Promise<globalThis.Response> {
+  if (req.maxOutput !== undefined && (!Number.isSafeInteger(req.maxOutput) || req.maxOutput < 1))
+    throw new RangeError("maxOutput must be a positive integer")
   const headers = async (renew: boolean) => {
     const key = typeof endpoint.key === "string" ? endpoint.key : await endpoint.key(renew)
     return { ...(key ? auth(key) : {}), ...identity(req, endpoint.userAgent) }

@@ -19,6 +19,8 @@ export function responses(endpoint: Endpoint, reasoning = false, namespace?: str
         stream: true,
         store: false,
       }
+      // Namespaced plan requests keep their provider-managed output budget.
+      if (!namespace && req.maxOutput !== undefined) body.max_output_tokens = req.maxOutput
       if (req.instructions) body.instructions = req.instructions
       if (reasoning) body.include = ["reasoning.encrypted_content"]
       if (req.effort) body.reasoning = { effort: req.effort }

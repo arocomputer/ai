@@ -1,0 +1,17 @@
+{
+  "request": {
+    "model": "fixture",
+    "maxOutput": 128,
+    "messages": [{"role":"user","text":"Say hello, then look up item 7."}],
+    "tools": [{
+      "name":"lookup",
+      "description":"Look up one item",
+      "parameters":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}
+    }]
+  },
+  "expected": {
+    "text":"Hi 🌍",
+    "calls":[{"id":"a","name":"lookup","arguments":"{\"id\":7}"}],
+    "usage":{"input":10,"output":3,"cached":2}
+  }
+}
