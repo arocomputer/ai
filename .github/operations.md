@@ -38,6 +38,13 @@ Dependabot alerts and security updates enabled. The scheduled dependency groups
 are in [dependabot.yml](dependabot.yml). See [SECURITY.md](../SECURITY.md)
 for private reports.
 
+## Publishing guides
+
+[Publish docs](workflows/docs.yml) asks the site to sync when a push to
+`main` changes `docs/` or `CHANGELOG.md`. The `Automations` environment
+allows only `main` and supplies the bot's `BOT_TOKEN` for the dispatch.
+For a missed update, run **Sync docs** in [the site repository](https://github.com/arocomputer/www/actions/workflows/sync.yml).
+
 ## Releases
 
 1. Ask the owner which version to prepare. Use the exact approved number in
