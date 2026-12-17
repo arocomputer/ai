@@ -4,7 +4,7 @@ Stream a model turn from TypeScript on Bun or Node.js 24+. Send messages and too
 definitions, receive text, usage and proposed calls. Your application chooses
 what to execute and when to stop. No runtime dependencies or Aro account.
 
-[Examples](examples/README.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[Examples](examples/README.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 ## Try it offline
 
@@ -23,21 +23,15 @@ can run a text turn through Node. Native clients are [planned](ROADMAP.md#langua
 
 ## Install
 
-Install the compiled 0.1.0 snapshot directly from this repository with Bun or npm.
-Both commands pin the same tested build, including the stream limits, structured
-answers and outcome handling described below.
+Install [@arocomputer/ai](https://www.npmjs.com/package/@arocomputer/ai) from npm.
 
 ```sh
-bun add https://codeload.github.com/arocomputer/ai/tar.gz/a722b6c4c8106ae66f7b257209077dfb0f8ce067
+bun add @arocomputer/ai
 # or
-npm install https://codeload.github.com/arocomputer/ai/tar.gz/a722b6c4c8106ae66f7b257209077dfb0f8ce067
+npm install @arocomputer/ai
 ```
 
-Once published, use `bun add @arocomputer/ai` or `npm install @arocomputer/ai`.
-
-From a checkout, run `bun install --frozen-lockfile` and `npm pack` to build a
-local installable tarball. Run `npm run check` and `npm test` to check the source
-and exercise offline fixtures in both runtimes.
+See [Contributing](CONTRIBUTING.md) to build and verify a local tarball.
 
 ## Stream a turn
 

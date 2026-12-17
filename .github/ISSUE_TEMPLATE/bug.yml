@@ -5,13 +5,13 @@ body:
   - type: markdown
     attributes:
       value: |
-        This form is public. Use [private reporting](https://github.com/arocomputer/ai/blob/main/SECURITY.md) for vulnerabilities.
+        This form is public. Use [private reporting](https://github.com/arocomputer/ai/security/advisories/new) for vulnerabilities.
         Replace all tokens, callback URLs, prompts, and private data with synthetic values.
   - type: input
     id: environment
     attributes:
       label: Package version or commit, runtime version, and OS
-      placeholder: "0.1.0 snapshot, Node 24, Linux arm64"
+      placeholder: "0.1.0, Node 24, Linux arm64"
     validations:
       required: true
   - type: dropdown

@@ -1,6 +1,7 @@
 # Contributing to Aro AI
 
-Use Node.js 24 or newer and Bun 1.4.5. From a clean checkout run
+Use Node.js 24 or newer and the Bun version in [.bun-version](.bun-version).
+From a clean checkout run
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts
@@ -26,16 +27,12 @@ when behavior should match across languages. Keep wire inputs and replay expecta
 Exercise runtime-specific behavior in TypeScript. Test at least one failure that could otherwise look
 like a complete turn. Avoid account access, paid calls and private transcripts.
 
-## Before release
+## Pull requests and releases
 
-Compare the package contents with the previous snapshot. Verify import paths,
-declarations, LICENSE and NOTICE using `npm pack --dry-run`. Run the consumer
-checks against the exact revision and record any compatibility changes in the
-PR. Publishing is a separate maintainer decision. CI has read-only repository
-access and does not publish packages.
+Use a descriptive branch from main and open a PR. Add a note under Unreleased
+in [CHANGELOG.md](CHANGELOG.md) for user-visible changes and update examples
+when the public contract changes. Leave version selection to the owner.
 
-For GitHub installs, build on a separate snapshot branch. Include the tested
-`dist` and use `.gitattributes` there to limit archives to the files in the
-npm tarball. Compare the extracted archive from codeload with the unpacked
-tarball before pinning. Go walks `node_modules` during `go list ./...`, so a
-source archive containing the Go bridge can break a consumer's build.
+For infrastructure changes run `npm run lint` with actionlint, ShellCheck and
+jq installed. [Repository operations](.github/README.md) covers branch and
+tag rules, required checks and the owner-approved release procedure.
