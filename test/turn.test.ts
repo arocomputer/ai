@@ -2,17 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { connect, type Endpoint } from "../src/index.ts"
-
-/** Emit one byte at a time, including across multi-byte characters. */
-function stream(...events: object[]): Response {
-  const data = events.map((e) => `data: ${JSON.stringify(e)}\r\n\r\n`).join("")
-  return new Response(new ReadableStream({
-    start(controller) {
-      for (const byte of new TextEncoder().encode(data)) controller.enqueue(Uint8Array.of(byte))
-      controller.close()
-    },
-  }))
-}
+import { stream } from "./stream.ts"
 
 const input = { messages: [{ role: "user" as const, text: "hello" }] }
 const item = { type: "function_call", name: "demo.read", call_id: "one", arguments: '{"path":"x"}' }
@@ -25,18 +15,25 @@ test("Responses replays native calls and their matching tool results without sto
   }
   const client = connect({ provider: "chatgpt", apiKey: "test", namespace: "demo", model: "m", fetch })
   const tools = [{ name: "read", description: "Read", parameters: { type: "object" } }]
-  const r = await client.complete({ ...input, tools })
+  const r = await client.complete({ ...input, tools, maxOutput: 128 })
   assert.equal(r.message.calls[0].name, "read")
   assert.equal(r.usage.input, 8)
   await client.complete({ tools, messages: [...input.messages, r.message, { role: "tool", id: "one", name: "read", output: "ok" }] })
   assert.equal(history[0].store, false)
+  assert.equal(history[0].max_output_tokens, undefined)
   assert.equal(history[0].tools[0].name, "demo")
   assert.deepEqual(history[1].input.slice(1), [item, { type: "function_call_output", call_id: "one", output: "ok" }])
 })
 
-test("a disconnected stream cannot authorize a tool call", async () => {
-  const client = connect({ provider: "openai", model: "m", apiKey: "", fetch: async () => stream({ type: "response.output_item.done", item }) })
-  await assert.rejects(client.complete(input), /ended before/)
+test("invalid output budgets fail before requesting credentials", async () => {
+  const client = connect({
+    provider: "openai",
+    model: "fixture",
+    apiKey: async () => assert.fail("requested credentials"),
+    fetch: async () => assert.fail("sent a request"),
+  })
+  for (const maxOutput of [0, -1, 0.5, Number.NaN])
+    await assert.rejects(client.complete({ ...input, maxOutput }), /maxOutput/)
 })
 
 test("Chat Completions joins tool fragments and streams UTF-8 text", async () => {

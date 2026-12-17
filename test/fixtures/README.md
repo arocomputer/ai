@@ -1,0 +1,19 @@
+# One turn in three protocols
+
+These synthetic inputs are shared test data for any implementation. No account,
+model access or particular programming language is required.
+
+1. Read `request` in [contract.json](contract.json). Use the model and protocol
+   for the client and a fake HTTP endpoint rooted at `https://example.invalid/v1`.
+2. For each row of [turns.json](turns.json), check the request path and the
+   field named by `limit` against the requested output token budget.
+3. Send each event as UTF-8 JSON prefixed with `data: ` and followed by two CRLF
+   sequences. Split the stream across byte boundaries, including inside the emoji.
+4. Compare concatenated deltas, final text, ordered calls and token counts with
+   `expected`. Compare arguments as strings. Cached input is part of total input.
+   Provider-specific replay data is deliberately outside this comparison.
+5. Repeat without the final event. The turn must fail even though the tool call
+   looks complete. No call may be executed.
+
+See [the TypeScript runner](../contract.test.ts). A future client should run
+these files directly and add fixtures for each newly supported behavior.

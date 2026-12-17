@@ -1,0 +1,12 @@
+/** Emit one byte at a time, including across multi-byte characters. */
+export function stream(...events: object[]): Response {
+  const data = events.map((e) => `data: ${JSON.stringify(e)}\r\n\r\n`).join("")
+  return new Response(
+    new ReadableStream({
+      start(controller) {
+        for (const byte of new TextEncoder().encode(data)) controller.enqueue(Uint8Array.of(byte))
+        controller.close()
+      },
+    }),
+  )
+}

@@ -14,12 +14,14 @@ conversation history, tool execution and the decision to continue.
 | Adjust opt-in retries | `src/retry.ts` |
 | Resolve models.dev metadata | `src/catalog.ts` |
 | Work on ChatGPT sign-in | `src/chatgpt.ts` |
-| Check a public example | `examples/` and [README](README.md) |
+| Check a public example | [Examples](examples/README.md) |
+| Compare protocol behavior | [Portable fixtures](test/fixtures/README.md) |
+| Verify a packed consumer | `.github/ci/package.sh` |
 
 ## Checks
 
-Run `bun install --frozen-lockfile` once. Use `npm run check`, `npm test` and
-`npm pack --dry-run` before review. Tests in `test/` use fixtures and local
+Run `bun install --frozen-lockfile --ignore-scripts` once. Use `npm run check`,
+`npm test` and `npm run verify` before review. Run `npm run bridge` with Rust and Go. Tests in `test/` use fixtures and local
 servers. Keep provider accounts and live calls out of the suite.
 
 ## Conventions

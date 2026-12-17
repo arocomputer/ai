@@ -6,7 +6,7 @@ export type RetryPolicy = { budget: number; slow: number }
 
 const defaultPolicy: RetryPolicy = { budget: 60_000, slow: 20_000 }
 
-/** Bound retries by elapsed milliseconds and honor the full Retry-After delay. */
+/** Honor Retry-After within the time budget. Never replay text already delivered to a caller. */
 export function withRetries(
   p: Provider,
   onRetry?: (attempt: number, err: ProviderError) => void,
@@ -15,12 +15,21 @@ export function withRetries(
   return {
     async complete(req) {
       const start = Date.now()
+      let delivered = false
+      const { onText } = req
+      const input = { ...req }
+      if (onText)
+        input.onText = (delta) => {
+          delivered = true
+          onText(delta)
+        }
       for (let attempt = 1; ; attempt++) {
         const began = Date.now()
         try {
-          return await p.complete(req)
+          return await p.complete(input)
         } catch (err) {
-          if (!(err instanceof ProviderError) || !transient(err) || req.signal?.aborted) throw err
+          if (delivered || !(err instanceof ProviderError) || !transient(err) || req.signal?.aborted)
+            throw err
           const wait =
             err.retryAfter !== undefined ? err.retryAfter * 1000 : Math.min(2 ** (attempt - 1) * 1000, 30_000)
           if (Date.now() - began > policy.slow || Date.now() - start + wait > policy.budget) throw err
@@ -42,8 +51,15 @@ function transient(e: ProviderError): boolean {
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(signal.reason)
-    const t = setTimeout(resolve, ms)
-    signal?.addEventListener("abort", () => (clearTimeout(t), reject(signal.reason)), { once: true })
+    const abort = () => {
+      clearTimeout(timer)
+      reject(signal?.reason)
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", abort)
+      resolve()
+    }, ms)
+    signal?.addEventListener("abort", abort, { once: true })
   })
 }
 

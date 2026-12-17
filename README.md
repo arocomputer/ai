@@ -4,10 +4,28 @@ Stream a model turn from TypeScript on Bun or Node.js 24+. Send messages and too
 definitions, receive text, usage and proposed calls. Your application chooses
 what to execute and when to stop. No runtime dependencies or Aro account.
 
+[Examples](examples/README.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+## Try it offline
+
+From this checkout, run a two-turn tool example without an account or API key.
+
+```sh
+bun install --frozen-lockfile --ignore-scripts
+npm run build
+node examples/tools.ts
+# Preview port 4173
+```
+
+The [example gallery](examples/README.md) covers tools, discovery, retry policy,
+local servers and hosted providers. [Rust and Go callers](examples/README.md#rust-and-go)
+can run a text turn through Node. Native clients are [planned](ROADMAP.md#language-strategy).
+
 ## Install
 
 Install the compiled 0.1.0 snapshot directly from this repository with Bun or npm.
-Both commands pin the same package commit.
+Both commands pin the same package commit. Newer changes in this checkout,
+including the output budget and retry improvements below, require a local build.
 
 ```sh
 bun add https://codeload.github.com/arocomputer/ai/tar.gz/421252b24b52c1444ae1c5cb998c077febd92fab
@@ -40,7 +58,8 @@ const reply = await ai.complete({
   onText: (delta) => process.stdout.write(delta),
 })
 if (reply.incomplete) throw new Error(reply.incomplete)
-console.log(reply.message.text, reply.usage)
+console.log()
+console.error(reply.usage)
 ```
 
 | Provider | Default protocol | Credential |
@@ -55,6 +74,20 @@ Keys can be strings or async functions. A function receives `false` on the
 first request and `true` for one renewal after a 401. Requests reject redirects.
 Pass an AbortSignal as `signal` to cancel a turn. Applications can supply a trusted
 `fetch` implementation to bound response sizes and enforce their network policy.
+
+## Budgets and retries
+
+Pass a positive integer `maxOutput` to `complete` to request an output token
+budget. Responses sends `max_output_tokens` for ordinary API requests. Namespaced
+Responses omits it for plan compatibility. Chat Completions sends `max_tokens`.
+Anthropic Messages sends `max_tokens` and may raise it for a thinking budget.
+These are provider requests. Enforce hard cost and time limits in your application.
+
+The low-level clients `chat`, `responses` and `anthropic` can be wrapped in
+[`withRetries`](examples/retry.ts). It honors a numeric Retry-After within the
+time budget and stops retrying after the first delivery to `onText`. Use an
+AbortSignal to interrupt an in-flight request. Credential renewal on HTTP 401
+is separate from transient retries.
 
 ## Tools
 
@@ -74,7 +107,11 @@ for (const call of turn.message.calls) {
     throw new Error("Unexpected tool call")
   messages.push({ role: "tool", id: call.id, name: call.name, output: new Date().toISOString() })
 }
-if (turn.message.calls.length) console.log((await ai.complete({ messages, tools })).message.text)
+if (turn.message.calls.length) {
+  const next = await ai.complete({ messages, tools })
+  if (next.incomplete || next.message.calls.length) throw new Error("Expected a final answer")
+  console.log(next.message.text)
+}
 ```
 
 Never run a tool from a partial stream. Validate every call and enforce the

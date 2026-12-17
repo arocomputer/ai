@@ -1,0 +1,43 @@
+name: Bug report
+description: Report a reproducible problem with a model turn, sign-in, or discovery.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This form is public. Use [private reporting](https://github.com/arocomputer/ai/blob/main/SECURITY.md) for vulnerabilities.
+        Replace all tokens, callback URLs, prompts, and private data with synthetic values.
+  - type: input
+    id: environment
+    attributes:
+      label: Package version or commit, runtime version, and OS
+      placeholder: "0.1.0 snapshot, Node 24, Linux arm64"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where did it happen?
+      options:
+        - Responses
+        - Chat Completions
+        - Anthropic Messages
+        - ChatGPT sign-in
+        - models.dev
+        - Installation or types
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Minimal reproduction
+      description: A small script or synthetic event sequence is enough. Please leave out raw provider logs.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What did you expect, and what happened?
+    validations:
+      required: true

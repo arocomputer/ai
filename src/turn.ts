@@ -27,7 +27,7 @@ export type Request = {
   effort?: string
   /** A JSON Schema the final answer must match. */
   schema?: object
-  /** Output budget for Chat and Anthropic. Thinking may raise the Anthropic minimum. */
+  /** Requested output tokens. Anthropic thinking can raise the minimum. Namespaced Responses omits this field. */
   maxOutput?: number
   /** A stable id for the conversation, which gateways use to route and cache. */
   session?: string
