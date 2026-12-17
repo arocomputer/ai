@@ -1,0 +1,66 @@
+# Troubleshooting
+
+First check whether `complete` returned a turn or threw an error. A
+refusal or a token limit can produce a valid response with an
+[incomplete outcome](usage.md#read-the-outcome). A damaged stream
+rejects the promise.
+
+## The reply is empty or stops early
+
+Check `turn.outcome` before reading `message.text`. A tool request can
+contain only calls. Even a completed text reply can be empty. On
+`truncated`, check `stopReason` and the requested output budget. On
+`paused`, decide whether to continue the Messages exchange. For
+`refused`, show the user what happened.
+
+If the promise rejected after `onText` ran, mark the displayed text as
+partial. Make a deliberate choice about starting over. The
+[retry helper](limits.md#retry-a-transient-failure) stops replaying a
+request as soon as it delivers text.
+
+## A tool call is missing
+
+Incomplete turns expose no calls. A duplicate call ID, malformed JSON
+or missing tool identity can reject the whole batch with `invalid_turn`.
+Check the server's streaming protocol and [tool support](catalog.md).
+Never reconstruct a tool call from partial text.
+
+## The provider rejected a request
+
+Handle cancellation first. Then check `ProviderError.status` and `code`.
+Local failures use status zero. A provider can report an error inside
+an HTTP 200 stream. Avoid logging raw error messages that may include
+private input.
+
+```ts
+import { overflowed, ProviderError } from "@arocomputer/ai"
+
+export function explain(error: unknown, signal: AbortSignal) {
+  if (signal.aborted) return "Request cancelled or timed out"
+  if (overflowed(error)) return "Shorten the conversation"
+  if (!(error instanceof ProviderError)) return "Check the application error"
+  if (error.status === 401) return "Check the credential for this provider"
+  if (error.status === 429) return "Check provider rate limits and quota"
+  if (error.code === "invalid_turn") return "Check the provider response format"
+  return "Check the request and provider status"
+}
+```
+
+`overflowed` recognizes common context-window errors. Shorten the
+transcript before trying again. For `request_limit`, `response_limit`,
+`event_limit` or `error_limit`, review the [byte limits](limits.md#bound-the-data).
+These limits measure bytes independently of the model's context window.
+
+## The JSON parser rejected the answer
+
+Check that the model supports the requested schema. With `structured`,
+invalid JSON fails before your parser runs. If the parser itself throws,
+test it with a known valid value and a value that violates your domain
+rules. The [port example](structured.md#test-a-failure-offline) exercises
+both paths offline.
+
+## Usage shows zero
+
+Check `usageKnown`. If the provider omitted input or output counts, a
+displayed zero can mean missing data. Keep that distinction when
+[estimating costs](catalog.md#estimate-a-turn).

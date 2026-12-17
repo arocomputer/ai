@@ -1,4 +1,4 @@
-# Examples
+# Ai examples
 
 From the repository root, install the development tools and build the package
 once. The examples import the same public entry points available to consumers.
@@ -33,8 +33,8 @@ standard library. Install Node.js 24+ on PATH. Run from a trusted checkout.
 ```sh
 go run examples/bridge/main.go
 out=$(mktemp -d)
-rustc --edition=2021 examples/bridge/main.rs -o "$out/aro-ai"
-"$out/aro-ai"
+rustc --edition=2021 examples/bridge/main.rs -o "$out/ai"
+"$out/ai"
 ```
 
 Both print `Offline echo What is a merge base?`. Run `npm run bridge` to build

@@ -1,4 +1,4 @@
-# Contributing to Aro AI
+# Contributing to Ai
 
 Use Node.js 24 or newer and the Bun version in [.bun-version](.bun-version).
 From a clean checkout run

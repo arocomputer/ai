@@ -1,6 +1,14 @@
-# Aro AI releases
+# Ai releases
 
 ## Unreleased
+
+A new look and a hands-on guide
+
+### Improved
+
+- Follow a preview server example from a [first request](docs/first.md) through tool calls and structured answers.
+- Find provider setup, error handling and cost estimates in the [Ai guides](docs/overview.md).
+- Use the new Ai wordmark. The package name stays `@arocomputer/ai`.
 
 ## v0.1.0 · 2026-12-17
 

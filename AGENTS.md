@@ -1,6 +1,6 @@
-# Working on Aro AI
+# Working on Ai
 
-Aro AI streams one model turn on Node.js 24+ and Bun. Applications own the
+Ai streams one model turn on Node.js 24+ and Bun. Applications own the
 conversation, credentials, permissions, tool execution and decision to continue.
 Keep the library free of runtime dependencies.
 
@@ -34,7 +34,8 @@ out of tests.
 | Opt-in retries | `src/retry.ts` |
 | models.dev metadata and estimates | `src/catalog.ts` |
 | ChatGPT sign-in | `src/chatgpt.ts` |
-| Usage and portable behavior | [Examples](examples/README.md), [fixtures](test/fixtures/README.md) |
+| Public guide and identity | [Docs](docs/README.md), [brand assets](.github/brand/guide.md) |
+| Examples and portable behavior | [Examples](examples/README.md), [fixtures](test/fixtures/README.md) |
 | Package checks and CI | `.github/ci/`, `.github/workflows/ci.yml` |
 | Repository settings and releases | [Operations](.github/operations.md), [changelog](CHANGELOG.md) |
 
@@ -43,6 +44,7 @@ out of tests.
 - Preserve unrelated work. Use a descriptive `<type>/<slug>` branch from
   `main`, stage explicit paths and sign off commits. Ship through a PR.
   Leave merging to the owner unless they explicitly authorize it.
+- Write the product name **Ai**. Keep the npm scope and imports lowercase.
 - Preserve both `@arocomputer/ai` and `@arocomputer/ai/chatgpt`. Keep wire
   encoding and decoding together. Keep provider-specific data out of other
   protocols. A catalog entry never authorizes sending credentials.

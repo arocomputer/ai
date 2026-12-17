@@ -1,0 +1,74 @@
+# Structured answers
+
+A person can read “Your preview is on port 4174.” A button that opens the
+preview needs a number. Use `structured` to request JSON and check the
+answer before your application uses it.
+
+## Extract a port
+
+Choose a model that supports native structured output. Use the same
+[environment variables](first.md#stream-a-live-reply) as the first turn.
+The example makes one billable request.
+
+```ts
+import { connect } from "@arocomputer/ai"
+
+const ai = connect({
+  provider: "openai",
+  model: process.env.MODEL!,
+  apiKey: process.env.OPENAI_API_KEY!,
+})
+
+const { value, response } = await ai.structured({
+  messages: [{
+    role: "user",
+    text: "Find the active port. Port 4173 busy. Listening on 4174.",
+  }],
+  signal: AbortSignal.timeout(30_000),
+  schema: {
+    type: "object",
+    properties: { port: { type: "integer" } },
+    required: ["port"],
+    additionalProperties: false,
+  },
+  parse(answer) {
+    if (!answer || typeof answer !== "object" || !("port" in answer))
+      throw new Error("Missing port")
+    const { port } = answer
+    if (Object.keys(answer).length !== 1 ||
+        typeof port !== "number" || !Number.isInteger(port) ||
+        port < 1 || port > 65535)
+      throw new Error("Invalid port")
+    return port
+  },
+})
+
+console.log(value)
+if (response.usageKnown) console.log(response.usage)
+```
+
+For `{"port":4174}`, TypeScript infers `value` as a number. The parser
+rejects `{"port":"4174"}` and `{"port":70000}`. A valid number can still
+be the wrong port. Confirm it belongs to the user's project before
+connecting to it.
+
+## Choose how to request JSON
+
+The default `mode` is `"native"`. Ai requests strict JSON Schema on
+Responses and Chat Completions, or `output_config.format` on Anthropic
+Messages. Check [model support](catalog.md) first.
+
+For a model that only follows text instructions, set `mode: "prompt"`.
+Ai includes the schema in the instructions. Both modes reject incomplete
+turns, tool calls and invalid JSON before calling `parse`. Throw from
+`parse` whenever a value violates your application's rules.
+
+## Test a failure offline
+
+Run [structured.ts](../examples/structured.ts) from the
+[example checkout](first.md#run-the-example) with `bun examples/structured.ts`.
+It prints `4173`. Change the scripted reply to `{"port":70000}` and run it
+again. Expect `Invalid port` from the local parser.
+
+Use `complete({ schema, ... })` only if you intend to handle JSON decoding
+and validation yourself.

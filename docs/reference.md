@@ -1,0 +1,88 @@
+# Client reference
+
+Import the client, protocol helpers and types from `@arocomputer/ai`.
+[ChatGPT sign-in](chatgpt.md) has a separate entry point. The
+[public exports](../src/index.ts) and [turn types](../src/turn.ts) give
+the full TypeScript definitions.
+
+## connect
+
+`connect(settings)` returns a stateless client with `complete` and
+`structured` methods. Creating a client makes no request.
+
+| Setting | Meaning |
+| --- | --- |
+| `provider` | `openai`, `anthropic`, `custom` or `chatgpt` |
+| `model` | Required provider model ID |
+| `apiKey` | String or async function receiving a renewal flag |
+| `baseURL` | Trusted API root, required for `custom` |
+| `protocol` | Optional `responses`, `chat` or `anthropic` wire format |
+| `namespace` | Tool namespace for Responses, required for `chatgpt` |
+| `limits` | Optional [byte limits](limits.md#bound-the-data) |
+| `fetch` | Optional transport taking a URL and `RequestInit` and returning a promise of a web Response |
+
+## complete
+
+`await ai.complete(input)` returns one `Response`. Supply `messages` on
+every turn. All other fields below are optional.
+
+| Field | Meaning |
+| --- | --- |
+| `messages` | Ordered [conversation](usage.md) of user, assistant and tool messages |
+| `instructions` | Instructions for this request, empty by default |
+| `tools` | List of tool names, descriptions and parameter schemas, empty by default |
+| `onText` | Synchronous callback for each provisional text fragment |
+| `onDiagnostics` | Synchronous callback for [attempt metrics](limits.md#measure-latency) |
+| `signal` | Abort signal for cancellation or a deadline |
+| `maxOutput` | Requested maximum output tokens |
+| `effort` | Provider-specific reasoning setting |
+| `session` | Conversation ID for gateway routing or caching |
+| `schema`, `strictSchema` | Request a schema and optionally require native support. The caller validates the response. |
+
+## Messages
+
+| Role | Fields |
+| --- | --- |
+| `user` | `text` |
+| `assistant` | `text`, `calls` and optional protocol-specific `native` items |
+| `tool` | Matching `id`, `name` and string `output` |
+
+A `ToolSpec` has a `name`, `description` and JSON Schema `parameters`.
+A proposed `Call` has an `id`, `name` and `arguments` containing the
+original JSON text. [Check calls](tools.md#decide-what-can-run) before
+running tools.
+
+## Response
+
+| Field | Meaning |
+| --- | --- |
+| `message` | Assistant message to append intact |
+| `outcome` | Built-in clients return `text`, `tools`, `refused`, `paused` or `truncated` |
+| `stopReason`, `incomplete` | Provider stop reason and, for incomplete turns, the reason completion stopped |
+| `usage` | Input and output tokens, cached input and optional `cacheWrite` |
+| `usageKnown` | True when the provider reported both input and output totals |
+| `model`, `requestId` | Served model and request identifier when available |
+
+Missing token counts default to zero. Check `usageKnown` before recording
+usage. Total input includes cache reads and writes. See
+[Models and costs](catalog.md#estimate-a-turn) for pricing.
+
+## structured
+
+`await ai.structured(input)` returns `{ value, response }`. Supply
+`messages`, `schema` and a synchronous `parse(value)` that throws on
+invalid input. The parser's return type determines the type of `value`.
+The method accepts the other `complete` options except `tools` and
+`strictSchema`. Set `mode` to `"native"` (default) or `"prompt"`.
+See [Structured answers](structured.md).
+
+## Protocol clients
+
+`chat(endpoint)`, `responses(endpoint)` and `anthropic(endpoint)`
+return a `Provider`. An `Endpoint` takes `baseURL` and `key`, plus
+optional `userAgent`, `limits` and `fetch`. Pass `model`, `instructions`,
+`tools` and `messages` on every `complete` call at this level.
+
+Use `withRetries` to [retry transient errors](limits.md#retry-a-transient-failure).
+Inspect `ProviderError` and `overflowed` when
+[handling failures](errors.md).

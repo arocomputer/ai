@@ -1,9 +1,11 @@
 {
   "name": "@arocomputer/ai",
   "version": "0.1.0",
-  "description": "Stream one model turn with tools on Bun and Node.js",
+  "description": "The building blocks for AI. Stream text, handle tool calls and parse structured answers in TypeScript.",
   "license": "Apache-2.0",
   "repository": "github:arocomputer/ai",
+  "homepage": "https://github.com/arocomputer/ai#readme",
+  "keywords": ["typescript", "llm", "openai", "anthropic", "tool-calling", "structured-output", "bun", "nodejs"],
   "type": "module",
   "sideEffects": false,
   "engines": { "node": ">=24" },
