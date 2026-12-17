@@ -1,0 +1,26 @@
+{
+  "name": "@arocomputer/ai",
+  "version": "0.1.0",
+  "description": "Stream one model turn with tools on Bun and Node.js",
+  "license": "Apache-2.0",
+  "repository": "github:arocomputer/ai",
+  "type": "module",
+  "sideEffects": false,
+  "engines": { "node": ">=24" },
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./chatgpt": { "types": "./dist/chatgpt.d.ts", "default": "./dist/chatgpt.js" }
+  },
+  "files": ["dist", "NOTICE"],
+  "scripts": {
+    "build": "tsc -p build.json",
+    "check": "tsc",
+    "test": "node --test 'test/*.test.ts' && bun test ./test/",
+    "prepack": "npm run build"
+  },
+  "publishConfig": { "access": "public" },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "typescript": "7.0.2"
+  }
+}
