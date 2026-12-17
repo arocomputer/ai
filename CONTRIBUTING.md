@@ -22,8 +22,8 @@ storage and tool execution in the caller.
 ## Protocol changes
 
 Include a small synthetic case in [test/fixtures](test/fixtures/README.md)
-when behavior should match across languages. Keep protocol-specific replay and
-parser tests in TypeScript. Test at least one failure that could otherwise look
+when behavior should match across languages. Keep wire inputs and replay expectations portable.
+Exercise runtime-specific behavior in TypeScript. Test at least one failure that could otherwise look
 like a complete turn. Avoid account access, paid calls and private transcripts.
 
 ## Before release
@@ -33,3 +33,9 @@ declarations, LICENSE and NOTICE using `npm pack --dry-run`. Run the consumer
 checks against the exact revision and record any compatibility changes in the
 PR. Publishing is a separate maintainer decision. CI has read-only repository
 access and does not publish packages.
+
+For GitHub installs, build on a separate snapshot branch. Include the tested
+`dist` and use `.gitattributes` there to limit archives to the files in the
+npm tarball. Compare the extracted archive from codeload with the unpacked
+tarball before pinning. Go walks `node_modules` during `go list ./...`, so a
+source archive containing the Go bridge can break a consumer's build.

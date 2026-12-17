@@ -24,13 +24,13 @@ can run a text turn through Node. Native clients are [planned](ROADMAP.md#langua
 ## Install
 
 Install the compiled 0.1.0 snapshot directly from this repository with Bun or npm.
-Both commands pin the same package commit. Newer changes in this checkout,
-including the output budget and retry improvements below, require a local build.
+Both commands pin the same tested build, including the stream limits, structured
+answers and outcome handling described below.
 
 ```sh
-bun add https://codeload.github.com/arocomputer/ai/tar.gz/421252b24b52c1444ae1c5cb998c077febd92fab
+bun add https://codeload.github.com/arocomputer/ai/tar.gz/a722b6c4c8106ae66f7b257209077dfb0f8ce067
 # or
-npm install https://codeload.github.com/arocomputer/ai/tar.gz/421252b24b52c1444ae1c5cb998c077febd92fab
+npm install https://codeload.github.com/arocomputer/ai/tar.gz/a722b6c4c8106ae66f7b257209077dfb0f8ce067
 ```
 
 Once published, use `bun add @arocomputer/ai` or `npm install @arocomputer/ai`.
