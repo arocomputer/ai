@@ -1,20 +1,19 @@
 version: 2
+# Every update, Bun and Actions alike, arrives in one pull request a week; the
+# Describe updates workflow titles it by what it updates.
+multi-ecosystem-groups:
+  dependencies:
+    open-pull-requests-limit: 1
+    schedule:
+      interval: weekly
 updates:
   - package-ecosystem: bun
     labels: [dependencies]
     directory: /
-    schedule:
-      interval: weekly
-    groups:
-      development:
-        patterns: ["*"]
+    patterns: ["*"]
+    multi-ecosystem-group: dependencies
   - package-ecosystem: github-actions
     labels: [dependencies]
     directory: /
-    schedule:
-      interval: weekly
-    groups:
-      aro-actions:
-        patterns: ["arocomputer/actions/*"]
-      workflows:
-        patterns: ["*"]
+    patterns: ["*"]
+    multi-ecosystem-group: dependencies
