@@ -1,34 +1,74 @@
 # Working on Aro AI
 
-Aro AI streams one model turn on Bun and Node.js 24+. The caller owns credentials,
-conversation history, tool execution and the decision to continue.
+Aro AI streams one model turn on Node.js 24+ and Bun. Applications own the
+conversation, credentials, permissions, tool execution and decision to continue.
+Keep the library free of runtime dependencies.
+
+## Commands
+
+Use the Bun version in [.bun-version](.bun-version). Run commands from the root.
+
+| Command | What it checks |
+| --- | --- |
+| `bun install --frozen-lockfile --ignore-scripts` | Install the pinned development tools |
+| `npm run check` | TypeScript contracts |
+| `npm test` | Offline tests under Node and Bun |
+| `npm run verify` | Packed files, declarations, public imports and examples in a separate consumer |
+| `npm run bridge` | Go and Rust callers using the Node bridge |
+| `npm run lint` | Actions, shell scripts and ruleset JSON with actionlint, ShellCheck and jq |
+| `sh .github/rulesets/check.sh` | Compare live GitHub rulesets with the repository using authenticated `gh` and jq |
+
+Run check, test and verify before review. Run bridge for example, package
+or bridge changes and lint for infrastructure changes. Report skipped checks
+and missing tools. Keep provider accounts, live calls and operator credentials
+out of tests.
 
 ## Where things live
 
 | Task | Start here |
 | --- | --- |
-| Change the public client or exports | `src/index.ts` |
-| Change the shared turn contract | `src/turn.ts` |
-| Add support for a wire format | `src/protocols/` |
-| Change HTTP or server-sent events | `src/protocols/stream.ts` |
-| Adjust opt-in retries | `src/retry.ts` |
-| Resolve models.dev metadata | `src/catalog.ts` |
-| Work on ChatGPT sign-in | `src/chatgpt.ts` |
-| Check a public example | [Examples](examples/README.md) |
-| Compare protocol behavior | [Portable fixtures](test/fixtures/README.md) |
-| Verify a packed consumer | `.github/ci/package.sh` |
+| Public clients and exports | `src/index.ts`, `src/turn.ts` |
+| Protocol encoders and decoders | `src/protocols/` |
+| HTTP, SSE, cancellation and byte limits | `src/protocols/stream.ts` |
+| Outcomes, tool calls and usage | `src/protocols/result.ts` |
+| Opt-in retries | `src/retry.ts` |
+| models.dev metadata and estimates | `src/catalog.ts` |
+| ChatGPT sign-in | `src/chatgpt.ts` |
+| Usage and portable behavior | [Examples](examples/README.md), [fixtures](test/fixtures/README.md) |
+| Package checks and CI | `.github/ci/`, `.github/workflows/ci.yml` |
+| Repository settings and releases | [Operations](.github/README.md), [changelog](CHANGELOG.md) |
 
-## Checks
+## Working rules
 
-Run `bun install --frozen-lockfile --ignore-scripts` once. Use `npm run check`,
-`npm test` and `npm run verify` before review. Run `npm run bridge` with Rust and Go. Tests in `test/` use fixtures and local
-servers. Keep provider accounts and live calls out of the suite.
+- Preserve unrelated work. Use a descriptive `<type>/<slug>` branch from
+  `main`, stage explicit paths and sign off commits. Ship through a PR.
+  Leave merging to the owner unless they explicitly authorize it.
+- Preserve both `@arocomputer/ai` and `@arocomputer/ai/chatgpt`. Keep wire
+  encoding and decoding together. Keep provider-specific data out of other
+  protocols. A catalog entry never authorizes sending credentials.
+- Treat streamed text as provisional. Validate the entire call batch before
+  exposing calls. Never dispatch tools, silently change providers or replay
+  delivered text. Preserve the distinction between missing and zero usage.
+- Add focused regressions using synthetic inputs. Put portable cases in
+  `test/fixtures/`. Document public contracts and non-obvious constraints.
+  Update affected examples and docs with the code.
+- Pin Actions by full commit SHA. Keep PR jobs read-only. Preserve the
+  `ai-ci` check and its failure behavior. Coordinate any required check
+  change with the live GitHub ruleset.
 
-## Conventions
+## Releases
 
-Keep the package free of runtime dependencies. Preserve the root and
-`@arocomputer/ai/chatgpt` entry points. Keep protocol-specific encoding and
-decoding together. Document public contracts and external constraints.
+- Record user-visible changes under `## Unreleased` in `CHANGELOG.md` using
+  `### New`, `### Improved` or `### Fixed`. Leave out empty headings.
+- **Ask the owner which exact version to release and wait for their answer.**
+  If the owner already specified it for this release, use that version. Never
+  choose a number, infer a bump from the changes or apply a version schedule.
+- Confirm the intended action. Preparing a version PR, building a candidate
+  and publishing are separate steps. A version suggestion, a successful check,
+  a merge or an npm login alone grants no release authority.
+- Follow the [release procedure](.github/README.md#releases). Only publish,
+  push a tag or create a GitHub release when the owner authorizes that action
+  for the exact version. Reuse the reviewed artifact and verify registry integrity.
 
 ## Skills
 

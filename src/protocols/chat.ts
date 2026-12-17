@@ -1,5 +1,6 @@
 // Chat Completions delivers tool calls in fragments keyed by index.
-import { events, send } from "./stream.ts"
+import { send, type Stream } from "./stream.ts"
+import { result, invalid } from "./result.ts"
 import {
   ProviderError,
   type Call,
@@ -29,15 +30,18 @@ export function chat(endpoint: Endpoint): Provider {
           function: { name: t.name, description: t.description, parameters: t.parameters },
         }))
       if (req.schema)
-        body.response_format = { type: "json_schema", json_schema: { name: "answer", schema: req.schema } }
-      const res = await send(
+        body.response_format = {
+          type: "json_schema",
+          json_schema: { name: "answer", schema: req.schema, ...(req.strictSchema ? { strict: true } : {}) },
+        }
+      return send(
         endpoint,
         "/chat/completions",
         (key) => ({ authorization: `Bearer ${key}` }),
         req,
         body,
+        decode,
       )
-      return decode(res, req.onText)
     },
   }
 }
@@ -65,28 +69,35 @@ function encode(m: Message): unknown {
   }
 }
 
-async function decode(res: globalThis.Response, onText?: (delta: string) => void): Promise<Response> {
+async function decode(events: Stream, onText?: (delta: string) => void): Promise<Response> {
   let text = ""
   const parts: { id: string; name: string; arguments: string }[] = []
   let finish = ""
-  let usage = { input: 0, output: 0, cached: 0 }
-  let ended = false
-  for await (const { data } of events(res)) {
+  let model: string | undefined,
+    input: number | undefined,
+    output: number | undefined,
+    cached: number | undefined
+  let refusal = false
+  for await (const { data } of events) {
     if (data.error)
       throw new ProviderError(
         data.error.message || "the provider reported an error",
         200,
         String(data.error.code ?? data.error.type ?? ""),
       )
-    if (data.usage)
-      usage = {
-        input: data.usage.prompt_tokens ?? 0,
-        output: data.usage.completion_tokens ?? 0,
-        cached: data.usage.prompt_tokens_details?.cached_tokens ?? 0,
-      }
+    model = data.model ?? model
+    if (data.usage) {
+      input = data.usage.prompt_tokens ?? input
+      output = data.usage.completion_tokens ?? output
+      cached = data.usage.prompt_tokens_details?.cached_tokens ?? cached
+    }
     const choice = data.choices?.[0]
     if (!choice) continue
+    if (data.choices.length !== 1 || (choice.index ?? 0) !== 0) invalid("unexpected Chat choice")
+    if (finish) invalid("choice after terminal event")
     const delta = choice.delta ?? {}
+    if (delta.refusal) refusal = true
+    if (delta.function_call) invalid("legacy function call is unsupported")
     if (typeof delta.content === "string") {
       text += delta.content
       onText?.(delta.content)
@@ -95,23 +106,39 @@ async function decode(res: globalThis.Response, onText?: (delta: string) => void
       const i = t.index ?? parts.length
       if (!Number.isSafeInteger(i) || i < 0 || i > 4095) throw new ProviderError("invalid tool index", 200)
       const p = (parts[i] ??= { id: "", name: "", arguments: "" })
+      if (t.type && t.type !== "function") invalid("unsupported tool call type")
+      if (t.id && p.id && t.id !== p.id) invalid("conflicting tool call IDs")
       if (t.id) p.id = t.id
+      if (
+        (t.function?.name != null && typeof t.function.name !== "string") ||
+        (t.function?.arguments != null && typeof t.function.arguments !== "string")
+      )
+        invalid("invalid tool fragment")
       if (t.function?.name) p.name += t.function.name
       if (t.function?.arguments) p.arguments += t.function.arguments
     }
-    if (choice.finish_reason) {
-      finish = choice.finish_reason
-      ended = true
-    }
+    if (choice.finish_reason) finish = choice.finish_reason
   }
-  if (!ended) throw new ProviderError("the response stream ended before the response completed")
-  const calls: Call[] = parts
-    .filter(Boolean)
-    .map((p, i) => ({ id: p.id || `call_${i}`, name: p.name, arguments: p.arguments }))
-  return {
-    message: { role: "assistant", text, calls },
-    usage,
-    incomplete:
-      finish === "length" ? "max_output_tokens" : finish === "content_filter" ? "content_filter" : undefined,
-  }
+  if (!finish) invalid("the response stream ended before the response completed")
+  if (!["stop", "tool_calls", "length", "content_filter"].includes(finish))
+    invalid("unknown Chat finish reason")
+  const calls: Call[] = parts.filter(Boolean)
+  if (calls.length !== parts.length) invalid("missing tool index")
+  if (finish === "tool_calls" && !calls.length) invalid("missing tool calls")
+  return result({
+    text,
+    calls,
+    stop: finish,
+    input,
+    output,
+    cached,
+    model,
+    incomplete: refusal
+      ? "refusal"
+      : finish === "length"
+        ? "max_output_tokens"
+        : finish === "content_filter"
+          ? finish
+          : undefined,
+  })
 }

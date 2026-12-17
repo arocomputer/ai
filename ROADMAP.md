@@ -5,11 +5,15 @@ languages. An application supplies its transcript, credential, tools and time
 budget. It receives text, proposed calls, usage and a clear outcome. The
 application keeps the loop, permission checks, persistence and interface.
 
-## Available in this checkout
+## Available in [0.1.0](CHANGELOG.md)
 
 - TypeScript clients for Responses, Chat Completions and Anthropic Messages.
 - Stateless replay, opt-in retries, models.dev lookup and local ChatGPT
   authorization helpers. A retry stops once text has reached the caller.
+- Bounded HTTP and SSE, explicit stop outcomes, validated tool batches,
+  typed structured answers and per-attempt diagnostics.
+- Validated catalog fields, capability checks and flat text-token estimates
+  that distinguish missing usage or prices from a free turn.
 - [Portable fixtures](test/fixtures/README.md) for complete and truncated turns
   on all three protocols. The TypeScript implementation runs them today.
 - [Go and Rust examples](examples/README.md#rust-and-go) using Node over
@@ -19,11 +23,9 @@ application keeps the loop, permission checks, persistence and interface.
 
 | Order | Work | How we know it works |
 | --- | --- | --- |
-| 1 | Make the first npm install routine | Verify both entry points and declarations from the exact release tarball. Publish with provenance once registry ownership and publishing permissions are in place. Check the registry integrity against the tested artifact. |
-| 2 | Put request and response limits in the client | A caller sets a byte budget without rewriting HTTP bodies. An oversized event or error body aborts the stream before a tool call can escape. Verify cancellation during retries and streaming. |
-| 3 | Make cost and completion explicit | Distinguish missing usage from zero usage, preserve the provider's model identifier when available, and document how each stop reason maps to the result. Test limits, refusals, malformed calls and repeated IDs across all three protocols. |
-| 4 | Improve discovery without changing routing | Validate the optional fields used for capabilities and costs. Test a reviewed catalog snapshot, missing prices, nested IDs and unsupported protocols. Loading metadata must never cause a credential to be sent. |
-| 5 | Pilot a native client | Start with one real application, one protocol and the same fixture files. Compare operational cost and failure behavior before adding a second implementation. |
+| 1 | Install the public npm package in both applications | Check the registry tarball against the reviewed build and exercise an Ask tool round trip and a Diffuse read and finish loop on the registry dependency. |
+| 2 | Verify release provenance | Evaluate trusted publishing with owner-controlled release authorization and confirm the published artifact matches the reviewed candidate. |
+| 3 | Pilot a native client | Start with one real application, one protocol and the same fixture files. Compare operational cost and failure behavior before adding a second implementation. |
 
 A new protocol earns its place when an application needs a capability the
 current three cannot express. Require a real use case, replay behavior,
@@ -53,8 +55,6 @@ for Responses. Test dropping a stream, preserving raw arguments and propagating
 errors before selecting a runtime for the public API. Keep a C ABI or WebAssembly
 distribution deferred until a host needs one.
 
-Before calling a port compatible, add fixture coverage for multi-turn replay,
-incomplete output, cancellation, usage gaps and failures after partial text.
-The three current success cases and their interrupted variants are a starting
-point. Keep provider sign-in in TypeScript until another client can own its
-registration, secure storage and refresh lifecycle.
+Require the portable replay, cancellation, usage and failure cases before
+calling a port compatible. Keep provider sign-in in TypeScript until another
+client can own its registration, secure storage and refresh lifecycle.

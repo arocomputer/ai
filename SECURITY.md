@@ -1,6 +1,7 @@
 # Security
 
-Report vulnerabilities privately to **security@aro.computer**. Include the
+Use [GitHub private reporting](https://github.com/arocomputer/ai/security/advisories/new)
+or email **security@aro.computer**. Include the
 package version or commit, runtime, affected protocol, expected behavior and
 a minimal reproduction with synthetic data. Never include keys, OAuth callback
 URLs, signed or encrypted reasoning, model transcripts or private source.
@@ -13,7 +14,8 @@ rewriting Git history cannot invalidate a token.
 - The application chooses a trusted endpoint and credential. Check models.dev
   metadata against your own allowed destinations before supplying a key.
 - A custom fetch implementation can see credentials and content. Treat it as
-  trusted application code and enforce redirect, timeout and byte limits there.
+  trusted application code. Honor the redirect policy and AbortSignal. The client
+  bounds serialized requests and decoded responses, including error bodies.
 - Provider replies, text deltas and proposed tool arguments are untrusted.
   Wait for a complete turn, check its outcome, validate each argument and
   authorize every operation in the application.
@@ -22,5 +24,4 @@ rewriting Git history cannot invalidate a token.
 - Error messages may contain provider-supplied text. Redact them before logging
   or sharing reports.
 
-The library is pre-release. Include the exact Git commit when reporting an
-issue with a snapshot.
+For an install from a GitHub snapshot, include the exact commit SHA.
