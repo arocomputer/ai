@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/brand/ai-light.svg">
-    <img src=".github/brand/ai-dark.svg" width="96" alt="Ai">
+    <source media="(prefers-color-scheme: dark)" srcset=".github/brand/light.svg">
+    <img src=".github/brand/dark.svg" width="96" alt="Ai">
   </picture>
 </p>
 
@@ -86,4 +86,4 @@ Read the [client reference](docs/reference.md) or explore the
 ## Project
 
 [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) ·
-[Brand assets](.github/brand/guide.md) · [License](LICENSE) · [Notices](NOTICE)
+[Brand assets](.github/brand) · [License](LICENSE) · [Notices](NOTICE)

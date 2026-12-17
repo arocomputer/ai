@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Ai">
-  <rect width="32" height="32" rx="8" fill="#171717"/>
-  <g fill="#faf9f6">
-    <path fill-rule="evenodd" d="M4 26 11.5 6h3L22 26h-3.6L17 22.2H9L7.6 26ZM10.1 19h5.8L13 11Z"/>
-    <path d="M24 12h4v14h-4z"/>
-    <circle cx="26" cy="8" r="2.1"/>
-  </g>
-</svg>

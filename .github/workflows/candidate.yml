@@ -11,12 +11,13 @@ on:
         type: string
         required: true
 
-permissions:
-  contents: read
-  actions: read
+permissions: {}
 
 jobs:
   candidate:
+    permissions:
+      contents: read
+      actions: read
     if: github.repository == 'arocomputer/ai' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -31,21 +32,30 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: .bun-version
+          no-cache: true
+      - id: notes
+        uses: arocomputer/actions/release/notes@2f5e0e882c42ea0a38c5e564420d4271c3f7fdd3 # v1.0.0
+        with:
+          tag: v${{ inputs.version }}
       - name: Verify version, notes, registry and main CI
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
           COMMIT: ${{ inputs.commit }}
-        run: sh .github/release/check.sh "$VERSION" "$COMMIT"
+          NOTES: ${{ steps.notes.outputs.file }}
+        run: sh .github/release/check.sh "$VERSION" "$COMMIT" "$NOTES"
       - run: bun install --frozen-lockfile --ignore-scripts
       - run: npm run check
       - run: npm test
       - run: npm run verify -- "$RUNNER_TEMP/candidate"
-      - name: Record source and checksum
+      - name: Record source, notes and checksums
+        env:
+          NOTES: ${{ steps.notes.outputs.file }}
         run: |
           cd "$RUNNER_TEMP/candidate"
           echo "$GITHUB_SHA" > COMMIT
-          sha256sum ./*.tgz > SHA256SUMS
+          cp "$NOTES" notes.md
+          sha256sum ./*.tgz COMMIT notes.md > SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: candidate-${{ github.sha }}
