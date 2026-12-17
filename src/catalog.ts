@@ -1,6 +1,6 @@
 // Resolve models.dev metadata without making a network request or reading credentials.
 
-import type { Protocol } from "./stream.ts"
+import type { Protocol } from "./turn.ts"
 
 export const source = "https://models.dev/api.json"
 
@@ -26,7 +26,6 @@ type ModelEntry = {
   provider?: { npm?: string; api?: string }
 }
 
-/** A resolved catalog model: where, how, and what it can do. */
 export type Model = {
   provider: string
   id: string
@@ -42,10 +41,7 @@ export type Model = {
   reasoning: boolean
 }
 
-/**
- * Endpoints for SDK packages the catalog names without an address. All but the first two serve
- * OpenAI-compatible chat completions there.
- */
+/** Fallback URLs for models.dev entries that only specify the SDK. */
 export const endpoints: Record<string, string> = {
   "@ai-sdk/openai": "https://api.openai.com/v1",
   "@ai-sdk/anthropic": "https://api.anthropic.com/v1",
@@ -58,11 +54,8 @@ export const endpoints: Record<string, string> = {
   "@ai-sdk/perplexity": "https://api.perplexity.ai",
 }
 
-/** SDKs whose providers don't speak any of the library's three protocols. */
-const foreign = /^@ai-sdk\/(google|google-vertex|azure|amazon-bedrock|gateway)$/
+const unsupportedSDK = /^@ai-sdk\/(google|google-vertex|azure|amazon-bedrock|gateway)$/
 
-
-// Check maps before indexing them. Unknown fields remain available to the caller.
 function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value)
 }
@@ -71,8 +64,13 @@ function record(value: unknown): value is Record<string, unknown> {
 export function parseCatalog(value: unknown): Catalog {
   if (!record(value)) throw new Error("invalid model catalog")
   for (const [id, p] of Object.entries(value)) {
-    if (!record(p) || p.id !== id || typeof p.name !== "string" || !record(p.models) ||
-        (p.env !== undefined && (!Array.isArray(p.env) || p.env.some((key) => typeof key !== "string"))))
+    if (
+      !record(p) ||
+      p.id !== id ||
+      typeof p.name !== "string" ||
+      !record(p.models) ||
+      (p.env !== undefined && (!Array.isArray(p.env) || p.env.some((key) => typeof key !== "string")))
+    )
       throw new Error("invalid catalog provider")
     for (const model of Object.values(p.models)) {
       if (!record(model) || typeof model.name !== "string" || typeof model.id !== "string")
@@ -93,8 +91,10 @@ export function find(catalog: Catalog, name: string): Model {
   const m = p.models[mid]
   const npm = m.provider?.npm ?? p.npm ?? ""
   const baseURL = (m.provider?.api ?? p.api ?? endpoints[npm] ?? "").replace(/\/+$/, "")
-  const protocol: Protocol = npm === "@ai-sdk/openai" ? "responses" : npm === "@ai-sdk/anthropic" ? "anthropic" : "chat"
-  if (foreign.test(npm) || !baseURL) throw new Error(`${name} needs ${npm || "an SDK"}, which is unsupported`)
+  const protocol: Protocol =
+    npm === "@ai-sdk/openai" ? "responses" : npm === "@ai-sdk/anthropic" ? "anthropic" : "chat"
+  if (unsupportedSDK.test(npm) || !baseURL)
+    throw new Error(`${name} needs ${npm || "an SDK"}, which is unsupported`)
   return {
     provider: pid,
     id: mid,
