@@ -11,7 +11,8 @@ npm run verify
 ```
 
 The first command installs development dependencies. The remaining commands
-work offline. Verification packs the library, installs that tarball into a
+work offline. Each build replaces the generated `dist/` directory.
+Verification packs the library, installs that tarball into a
 temporary consumer, checks example types and runs the offline examples under
 Node and Bun. With Go and Rust installed, run `npm run bridge` to compile and
 run both callers. CI runs that check on Linux.

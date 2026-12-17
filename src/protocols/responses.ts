@@ -1,5 +1,5 @@
 // Stateless Responses turns replay encrypted reasoning from the caller’s transcript.
-import { interrupted, send, type Stream } from "./stream.ts"
+import { interrupted, send, type Stream } from "../transport/sse.ts"
 import { result, invalid } from "./result.ts"
 import {
   ProviderError,

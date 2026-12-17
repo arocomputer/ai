@@ -1,9 +1,9 @@
 # Client reference
 
 Import the client, protocol helpers and types from `@arocomputer/ai`.
-To [add ChatGPT sign-in](chatgpt.md), import from `@arocomputer/ai/chatgpt`. The
-[public exports](../src/index.ts) and [turn types](../src/turn.ts) give
-the full TypeScript definitions.
+To [add ChatGPT sign-in](chatgpt.md), import from `@arocomputer/ai/chatgpt`. See the
+[public exports](../src/index.ts), [client settings](../src/client/connect.ts)
+and [turn types](../src/turn.ts) for the TypeScript definitions.
 
 ## connect
 

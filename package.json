@@ -11,10 +11,11 @@
   "engines": { "node": ">=24" },
   "exports": {
     ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
-    "./chatgpt": { "types": "./dist/chatgpt.d.ts", "default": "./dist/chatgpt.js" }
+    "./chatgpt": { "types": "./dist/providers/chatgpt.d.ts", "default": "./dist/providers/chatgpt.js" }
   },
   "files": ["dist", "NOTICE"],
   "scripts": {
+    "prebuild": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
     "build": "tsc -p build.json",
     "check": "tsc",
     "lint": "actionlint && shellcheck .github/*/*.sh && jq -e . .github/rulesets/*.json > /dev/null",

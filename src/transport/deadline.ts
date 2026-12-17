@@ -1,5 +1,5 @@
 // Compose caller cancellation with a deadline that can be cleared or restarted.
-import { ProviderError } from "./turn.ts"
+import { ProviderError } from "../turn.ts"
 
 export function duration(ms: number | undefined) {
   if (ms !== undefined && (!Number.isInteger(ms) || ms < 1 || ms > 2_147_483_647))

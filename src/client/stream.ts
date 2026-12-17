@@ -1,5 +1,5 @@
 // A single consumer sees provisional text followed by the validated turn.
-import type { Response, Turn } from "./index.ts"
+import type { Response, Turn } from "../turn.ts"
 
 export type StreamEvent = { type: "text"; text: string } | { type: "done"; response: Response }
 
