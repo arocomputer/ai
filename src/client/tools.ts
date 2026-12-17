@@ -1,5 +1,5 @@
 // Typed parsing is opt-in. Plain tool callers retain the original argument string.
-import type { Call, ToolSpec } from "./turn.ts"
+import type { Call, ToolSpec } from "../turn.ts"
 
 export type Tool<Name extends string = string, T = unknown> = ToolSpec & {
   name: Name

@@ -1,10 +1,5 @@
-// Provider-specific sign-in and usage. The caller owns the browser, callback and key storage.
 import { createHash, randomBytes } from "node:crypto"
-import { readJSON, type FetchOptions } from "./json.ts"
-
-function object(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value)
-}
+import { isObject, readJSON, type FetchOptions } from "../transport/json.ts"
 
 /** Start one OpenRouter PKCE exchange. Omit callbackURL for a pasted authorization code. */
 export function beginOpenRouter(options: FetchOptions & { callbackURL?: string; label?: string } = {}) {
@@ -60,36 +55,9 @@ export function beginOpenRouter(options: FetchOptions & { callbackURL?: string; 
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ code, code_verifier: verifier, code_challenge_method: "S256" }),
       })
-      if (!object(data) || typeof data.key !== "string" || !data.key.trim())
+      if (!isObject(data) || typeof data.key !== "string" || !data.key.trim())
         throw new Error("Missing OpenRouter key")
       return data.key
     },
   }
-}
-
-export type GoMeter = { status: "ok" | "rate-limited"; percent: number; resetsAt: string }
-
-/** Read the subscriber's three OpenCode Go usage windows without making a model request. */
-export async function openCodeGoUsage(apiKey: string, options: FetchOptions = {}) {
-  if (!apiKey.trim()) throw new Error("Missing OpenCode Go key")
-  const data = await readJSON("https://opencode.ai/inference/go/v1/usage", options, {
-    headers: { authorization: "Bearer " + apiKey },
-  })
-  const usage = object(data) && object(data.usage) ? data.usage : {}
-  function meter(name: string): GoMeter {
-    const m = usage[name]
-    if (
-      !object(m) ||
-      (m.status !== "ok" && m.status !== "rate-limited") ||
-      typeof m.percent !== "number" ||
-      !Number.isInteger(m.percent) ||
-      m.percent < 0 ||
-      m.percent > 100 ||
-      typeof m.resetsAt !== "string" ||
-      !Number.isFinite(Date.parse(m.resetsAt))
-    )
-      throw new Error("Invalid OpenCode Go usage")
-    return { status: m.status, percent: m.percent, resetsAt: m.resetsAt }
-  }
-  return { rolling: meter("rolling"), weekly: meter("weekly"), monthly: meter("monthly") }
 }

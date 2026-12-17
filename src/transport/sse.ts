@@ -1,5 +1,5 @@
 // A single bounded HTTP exchange, including at most one renewal after a 401.
-import { deadline, duration, waitFor, waitForResponse } from "../deadline.ts"
+import { deadline, duration, waitFor, waitForResponse } from "./deadline.ts"
 import {
   ProviderError,
   type Diagnostics,

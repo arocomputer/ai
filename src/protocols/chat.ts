@@ -1,6 +1,6 @@
 // Chat Completions delivers tool calls in fragments keyed by index.
-import { endpoints } from "../catalog.ts"
-import { interrupted, send, type Stream } from "./stream.ts"
+import { endpoints } from "../providers/endpoints.ts"
+import { interrupted, send, type Stream } from "../transport/sse.ts"
 import { result, invalid } from "./result.ts"
 import {
   ProviderError,
@@ -12,7 +12,7 @@ import {
 } from "../turn.ts"
 
 export function chat(endpoint: Endpoint): Provider {
-  const google = endpoint.baseURL.replace(/\/+$/, "") === endpoints["@ai-sdk/google"]
+  const google = endpoint.baseURL.replace(/\/+$/, "") === endpoints.google
   return {
     async complete(req) {
       const body: Record<string, unknown> = {

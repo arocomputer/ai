@@ -1,5 +1,5 @@
 // Optional retry policy for callers that can replay an entire turn.
-import { ProviderError, type Provider } from "./turn.ts"
+import { ProviderError, type Provider } from "../turn.ts"
 
 /** How long retries may take in total, and how slow a failed attempt may be and still be retried. */
 export type RetryPolicy = { budget: number; slow: number; maxAttempts?: number }

@@ -1,5 +1,5 @@
 // Anthropic Messages replays signed thinking blocks and groups tool results into user turns.
-import { interrupted, send, type Stream } from "./stream.ts"
+import { interrupted, send, type Stream } from "../transport/sse.ts"
 import { result, invalid } from "./result.ts"
 import {
   ProviderError,
