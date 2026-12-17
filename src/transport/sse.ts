@@ -103,14 +103,7 @@ export async function send(
         signal?.throwIfAborted()
         clock?.clear()
         if (res.status === 401 && !attempt && typeof endpoint.key === "function") continue
-        const retry = res.headers.get("retry-after")
-        const seconds =
-          retry === null
-            ? NaN
-            : /^\d+$/.test(retry)
-              ? Number(retry)
-              : Math.max(0, (Date.parse(retry) - Date.now()) / 1000)
-        throw decodeError(res.status, text + decoder.decode(), Number.isFinite(seconds) ? seconds : undefined)
+        throw decodeError(res.status, text + decoder.decode(), retryAfter(res.headers.get("retry-after")))
       }
       const reply = await decode(events(chunks, limits.event), onText)
       signal?.throwIfAborted()
@@ -172,6 +165,14 @@ async function* read(
   }
 }
 
+function retryAfter(value: string | null): number | undefined {
+  if (!value) return
+  if (/^\d+$/.test(value)) return Math.min(Number(value), Number.MAX_SAFE_INTEGER)
+  if (!/^[a-z]+,? .*\d\d:\d\d:\d\d/i.test(value)) return
+  const time = Date.parse(value)
+  if (Number.isFinite(time)) return Math.max(0, (time - Date.now()) / 1000)
+}
+
 function decodeError(status: number, text: string, retryAfter?: number): ProviderError {
   let message = `HTTP ${status}`
   let code = ""
@@ -209,6 +210,7 @@ async function* events(chunks: AsyncIterable<Uint8Array>, limit: number): Stream
     for (let i = 0; i < chunk.length; i++) {
       const byte = chunk[i]
       if (cr && byte === 10) {
+        if (size && ++size > limit) exceeded("event")
         cr = false
         start = i + 1
         continue

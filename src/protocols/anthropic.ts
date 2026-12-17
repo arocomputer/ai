@@ -100,12 +100,19 @@ async function decode(events: Stream, onText?: (delta: string) => void): Promise
         model = data.message?.model
         Object.assign(usage, data.message?.usage)
         break
-      case "content_block_start":
-        if (blocks[data.index] || !data.content_block?.type) invalid("invalid block start")
+      case "content_block_start": {
+        const block = data.content_block
+        if (data.index !== blocks.length || typeof block?.type !== "string" || !block.type)
+          invalid("invalid block start")
+        if (block.type === "text") {
+          if (typeof block.text !== "string") invalid("invalid initial text")
+          if (block.text) onText?.(block.text)
+        }
         open.add(data.index)
-        blocks[data.index] = { ...data.content_block }
-        json[data.index] = ""
+        blocks.push({ ...block })
+        json.push("")
         break
+      }
       case "content_block_delta": {
         const b = blocks[data.index]
         const d = data.delta ?? {}
@@ -152,8 +159,7 @@ async function decode(events: Stream, onText?: (delta: string) => void): Promise
           ].includes(stop)
         )
           invalid("missing or unknown Messages stop reason")
-        const items = blocks.filter(Boolean)
-        const text = items
+        const text = blocks
           .filter((b) => b.type === "text")
           .map((b) => b.text ?? "")
           .join("")
@@ -178,7 +184,7 @@ async function decode(events: Stream, onText?: (delta: string) => void): Promise
           stop,
           model,
           incomplete,
-          native: { protocol: "anthropic", items },
+          native: { protocol: "anthropic", items: blocks },
           input: usage.input_tokens,
           output: usage.output_tokens,
           cached: usage.cache_read_input_tokens,

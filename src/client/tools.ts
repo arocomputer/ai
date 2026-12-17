@@ -1,5 +1,6 @@
 // Typed parsing is opt-in. Plain tool callers retain the original argument string.
 import type { Call, ToolSpec } from "../turn.ts"
+import { parseUnique } from "./parse.ts"
 
 export type Tool<Name extends string = string, T = unknown> = ToolSpec & {
   name: Name
@@ -22,10 +23,9 @@ export function parseCalls<T extends Tool>(calls: readonly Call[], tools: readon
     const spec = byName.get(call.name)
     if (!spec || !call.id.trim() || ids.has(call.id)) throw new Error("Unknown tool or invalid call ID")
     ids.add(call.id)
-    const value: unknown = JSON.parse(call.arguments)
+    const value = parseUnique(call.arguments)
     if (!value || typeof value !== "object" || Array.isArray(value))
       throw new Error("Expected object arguments")
-    checkKeys(call.arguments)
     const args = spec.parse(value)
     if (args && typeof args === "object" && "then" in args && typeof args.then === "function") {
       void Promise.resolve(args).catch(() => {})
@@ -33,19 +33,4 @@ export function parseCalls<T extends Tool>(calls: readonly Call[], tools: readon
     }
     return { id: call.id, name: call.name, args } as Parsed<T>
   })
-}
-
-// JSON.parse accepts duplicate names, including equivalent Unicode escapes.
-function checkKeys(json: string) {
-  const objects: Set<string>[] = []
-  for (const [token] of json.matchAll(/[{}]|"(?:[^"\\]|\\.)*"(?:\s*:)?/g)) {
-    if (token === "{") objects.push(new Set())
-    else if (token === "}") objects.pop()
-    else if (token.endsWith(":")) {
-      const name = JSON.parse(token.slice(0, -1))
-      const keys = objects.at(-1)!
-      if (keys.has(name)) throw new Error("Duplicate tool argument")
-      keys.add(name)
-    }
-  }
 }

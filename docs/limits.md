@@ -97,8 +97,9 @@ already in progress.
 By default, `withRetries` allows four attempts, a 60-second retry budget and a
 20-second threshold for a slow attempt. If the provider sends a valid
 `Retry-After` delay or date, Ai waits that long or stops if the wait
-exceeds the remaining budget. Without that header, the wait starts at
-one second and doubles up to 30 seconds.
+exceeds the remaining budget. Use whole seconds or an HTTP date.
+With a missing or malformed header, the wait starts at one second and
+doubles up to 30 seconds.
 
 Once `onText` receives any text, Ai won’t replay the request.
 [Credential renewal after a 401](providers.md#renew-a-credential) happens

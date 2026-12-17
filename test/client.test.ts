@@ -221,3 +221,22 @@ test("a late response from a transport ignoring cancellation releases the unread
   await headers.promise
   assert.ok(cancelled)
 })
+
+test("Messages streams initial block text before subsequent deltas", async () => {
+  const ai = connect({
+    ...settings,
+    provider: "anthropic",
+    fetch: async () =>
+      stream(
+        { type: "content_block_start", index: 0, content_block: { type: "text", text: "Hello" } },
+        { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: " world" } },
+        { type: "content_block_stop", index: 0 },
+        { type: "message_delta", delta: { stop_reason: "end_turn" } },
+        { type: "message_stop" },
+      ),
+  })
+  let text = ""
+  const reply = await ai.complete({ ...turn, onText: (s) => (text += s) })
+  assert.equal(text, "Hello world")
+  assert.equal(reply.message.text, text)
+})

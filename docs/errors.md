@@ -28,6 +28,8 @@ keep that text marked as partial.
 
 Incomplete turns expose no calls. A duplicate call ID, malformed JSON
 or missing tool identity can reject the whole batch with `invalid_turn`.
+In the current source build, missing Messages blocks, malformed text
+fragments and conflicting Responses completion data also reject the turn.
 Check the server's streaming protocol and [tool support](catalog.md).
 Never reconstruct a tool call from partial text.
 
@@ -59,8 +61,9 @@ These limits measure bytes independently of the model's context window.
 
 ## The JSON parser rejected the answer
 
-Check that the model supports the requested schema. With `structured`,
-invalid JSON fails before your parser runs. If the parser itself throws,
+Check that the model supports the requested schema. Ask the model
+for plain JSON when using `structured`. Markdown fences and duplicate keys
+can cause Ai to reject an answer before your parser runs. If the parser itself throws,
 test it with a known valid value and a value that violates your domain
 rules. The [port example](structured.md#test-a-failure-offline) exercises
 both paths offline.
