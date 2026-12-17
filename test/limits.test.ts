@@ -185,3 +185,29 @@ test("abort stops waiting for a pending credential", async () => {
   })
   await assert.rejects(client.complete({ ...input, signal: stop.signal }), { name: "AbortError" })
 })
+
+test("event limits include CRLF bytes even across reads", async () => {
+  const data = ": first\r\n: second\r\ndata: " + JSON.stringify(completed) + "\r\n\r\n"
+  const client = responses({
+    ...endpoint,
+    limits: { event: data.length - 3 },
+    fetch: async () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            for (const byte of new TextEncoder().encode(data)) controller.enqueue(Uint8Array.of(byte))
+            controller.close()
+          },
+        }),
+      ),
+  })
+  await assert.rejects(client.complete(input), { code: "event_limit" })
+})
+
+test("malformed Retry-After numbers cannot override backoff as dates", async () => {
+  const server = responses({
+    ...endpoint,
+    fetch: async () => new Response("busy", { status: 503, headers: { "retry-after": "0.5" } }),
+  })
+  await assert.rejects(server.complete(input), { status: 503, retryAfter: undefined })
+})

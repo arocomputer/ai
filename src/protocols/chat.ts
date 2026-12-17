@@ -123,7 +123,8 @@ async function decode(
     const delta = choice.delta ?? {}
     if (delta.refusal) refusal = true
     if (delta.function_call) invalid("legacy function call is unsupported")
-    if (typeof delta.content === "string") {
+    if (delta.content != null) {
+      if (typeof delta.content !== "string") invalid("invalid Chat text delta")
       text += delta.content
       onText?.(delta.content)
     }

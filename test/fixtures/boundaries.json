@@ -135,5 +135,47 @@
     "events":[{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"a","name":"lookup","input":{}}},{"type":"content_block_stop","index":0},{"type":"message_delta","delta":{"stop_reason":"pause_turn"}},{"type":"message_stop"}],
     "expected":"paused",
     "noReplay":true
+  },
+  {
+    "name":"missing block before a tool",
+    "protocol":"anthropic",
+    "events":[{"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"a","name":"lookup","input":{}}},{"type":"content_block_stop","index":1},{"type":"message_delta","delta":{"stop_reason":"tool_use"}},{"type":"message_stop"}],
+    "expected":"error"
+  },
+  {
+    "name":"non-string initial text",
+    "protocol":"anthropic",
+    "events":[{"type":"content_block_start","index":0,"content_block":{"type":"text","text":77}},{"type":"content_block_stop","index":0},{"type":"message_delta","delta":{"stop_reason":"end_turn"}},{"type":"message_stop"}],
+    "expected":"error"
+  },
+  {
+    "name":"non-string content",
+    "protocol":"chat",
+    "events":[{"choices":[{"delta":{"content":{"bad":true}},"finish_reason":"stop"}]}],
+    "expected":"error"
+  },
+  {
+    "name":"invalid text delta before a tool",
+    "protocol":"responses",
+    "events":[{"type":"response.output_text.delta","delta":14},{"type":"response.completed","response":{"status":"completed","output":[{"type":"function_call","call_id":"a","name":"lookup","arguments":"{}","status":"completed"}]}}],
+    "expected":"error"
+  },
+  {
+    "name":"incomplete call replaced by a completed copy",
+    "protocol":"responses",
+    "events":[{"type":"response.output_item.done","item":{"type":"function_call","call_id":"a","name":"lookup","arguments":"{}","status":"incomplete"}},{"type":"response.completed","response":{"status":"completed","output":[{"type":"function_call","call_id":"a","name":"lookup","arguments":"{}","status":"completed"}]}}],
+    "expected":"error"
+  },
+  {
+    "name":"completion with an incomplete reason",
+    "protocol":"responses",
+    "events":[{"type":"response.completed","response":{"status":"completed","output":[{"type":"function_call","call_id":"a","name":"lookup","arguments":"{}","status":"completed"}],"incomplete_details":{"reason":"max_output_tokens"}}}],
+    "expected":"error"
+  },
+  {
+    "name":"completion with an error",
+    "protocol":"responses",
+    "events":[{"type":"response.completed","response":{"status":"completed","output":[{"type":"function_call","call_id":"a","name":"lookup","arguments":"{}","status":"completed"}],"error":{"code":"server_error","message":"failed"}}}],
+    "expected":"error"
   }
 ]

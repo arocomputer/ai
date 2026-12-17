@@ -145,8 +145,12 @@ test("structured validates the final value and never silently downgrades native 
   assert.ok(!body.output_config && body.system[0].text.includes("port"))
 })
 
-test("structured rejects invalid JSON and refusals before calling the parser", async () => {
-  for (const delta of [{ content: "invalid" }, { refusal: "declined" }]) {
+test("structured rejects invalid JSON, duplicate keys and refusals before calling the parser", async () => {
+  for (const delta of [
+    { content: "invalid" },
+    { content: '{"ports":[{"id":1,"\\u0069d":2}]}' },
+    { refusal: "declined" },
+  ]) {
     const client = connect({
       provider: "custom",
       baseURL: "https://example.invalid/v1",

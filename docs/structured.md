@@ -64,8 +64,10 @@ Messages. Check [model support](catalog.md) first.
 
 For a model that only follows text instructions, set `mode: "prompt"`.
 Ai includes the schema in the instructions. Both modes reject incomplete
-turns, tool calls and invalid JSON before calling `parse`. Throw from
-`parse` whenever a value violates your application's rules.
+turns, tool calls and invalid JSON before calling `parse`. The current
+source build also rejects duplicate keys in any object, including keys
+written with equivalent Unicode escapes. Throw from `parse` whenever a
+value violates your application's rules.
 
 ## Test a failure offline
 

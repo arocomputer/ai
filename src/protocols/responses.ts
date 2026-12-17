@@ -79,6 +79,13 @@ function encode(m: Message): unknown[] {
   }
 }
 
+function checkStatus(item: { type: string; status?: string }, partial: boolean) {
+  if (item.status == null || item.status === "completed") return
+  if (item.status === "incomplete") {
+    if (!partial) invalid("incomplete response item")
+  } else if (item.type === "message" || item.type === "function_call") invalid("unexpected item status")
+}
+
 async function decode(
   events: Stream,
   onText?: (delta: string) => void,
@@ -89,7 +96,8 @@ async function decode(
   for await (const { event, data } of events) {
     switch (data.type ?? event) {
       case "response.output_text.delta":
-        if (typeof data.delta === "string") onText?.(data.delta)
+        if (typeof data.delta !== "string") invalid("invalid response text delta")
+        onText?.(data.delta)
         break
       case "response.refusal.delta":
       case "response.refusal.done":
@@ -116,20 +124,15 @@ async function decode(
         )
           invalid("unexpected response status")
         if (r.output !== undefined && !Array.isArray(r.output)) invalid("invalid response output")
+        const partial = (data.type ?? event) === "response.incomplete" || r.status === "incomplete"
+        if (r.error != null || (!partial && r.incomplete_details?.reason != null))
+          invalid("conflicting response status")
         const items: any[] = []
         const calls: Call[] = []
         let text = ""
         for (const item of r.output ?? streamed) {
           if (typeof item?.type !== "string") invalid("invalid response item")
-          if (item.status === "incomplete") {
-            if (r.status !== "incomplete" && (data.type ?? event) !== "response.incomplete")
-              invalid("incomplete response item")
-          } else if (
-            item.status != null &&
-            item.status !== "completed" &&
-            ["message", "function_call"].includes(item.type)
-          )
-            invalid("unexpected item status")
+          checkStatus(item, partial)
           if (item.type === "reasoning" && !item.encrypted_content) continue
           items.push(item)
           if (item.type === "function_call") {
@@ -152,6 +155,7 @@ async function decode(
           }
         }
         if (r.output && streamed.length) {
+          for (const item of streamed) checkStatus(item, partial)
           const proposed = streamed.filter((i) => i?.type === "function_call")
           const final = items.filter((i) => i.type === "function_call")
           if (
@@ -163,7 +167,6 @@ async function decode(
             invalid("conflicting tool calls in final response")
         }
         const u = r.usage ?? {}
-        const partial = (data.type ?? event) === "response.incomplete" || r.status === "incomplete"
         const incomplete = refusal
           ? "refusal"
           : partial
