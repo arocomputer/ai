@@ -1,0 +1,15 @@
+# Aro AI releases
+
+## Unreleased
+
+## v0.1.0 · 2026-12-17
+
+First public [npm release](https://www.npmjs.com/package/@arocomputer/ai/v/0.1.0).
+
+### New
+
+- Stream one turn with Responses, Chat Completions or Anthropic Messages on Node.js and Bun.
+- Validate proposed tool calls, distinguish incomplete outcomes and replay provider-specific history.
+- Bound request and response sizes, cancel streaming and opt into retries.
+- Parse structured results, inspect models.dev capabilities and estimate flat text-token costs.
+- Use ChatGPT authorization helpers through the separate `@arocomputer/ai/chatgpt` entry point.

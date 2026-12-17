@@ -5,7 +5,7 @@ languages. An application supplies its transcript, credential, tools and time
 budget. It receives text, proposed calls, usage and a clear outcome. The
 application keeps the loop, permission checks, persistence and interface.
 
-## Available in this checkout
+## Available in [0.1.0](CHANGELOG.md)
 
 - TypeScript clients for Responses, Chat Completions and Anthropic Messages.
 - Stateless replay, opt-in retries, models.dev lookup and local ChatGPT
@@ -23,8 +23,8 @@ application keeps the loop, permission checks, persistence and interface.
 
 | Order | Work | How we know it works |
 | --- | --- | --- |
-| 1 | Make the first npm install routine | Verify both entry points and declarations from the exact release tarball. Publish with provenance once registry ownership and publishing permissions are in place. Check the registry integrity against the tested artifact. |
-| 2 | Verify both applications on the same package | Run an Ask tool round trip and a Diffuse read and finish loop. Exercise cancellation, refusals and interrupted turns before upgrading either pin. |
+| 1 | Install the public npm package in both applications | Check the registry tarball against the reviewed build and exercise an Ask tool round trip and a Diffuse read and finish loop on the registry dependency. |
+| 2 | Verify release provenance | Evaluate trusted publishing with owner-controlled release authorization and confirm the published artifact matches the reviewed candidate. |
 | 3 | Pilot a native client | Start with one real application, one protocol and the same fixture files. Compare operational cost and failure behavior before adding a second implementation. |
 
 A new protocol earns its place when an application needs a capability the
