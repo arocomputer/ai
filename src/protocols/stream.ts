@@ -1,4 +1,5 @@
 // A single bounded HTTP exchange, including at most one renewal after a 401.
+import { deadline, duration, waitFor, waitForResponse } from "../deadline.ts"
 import {
   ProviderError,
   type Diagnostics,
@@ -15,23 +16,8 @@ function exceeded(kind: keyof Limits): never {
   throw new ProviderError("provider " + kind + " byte limit exceeded", 0, kind + "_limit")
 }
 
-/** Stop waiting for an asynchronous credential even if its owner cannot cancel rotation. */
-async function credential(endpoint: Endpoint, renew: boolean, signal?: AbortSignal) {
-  signal?.throwIfAborted()
-  if (typeof endpoint.key === "string") return endpoint.key
-  const pending = endpoint.key(renew)
-  if (!signal) return pending
-  let abort: () => void
-  const stopped = new Promise<never>((_, reject) => {
-    abort = () => reject(signal.reason)
-    if (signal.aborted) abort()
-    else signal.addEventListener("abort", abort, { once: true })
-  })
-  try {
-    return await Promise.race([pending, stopped])
-  } finally {
-    signal.removeEventListener("abort", abort!)
-  }
+export function interrupted(): never {
+  throw new ProviderError("the response stream ended before the response completed", 0, "stream_interrupted")
 }
 
 export async function send(
@@ -42,8 +28,11 @@ export async function send(
   body: object,
   decode: (stream: Stream, onText: Request["onText"]) => Promise<Response>,
 ): Promise<Response> {
-  const { signal } = req
-  signal?.throwIfAborted()
+  req.signal?.throwIfAborted()
+  const first = duration(endpoint.firstByteTimeout)
+  const idle = duration(endpoint.idleTimeout)
+  const clock = first || idle ? deadline(req.signal) : undefined
+  const signal = clock?.signal ?? req.signal
   if (req.maxOutput !== undefined && (!Number.isSafeInteger(req.maxOutput) || req.maxOutput < 1))
     throw new RangeError("maxOutput must be a positive integer")
   const limits = { ...defaults, ...endpoint.limits }
@@ -63,8 +52,10 @@ export async function send(
     throw new TypeError("Use a trusted HTTPS endpoint or a local HTTP server without URL credentials")
   const start = performance.now()
   const stats: Diagnostics = { requests: 0, requestBytes: 0, responseBytes: 0, elapsedMs: 0 }
+  let outputTokens: number | undefined
   const onText = (delta: string) => {
     signal?.throwIfAborted()
+    if (!delta) return
     stats.firstTextMs ??= performance.now() - start
     req.onText?.(delta)
   }
@@ -73,7 +64,9 @@ export async function send(
     const size = new TextEncoder().encode(payload).byteLength
     if (size > limits.request) exceeded("request")
     for (let attempt = 0; ; attempt++) {
-      const key = await credential(endpoint, attempt > 0, signal)
+      signal?.throwIfAborted()
+      const key =
+        typeof endpoint.key === "string" ? endpoint.key : await waitFor(endpoint.key(attempt > 0), signal)
       signal?.throwIfAborted()
       const headers = {
         "content-type": "application/json",
@@ -83,16 +76,18 @@ export async function send(
         ...(req.session ? { "x-opencode-session": req.session } : {}),
       }
       let res: globalThis.Response
+      clock?.start(first, "first_byte")
       stats.requests++
       stats.requestBytes += size
       try {
-        res = await (endpoint.fetch ?? fetch)(url, {
+        const pending = (endpoint.fetch ?? fetch)(url, {
           method: "POST",
           redirect: "error",
           headers,
           body: payload,
           signal,
         })
+        res = await waitForResponse(pending, signal)
       } catch (err) {
         signal?.throwIfAborted()
         throw new ProviderError(
@@ -100,12 +95,13 @@ export async function send(
         )
       }
       stats.requestId = res.headers.get("x-request-id") ?? res.headers.get("request-id") ?? undefined
-      const chunks = read(res, limits, stats, signal)
+      const chunks = read(res, limits, stats, signal, clock, idle)
       if (!res.ok) {
         const decoder = new TextDecoder()
         let text = ""
         for await (const chunk of chunks) text += decoder.decode(chunk, { stream: true })
         signal?.throwIfAborted()
+        clock?.clear()
         if (res.status === 401 && !attempt && typeof endpoint.key === "function") continue
         const retry = res.headers.get("retry-after")
         const seconds =
@@ -118,17 +114,29 @@ export async function send(
       }
       const reply = await decode(events(chunks, limits.event), onText)
       signal?.throwIfAborted()
+      if (reply.usageKnown) outputTokens = reply.usage.output
+      stats.outcome = reply.outcome
       if (stats.requestId) reply.requestId = stats.requestId
       return reply
     }
   } finally {
+    clock?.clear()
     stats.elapsedMs = performance.now() - start
+    if (outputTokens !== undefined && stats.elapsedMs > 0)
+      stats.tokensPerSecond = (outputTokens * 1000) / stats.elapsedMs
     req.onDiagnostics?.(stats)
   }
 }
 
 /** Count decoded bytes and cancel the body on early completion, abort or overflow. */
-async function* read(res: globalThis.Response, limits: Limits, stats: Diagnostics, signal?: AbortSignal) {
+async function* read(
+  res: globalThis.Response,
+  limits: Limits,
+  stats: Diagnostics,
+  signal?: AbortSignal,
+  clock?: ReturnType<typeof deadline>,
+  idle?: number,
+) {
   const reader = res.body?.getReader()
   if (!reader) {
     signal?.throwIfAborted()
@@ -145,6 +153,8 @@ async function* read(res: globalThis.Response, limits: Limits, stats: Diagnostic
       const { done, value } = await reader.read()
       signal?.throwIfAborted()
       if (done) return
+      if (!value.byteLength) continue
+      clock?.start(idle, "idle")
       received += value.byteLength
       stats.responseBytes += value.byteLength
       if (stats.responseBytes > limits.response) exceeded("response")
@@ -154,7 +164,7 @@ async function* read(res: globalThis.Response, limits: Limits, stats: Diagnostic
   } catch (err) {
     signal?.throwIfAborted()
     if (err instanceof ProviderError) throw err
-    throw new ProviderError("the response stream was interrupted")
+    throw new ProviderError("the response stream was interrupted", 0, "stream_interrupted")
   } finally {
     signal?.removeEventListener("abort", cancel)
     cancel()
@@ -236,5 +246,5 @@ async function* events(chunks: AsyncIterable<Uint8Array>, limit: number): Stream
     }
     if (start < chunk.length) line += decode(chunk.subarray(start), true)
   }
-  if (size || line || data.length) throw new ProviderError("truncated event data", 200)
+  if (size || line || data.length) throw new ProviderError("truncated event data", 0, "stream_interrupted")
 }

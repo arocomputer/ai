@@ -7,19 +7,31 @@ the full TypeScript definitions.
 
 ## connect
 
-`connect(settings)` returns a stateless client with `complete` and
+`connect(settings)` returns a stateless client with `complete`, `stream` and
 `structured` methods. Creating a client makes no request.
 
 | Setting | Meaning |
 | --- | --- |
-| `provider` | `openai`, `anthropic`, `custom` or `chatgpt` |
+| `provider` | [Provider preset](providers.md) or `custom` |
 | `model` | Required provider model ID |
 | `apiKey` | String or async function receiving a renewal flag |
-| `baseURL` | Trusted API root, required for `custom` |
-| `protocol` | Optional `responses`, `chat` or `anthropic` wire format |
+| `baseURL` | Trusted API root, required for custom servers, Azure and Bedrock |
+| `protocol` | `responses`, `chat` or `anthropic` override for custom, OpenAI, Anthropic and OpenCode Go routes |
 | `namespace` | Tool namespace for Responses, required for `chatgpt` |
 | `limits` | Optional [byte limits](limits.md#bound-the-data) |
 | `fetch` | Optional transport taking a URL and `RequestInit` and returning a promise of a web Response |
+| `userAgent` | Application identity, required by OpenCode Go |
+| `retries` | Additional attempts after transient failures, default zero |
+| `timeout` | Total turn deadline in milliseconds |
+| `firstByteTimeout` | HTTP request through first body bytes in milliseconds |
+| `idleTimeout` | Maximum gap between body chunks in milliseconds |
+
+## stream
+
+`ai.stream(input)` takes the same fields as `complete` except `onText`.
+Iterate over `StreamEvent` values with `for await`. Check `event.type`
+for `text` with `event.text` or `done` with `event.response`. The iterator
+throws on failure. See [Stream a reply](stream.md).
 
 ## complete
 
@@ -32,6 +44,7 @@ every turn. All other fields below are optional.
 | `instructions` | Instructions for this request, empty by default |
 | `tools` | List of tool names, descriptions and parameter schemas, empty by default |
 | `onText` | Synchronous callback for each provisional text fragment |
+| `onRetry` | Synchronous callback with `attempt`, `status`, `code` and `delayMs` |
 | `onDiagnostics` | Synchronous callback for [attempt metrics](limits.md#measure-latency) |
 | `signal` | Abort signal for cancellation or a deadline |
 | `maxOutput` | Requested maximum output tokens |
@@ -80,7 +93,7 @@ See how to [validate JSON](structured.md) with a port number parser.
 
 `chat(endpoint)`, `responses(endpoint)` and `anthropic(endpoint)`
 return a `Provider`. An `Endpoint` takes `baseURL` and `key`, plus
-optional `userAgent`, `limits` and `fetch`. Pass `model`, `instructions`,
+optional `userAgent`, `limits`, `fetch`, `firstByteTimeout` and `idleTimeout`. Pass `model`, `instructions`,
 `tools` and `messages` on every `complete` call at this level.
 
 Use `withRetries` to [retry transient errors](limits.md#retry-a-transient-failure).

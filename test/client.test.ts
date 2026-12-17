@@ -1,0 +1,223 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { connect, type Diagnostics, type RetryEvent } from "../src/index.ts"
+import { stream } from "./stream.ts"
+
+const settings = { provider: "openai" as const, model: "fixture", apiKey: "fixture" }
+const turn = { messages: [{ role: "user" as const, text: "hello" }] }
+const delta = { type: "response.output_text.delta", delta: "Hello" }
+const final = {
+  type: "response.completed",
+  response: {
+    status: "completed",
+    output: [{ type: "message", content: [{ type: "output_text", text: "Hello" }] }],
+    usage: { input_tokens: 10, output_tokens: 2 },
+  },
+}
+
+test("connected retries report waits and produce one final streamed turn", async () => {
+  const retries: RetryEvent[] = []
+  const stats: Diagnostics[] = []
+  let n = 0
+  const client = connect({
+    ...settings,
+    retries: 1,
+    fetch: async () =>
+      n++
+        ? stream(delta, final)
+        : new Response('{"error":{"code":"busy"}}', { status: 429, headers: { "retry-after": "0" } }),
+  })
+  const events = []
+  for await (const e of client.stream({
+    ...turn,
+    onRetry: (e) => retries.push(e),
+    onDiagnostics: (d) => stats.push(d),
+  }))
+    events.push(e)
+  assert.deepEqual(retries, [{ attempt: 1, delayMs: 0, status: 429, code: "busy" }])
+  assert.equal(stats.length, 2)
+  assert.equal(stats[0].tokensPerSecond, undefined)
+  assert.ok(stats[1].tokensPerSecond! > 0)
+  assert.deepEqual(
+    events.map((e) => e.type),
+    ["text", "done"],
+  )
+  assert.deepEqual(events[0], { type: "text", text: "Hello" })
+  assert.ok(events[1].type === "done" && events[1].response.message.text === "Hello")
+})
+
+test("a streamed prefix is delivered once, even when the connection is interrupted", async () => {
+  let calls = 0
+  const client = connect({
+    ...settings,
+    retries: 2,
+    fetch: async () => {
+      calls++
+      return stream(delta)
+    },
+  })
+  const events = client.stream(turn)
+  assert.deepEqual((await events.next()).value, { type: "text", text: "Hello" })
+  await assert.rejects(events.next(), { code: "stream_interrupted" })
+  assert.equal(calls, 1)
+})
+
+test("breaking iteration cancels a pending body read", async () => {
+  let cancelled = false
+  const client = connect({
+    ...settings,
+    fetch: async () =>
+      new Response(
+        new ReadableStream({
+          start(c) {
+            c.enqueue(new TextEncoder().encode("data: " + JSON.stringify(delta) + "\n\n"))
+          },
+          cancel() {
+            cancelled = true
+          },
+        }),
+      ),
+  })
+  for await (const event of client.stream(turn)) {
+    assert.equal(event.type, "text")
+    break
+  }
+  assert.equal(cancelled, true)
+})
+
+test("the overall deadline bounds retry waits and credential lookup", async () => {
+  const stuck = connect({
+    ...settings,
+    timeout: 35,
+    apiKey: async () => new Promise<string>(() => {}),
+    fetch: async () => assert.fail(),
+  })
+  await assert.rejects(stuck.complete(turn), { name: "TimeoutError" })
+  let calls = 0
+  const client = connect({
+    ...settings,
+    timeout: 35,
+    retries: 1,
+    fetch: async () => {
+      calls++
+      return new Response("", { status: 503 })
+    },
+  })
+  await assert.rejects(client.complete(turn), { name: "TimeoutError" })
+  assert.equal(calls, 1)
+})
+
+test("first byte covers pending headers and empty chunks, idle starts on data", async () => {
+  const pending = connect({
+    ...settings,
+    firstByteTimeout: 30,
+    fetch: async () => new Promise<Response>(() => {}),
+  })
+  await assert.rejects(pending.complete(turn), { code: "first_byte_timeout" })
+  for (const [data, code] of [
+    ["", "first_byte_timeout"],
+    [": ping\n\n", "idle_timeout"],
+  ]) {
+    let cancelled = false
+    const client = connect({
+      ...settings,
+      firstByteTimeout: 40,
+      idleTimeout: 30,
+      fetch: async () =>
+        new Response(
+          new ReadableStream({
+            start(c) {
+              c.enqueue(new TextEncoder().encode(data))
+            },
+            cancel() {
+              cancelled = true
+            },
+          }),
+        ),
+    })
+    await assert.rejects(client.complete(turn), { code })
+    assert.ok(cancelled)
+  }
+})
+
+test("all protocols classify premature EOF as transient and malformed frames as permanent", async () => {
+  for (const protocol of ["chat", "responses", "anthropic"] as const) {
+    const controller = new AbortController()
+    const client = connect({ ...settings, protocol, retries: 1, fetch: async () => new Response("") })
+    let retry: RetryEvent | undefined
+    await assert.rejects(
+      client.complete({
+        ...turn,
+        signal: controller.signal,
+        onRetry(e) {
+          retry = e
+          controller.abort()
+        },
+      }),
+      { name: "AbortError" },
+    )
+    assert.equal(retry?.code, "stream_interrupted")
+    let calls = 0
+    const bad = connect({
+      ...settings,
+      protocol,
+      retries: 1,
+      fetch: async () => {
+        calls++
+        return new Response("data: [bad]\n\n")
+      },
+    })
+    await assert.rejects(bad.complete(turn), { name: "ProviderError" })
+    assert.equal(calls, 1)
+  }
+})
+
+test("cancelling a paused iterator hides any buffered tool result", async () => {
+  const stop = new AbortController()
+  const read = Promise.withResolvers<void>()
+  const ai = connect({
+    ...settings,
+    fetch: async () =>
+      stream(delta, {
+        type: "response.completed",
+        response: {
+          status: "completed",
+          output: [{ type: "function_call", name: "port", call_id: "p", arguments: "{}" }],
+        },
+      }),
+  })
+  const events = ai.stream({ ...turn, signal: stop.signal, onDiagnostics: () => read.resolve() })
+  assert.equal((await events.next()).value?.type, "text")
+  await read.promise
+  stop.abort()
+  await assert.rejects(events.next(), { name: "AbortError" })
+})
+
+test("a late response from a transport ignoring cancellation releases the unread body", async () => {
+  const headers = Promise.withResolvers<Response>()
+  const sent = Promise.withResolvers<void>()
+  const stop = new AbortController()
+  let cancelled = false
+  const ai = connect({
+    ...settings,
+    fetch() {
+      sent.resolve()
+      return headers.promise
+    },
+  })
+  const result = ai.complete({ ...turn, signal: stop.signal })
+  await sent.promise
+  stop.abort()
+  await assert.rejects(result, { name: "AbortError" })
+  headers.resolve(
+    new Response(
+      new ReadableStream({
+        cancel() {
+          cancelled = true
+        },
+      }),
+    ),
+  )
+  await headers.promise
+  assert.ok(cancelled)
+})

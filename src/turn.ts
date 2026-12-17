@@ -26,12 +26,24 @@ export type Limits = { request: number; response: number; event: number; error: 
 
 /** Counts exclude HTTP headers. No credentials, prompts or response text are included. */
 export type Diagnostics = {
+  /** Absent when the attempt fails before producing a valid response. */
+  outcome?: Outcome
   requests: number
   requestBytes: number
   responseBytes: number
   elapsedMs: number
   firstTextMs?: number
+  /** Reported output tokens per second including connection time. */
+  tokensPerSecond?: number
   requestId?: string
+}
+
+export type RetryEvent = {
+  /** Number of the failed attempt, starting at one. */
+  attempt: number
+  delayMs: number
+  status: number
+  code: string
 }
 
 export type Request = {
@@ -44,6 +56,7 @@ export type Request = {
   schema?: object
   /** Require native schema support when supplying a schema. */
   strictSchema?: boolean
+  onRetry?: (event: RetryEvent) => void
   onDiagnostics?: (stats: Diagnostics) => void
   /** Requested output tokens. Anthropic thinking can raise the minimum. Namespaced Responses omits this field. */
   maxOutput?: number
@@ -92,6 +105,8 @@ export type Endpoint = {
   baseURL: string
   key: Key
   userAgent?: string
+  firstByteTimeout?: number
+  idleTimeout?: number
   limits?: Partial<Limits>
   /** Optional application transport for budgets or offline tests. */
   fetch?: (url: string, init: RequestInit) => Promise<globalThis.Response>
