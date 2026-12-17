@@ -34,9 +34,13 @@ on the old workflow after merging the CI change.
 
 Keep the default workflow token read-only, disable Actions PR approvals and
 require full SHA pins. Keep secret scanning, push protection, private reporting,
-Dependabot alerts and security updates enabled. The scheduled dependency groups
-are in [dependabot.yml](dependabot.yml). See [SECURITY.md](../SECURITY.md)
+Dependabot alerts and security updates enabled. See [SECURITY.md](../SECURITY.md)
 for private reports.
+
+[Dependabot](dependabot.yml) checks weekly for updates. It groups Aro’s
+shared actions together so all pins move to the same release in one PR.
+Other workflows and Bun development dependencies have separate groups.
+[Describe updates](workflows/updates.yml) lists each version change.
 
 ## Publishing guides
 
@@ -58,8 +62,9 @@ For a missed update, run **Sync docs** in [the site repository](https://github.c
    npm availability, then runs the tests and verifies the actual tarball.
    It cannot publish, tag or create a GitHub release.
 3. Download the candidate artifact from that run within seven days. In the
-   extracted directory compare `COMMIT` with the reviewed SHA, check
-   `sha256sum -c SHA256SUMS` and inspect the tarball with `npm publish --dry-run
+   extracted directory run `sha256sum -c SHA256SUMS`, compare `COMMIT` with
+   the reviewed SHA and check `notes.md` against that version's changelog
+   section. Inspect the tarball with `npm publish --dry-run
    --ignore-scripts ./arocomputer-ai-X.Y.Z.tgz`. Replace X.Y.Z with the approved
    version. Stop if the version, SHA or digest differs.
 4. Only with owner authorization for that version and distribution tag,

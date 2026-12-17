@@ -14,5 +14,7 @@ updates:
     schedule:
       interval: weekly
     groups:
+      aro-actions:
+        patterns: ["arocomputer/actions/*"]
       workflows:
         patterns: ["*"]
