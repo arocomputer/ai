@@ -2,9 +2,13 @@
 
 ## Unreleased
 
+A new look and a hands-on guide
+
 ### Improved
 
-- Ai has a new wordmark, a shorter quick start and a [guide](docs/usage.md) for working with model turns. The package name stays `@arocomputer/ai`.
+- Follow a preview server example from a [first request](docs/first.md) through tool calls and structured answers.
+- Find provider setup, error handling and cost estimates in the [Ai guides](docs/overview.md).
+- Use the new Ai wordmark. The package name stays `@arocomputer/ai`.
 
 ## v0.1.0 · 2026-12-17
 

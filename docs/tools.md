@@ -1,0 +1,78 @@
+# Calling tools
+
+A tool gives the model a way to ask your app for a fact or an action.
+When the preview log is missing, the model can ask for `preview_port`.
+Your app checks that request and supplies the result.
+
+## Try the exchange offline
+
+[Run the scripted example](first.md#run-the-example) to see both turns
+without a key. In [tools.ts](../examples/tools.ts), the first response
+contains a call with ID `p1`, name `preview_port` and arguments `"{}"`.
+The app sends `"4173"` back with ID `p1` so the model can match request
+and result.
+
+## Offer one tool
+
+The live version below allows one read from a preview your app owns.
+Use a model with [tool support](catalog.md#check-a-model) and the
+[OpenAI environment variables](first.md#stream-a-live-reply). It makes
+up to two billable requests. Replace the sample port with the value
+from your own preview manager.
+
+```ts
+import { connect, type Message } from "@arocomputer/ai"
+
+const ai = connect({
+  provider: "openai",
+  model: process.env.MODEL!,
+  apiKey: process.env.OPENAI_API_KEY!,
+})
+const preview = { port: 4173 }
+const messages: Message[] = [
+  { role: "user", text: "Use preview_port to find my preview port." },
+]
+const tools = [{
+  name: "preview_port",
+  description: "Read the current preview port for this project.",
+  parameters: { type: "object", properties: {}, additionalProperties: false },
+}]
+const signal = AbortSignal.timeout(30_000)
+const first = await ai.complete({ messages, tools, signal })
+if (first.outcome !== "tools" || first.message.calls.length !== 1)
+  throw new Error("Expected exactly one tool call")
+
+const [call] = first.message.calls
+if (call.name !== "preview_port" || Object.keys(JSON.parse(call.arguments)).length)
+  throw new Error("Unexpected tool or arguments")
+
+messages.push(first.message, {
+  role: "tool",
+  id: call.id,
+  name: call.name,
+  output: String(preview.port),
+})
+
+const next = await ai.complete({ messages, tools, signal })
+if (next.outcome !== "text") throw new Error("Expected a final answer")
+console.log(next.message.text)
+```
+
+This example expects one tool call followed by a text answer. If the model
+answers immediately or requests another call, the example stops with an
+error. Both turns share a 30-second deadline.
+
+## Decide what can run
+
+Ai checks the entire batch for valid identities, unique call IDs and
+JSON object arguments. Your app checks the tool name, argument schema,
+project access and permissions. In the example, the only allowed tool
+takes an empty object and reads a value already available to the caller.
+
+If you accept multiple calls, validate them all before performing any
+action. Ask for approval where needed. Append the original assistant
+message once and a result for each call with its matching ID and name.
+Bound the number of turns and the time the exchange can take.
+
+Only act on completed calls. A partial stream can fail or end in a
+[truncated response](usage.md#read-the-outcome).

@@ -1,9 +1,10 @@
 # Ai roadmap
 
-Ai should make a single model turn predictable across providers and
-languages. An application supplies its transcript, credential, tools and time
-budget. It receives text, proposed calls, usage and a clear outcome. The
-application keeps the loop, permission checks, persistence and interface.
+Ai provides building blocks for AI-powered software. The first is a
+predictable model turn across providers and languages. An application
+supplies its transcript, credential, tools and time budget. It receives text,
+proposed calls, usage and a clear outcome. The application keeps the loop,
+permission checks, persistence and interface.
 
 ## Available in [0.1.0](CHANGELOG.md)
 

@@ -5,33 +5,41 @@
   </picture>
 </p>
 
-<p align="center"><strong>One turn at a time.</strong></p>
+<p align="center"><strong>The building blocks for AI.</strong></p>
 
 <p align="center">
-  <a href="docs/usage.md">Guide</a> ·
+  <a href="docs/README.md">Docs</a> ·
   <a href="examples/README.md">Examples</a> ·
   <a href="https://www.npmjs.com/package/@arocomputer/ai">npm</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-Ai is a TypeScript client for OpenAI, Anthropic and compatible APIs. Stream
-text as it arrives, get proposed tool calls when the turn finishes, or parse
-a typed answer. Your app decides what to run and when to ask again.
+Ai is a TypeScript toolkit for building AI-powered software. Stream a reply,
+let a model request data from your app through tools, or turn an answer
+into a value your code can use.
 
-Runs on Bun and Node.js 24+ with zero runtime dependencies.
+Use the same interface with OpenAI, Anthropic and compatible local servers.
+Your app keeps the conversation and decides which tools can run.
 
-## Install
+**Bun and Node.js 24+** · **Zero runtime dependencies** · **Apache 2.0**
+
+## Get started
 
 ```sh
 bun add @arocomputer/ai
-# or
-npm install @arocomputer/ai
 ```
 
-## Stream a turn
+Prefer npm? Run `npm install @arocomputer/ai`. To try Ai without a key,
+[run the offline example](docs/first.md#run-the-example).
 
-Set `MODEL` and `OPENAI_API_KEY` in your environment. This example makes one
-billable request. To try Ai without a key, run the [offline demo](#try-it-offline).
+## Stream a reply
+
+A preview server started on a different port. Give the model the log and
+stream a short explanation to the developer.
+
+Save this as `preview.mts` and set `MODEL` and `OPENAI_API_KEY` in your
+environment. Run `bun preview.mts` or `node preview.mts` to make one
+billable request.
 
 ```ts
 import { connect } from "@arocomputer/ai"
@@ -43,44 +51,39 @@ const ai = connect({
 })
 
 const turn = await ai.complete({
-  messages: [{ role: "user", text: "What is a merge base?" }],
+  instructions: "Explain the log in one sentence. Include the URL.",
+  messages: [{
+    role: "user",
+    text: "Port 4173 in use. Listening at http://localhost:4174",
+  }],
   signal: AbortSignal.timeout(30_000),
   onText: (text) => process.stdout.write(text),
 })
 
-if (turn.incomplete) throw new Error(turn.incomplete)
+if (turn.outcome !== "text") throw new Error(turn.stopReason ?? turn.outcome)
 ```
 
-For Anthropic, change `provider` to `"anthropic"` and supply a Claude model
-and its API key. For a local server, use a [custom endpoint](docs/usage.md#providers).
+Here’s one possible reply.
 
-## What comes back
+> Port 4173 was busy, so your preview is running at `http://localhost:4174`.
 
-| Outcome | What your app can do |
+## Build on it
+
+Switch [providers](docs/providers.md) with the same `complete` call, or
+add the pieces your app needs.
+
+| What your app needs | Where to start |
 | --- | --- |
-| `text` | Read the final answer from `turn.message.text`. |
-| `tools` | Check permissions and arguments, then send the [tool results](docs/usage.md#tools) in the next turn. |
-| `refused`, `paused`, `truncated` | Inspect `turn.stopReason` and decide whether to continue. These turns expose no calls. |
+| A follow-up question with the same context | [Keep a conversation](docs/usage.md) |
+| The actual port when the log is missing | [Give the model a tool](docs/tools.md) |
+| A validated port number for your UI | [Parse a structured answer](docs/structured.md) |
+| A model that supports your tools and budget | [Check capabilities and costs](docs/catalog.md) |
+| A deadline, a retry policy and time to first text | [Handle slow or failed requests](docs/limits.md) |
 
-A broken stream or invalid tool batch rejects the turn. Use streamed text
-for display and wait for the completed turn before acting on a proposal.
-
-## Try it offline
-
-From a checkout, run a two-turn example that looks up a preview port.
-The provider replies are scripted.
-
-```sh
-bun install --frozen-lockfile --ignore-scripts
-npm run build
-node examples/tools.ts
-# Preview port 4173
-```
-
-Explore [structured answers](examples/structured.ts), [retries](examples/retry.ts)
-and [model discovery](examples/catalog.ts), or read the [full guide](docs/usage.md).
+Read the [client reference](docs/reference.md) or explore the
+[working examples](examples/README.md), including [Go and Rust callers](examples/README.md#rust-and-go).
 
 ## Project
 
 [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) ·
-[Brand assets](.github/brand/guide.md) · [Apache-2.0](LICENSE) · [Notices](NOTICE)
+[Brand assets](.github/brand/guide.md) · [License](LICENSE) · [Notices](NOTICE)

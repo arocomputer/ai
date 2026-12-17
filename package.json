@@ -1,7 +1,7 @@
 {
   "name": "@arocomputer/ai",
   "version": "0.1.0",
-  "description": "Stream text, validate tool calls and parse structured answers in TypeScript on Bun and Node.js.",
+  "description": "The building blocks for AI. Stream text, handle tool calls and parse structured answers in TypeScript.",
   "license": "Apache-2.0",
   "repository": "github:arocomputer/ai",
   "homepage": "https://github.com/arocomputer/ai#readme",

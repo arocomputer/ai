@@ -1,6 +1,6 @@
 # Ai
 
-**One turn at a time.**
+**The building blocks for AI.**
 
 Write the name with a capital A and a lowercase i. Use `@arocomputer/ai` for
 the npm package. The two letters are the logo. Keep the dot round and on

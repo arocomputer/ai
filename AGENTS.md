@@ -34,7 +34,7 @@ out of tests.
 | Opt-in retries | `src/retry.ts` |
 | models.dev metadata and estimates | `src/catalog.ts` |
 | ChatGPT sign-in | `src/chatgpt.ts` |
-| Public guide and identity | [Guide](docs/usage.md), [brand assets](.github/brand/guide.md) |
+| Public guide and identity | [Docs](docs/README.md), [brand assets](.github/brand/guide.md) |
 | Examples and portable behavior | [Examples](examples/README.md), [fixtures](test/fixtures/README.md) |
 | Package checks and CI | `.github/ci/`, `.github/workflows/ci.yml` |
 | Repository settings and releases | [Operations](.github/operations.md), [changelog](CHANGELOG.md) |
