@@ -1,0 +1,12 @@
+{
+  "areas": {
+    "protocols": {
+      "description": "The protocols and their adapters",
+      "paths": ["src/protocols/**"]
+    },
+    "examples": {
+      "description": "The examples, including the bridge",
+      "paths": ["examples/**"]
+    }
+  }
+}
