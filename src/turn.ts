@@ -67,6 +67,9 @@ export type Request = {
   signal?: AbortSignal
 }
 
+export type Turn = Omit<Request, "instructions" | "model" | "tools"> &
+  Partial<Pick<Request, "instructions" | "tools">>
+
 /** An incomplete turn carries the provider's stop reason. */
 export type Response = {
   message: Extract<Message, { role: "assistant" }>

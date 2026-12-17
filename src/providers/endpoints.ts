@@ -1,11 +1,16 @@
-import { endpoints } from "./catalog.ts"
-import type { Protocol } from "./turn.ts"
+import type { Protocol } from "../turn.ts"
+
+export const endpoints = {
+  openai: "https://api.openai.com/v1",
+  anthropic: "https://api.anthropic.com/v1",
+  google: "https://generativelanguage.googleapis.com/v1beta/openai",
+} as const
 
 const defaults = {
-  openai: [endpoints["@ai-sdk/openai"], "responses"],
-  chatgpt: [endpoints["@ai-sdk/openai"], "responses"],
-  anthropic: [endpoints["@ai-sdk/anthropic"], "anthropic"],
-  google: [endpoints["@ai-sdk/google"], "chat"],
+  openai: [endpoints.openai, "responses"],
+  chatgpt: [endpoints.openai, "responses"],
+  anthropic: [endpoints.anthropic, "anthropic"],
+  google: [endpoints.google, "chat"],
   openrouter: ["https://openrouter.ai/api/v1", "chat"],
   "opencode-go": ["https://opencode.ai/inference/go/openai/v1", "chat"],
   ollama: ["http://127.0.0.1:11434/v1", "chat"],

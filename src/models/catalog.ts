@@ -1,7 +1,8 @@
 // Resolve local models.dev snapshots or explicitly load the public catalog.
 
-import { readJSON, type FetchOptions } from "./json.ts"
-import type { Protocol, Response } from "./turn.ts"
+import { endpoints } from "../providers/endpoints.ts"
+import { isObject, readJSON, type FetchOptions } from "../transport/json.ts"
+import type { Protocol } from "../turn.ts"
 
 export const source = "https://models.dev/api.json"
 
@@ -17,7 +18,7 @@ type Entry = {
   models: Record<string, ModelEntry>
 }
 
-type Rates = {
+export type Rates = {
   input?: number
   output?: number
   cache_read?: number
@@ -25,7 +26,7 @@ type Rates = {
   reasoning?: number
 }
 
-type Prices = Rates & {
+export type Prices = Rates & {
   tiers?: unknown
   context_over_200k?: unknown
 }
@@ -60,10 +61,10 @@ export type Model = {
 }
 
 /** Fallback URLs for models.dev entries that only specify the SDK. */
-export const endpoints: Record<string, string> = {
-  "@ai-sdk/google": "https://generativelanguage.googleapis.com/v1beta/openai",
-  "@ai-sdk/openai": "https://api.openai.com/v1",
-  "@ai-sdk/anthropic": "https://api.anthropic.com/v1",
+const fallbackURLs: Record<string, string> = {
+  "@ai-sdk/google": endpoints.google,
+  "@ai-sdk/openai": endpoints.openai,
+  "@ai-sdk/anthropic": endpoints.anthropic,
   "@ai-sdk/xai": "https://api.x.ai/v1",
   "@ai-sdk/mistral": "https://api.mistral.ai/v1",
   "@ai-sdk/groq": "https://api.groq.com/openai/v1",
@@ -75,17 +76,13 @@ export const endpoints: Record<string, string> = {
 
 const unsupportedSDK = /^@ai-sdk\/(google|google-vertex|azure|amazon-bedrock|gateway)$/
 
-function record(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value)
-}
-
 function route(value: Record<string, unknown>) {
   return [value.api, value.npm].every((v) => v === undefined || typeof v === "string")
 }
 
 function numbers(value: unknown, keys: string[], integer = false) {
   if (value === undefined) return true
-  if (!record(value)) return false
+  if (!isObject(value)) return false
   return keys.every((key) => {
     const n = value[key]
     return (
@@ -102,31 +99,31 @@ export async function loadCatalog(options: FetchOptions = {}): Promise<Catalog> 
 
 /** Validate a models.dev document from a caller-selected source. */
 export function parseCatalog(value: unknown): Catalog {
-  if (!record(value)) throw new Error("invalid model catalog")
+  if (!isObject(value)) throw new Error("invalid model catalog")
   for (const [id, p] of Object.entries(value)) {
     if (
-      !record(p) ||
+      !isObject(p) ||
       p.id !== id ||
       !route(p) ||
       typeof p.name !== "string" ||
-      !record(p.models) ||
+      !isObject(p.models) ||
       (p.env !== undefined && (!Array.isArray(p.env) || p.env.some((key) => typeof key !== "string")))
     )
       throw new Error("invalid catalog provider")
     for (const [key, model] of Object.entries(p.models)) {
       if (
-        !record(model) ||
+        !isObject(model) ||
         typeof model.name !== "string" ||
         model.id !== key ||
         [model.tool_call, model.reasoning, model.structured_output].some(
           (v) => v !== undefined && typeof v !== "boolean",
         ) ||
         (model.modalities !== undefined &&
-          (!record(model.modalities) ||
+          (!isObject(model.modalities) ||
             (model.modalities.output !== undefined &&
               (!Array.isArray(model.modalities.output) ||
                 model.modalities.output.some((v) => typeof v !== "string"))))) ||
-        (model.provider !== undefined && (!record(model.provider) || !route(model.provider))) ||
+        (model.provider !== undefined && (!isObject(model.provider) || !route(model.provider))) ||
         !numbers(model.limit, ["context", "input", "output"], true) ||
         !numbers(model.cost, ["input", "output", "cache_read", "cache_write", "reasoning"])
       )
@@ -152,7 +149,7 @@ export function find(catalog: Catalog, name: string): Model {
 function resolve(p: Entry, m: ModelEntry): Model | undefined {
   const npm = m.provider?.npm ?? p.npm ?? ""
   const google = p.id === "google" && npm === "@ai-sdk/google" && !m.provider?.api && !p.api
-  const fallback = Object.hasOwn(endpoints, npm) ? endpoints[npm] : ""
+  const fallback = Object.hasOwn(fallbackURLs, npm) ? fallbackURLs[npm] : ""
   const baseURL = (m.provider?.api ?? p.api ?? fallback).replace(/\/+$/, "")
   const protocol: Protocol =
     npm === "@ai-sdk/openai" ? "responses" : npm === "@ai-sdk/anthropic" ? "anthropic" : "chat"
@@ -222,59 +219,4 @@ export function unsupported(model: Model, needs: Requirements) {
     else if (limit < requested) reasons.push(key + " limit " + limit + " below " + requested)
   }
   return reasons
-}
-
-function ratesFor(price: Prices, input: number): Rates | undefined {
-  if (price.reasoning != null && price.reasoning !== price.output) return
-  let rates: Rates = price
-  let threshold = 0
-  if (price.tiers !== undefined) {
-    if (!Array.isArray(price.tiers) || !price.tiers.length) return
-    const seen = new Set<number>()
-    for (const tier of price.tiers) {
-      if (!record(tier) || !record(tier.tier) || tier.tier.type !== "context") return
-      const size = tier.tier.size
-      if (typeof size !== "number" || !Number.isSafeInteger(size) || size < 1 || seen.has(size)) return
-      seen.add(size)
-      if (input > size && size > threshold) {
-        threshold = size
-        rates = tier
-      }
-    }
-  } else if (input > 200_000 && price.context_over_200k !== undefined) {
-    if (!record(price.context_over_200k)) return
-    rates = price.context_over_200k
-  }
-  if (rates.reasoning != null && rates.reasoning !== rates.output) return
-  return rates
-}
-
-/** Estimate the text-token components in USD. Unknown usage or rates have no estimate. */
-export function costBreakdown(model: Model, turn: Pick<Response, "usage" | "usageKnown">) {
-  if (!turn.usageKnown || !model.cost) return
-  const { input, output, cached, cacheWrite = 0 } = turn.usage
-  if (![input, output, cached, cacheWrite].every((n) => Number.isSafeInteger(n) && n >= 0)) return
-  const price = ratesFor(model.cost, input)
-  if (!price) return
-  const amounts = [input - cached - cacheWrite, output, cached, cacheWrite]
-  const rates = [price.input, price.output, price.cache_read, price.cache_write]
-  const costs: number[] = []
-  for (const [i, n] of amounts.entries()) {
-    const rate = rates[i]
-    if (n < 0 || (n && (rate == null || !Number.isFinite(rate) || rate < 0))) return
-    costs.push(n ? n * rate! : 0)
-  }
-  const total = costs.reduce((sum, value) => sum + value, 0)
-  if (!Number.isFinite(total)) return
-  return {
-    input: costs[0] / 1e6,
-    output: costs[1] / 1e6,
-    cacheRead: costs[2] / 1e6,
-    cacheWrite: costs[3] / 1e6,
-    total: total / 1e6,
-  }
-}
-
-export function estimateCost(model: Model, turn: Pick<Response, "usage" | "usageKnown">): number | undefined {
-  return costBreakdown(model, turn)?.total
 }

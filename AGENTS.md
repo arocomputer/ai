@@ -27,17 +27,20 @@ out of tests.
 
 | Task | Start here |
 | --- | --- |
-| Public clients and exports | `src/index.ts`, `src/turn.ts` |
-| Protocol encoders and decoders | `src/protocols/` |
-| HTTP, SSE, cancellation and byte limits | `src/protocols/stream.ts` |
-| Outcomes, tool calls and usage | `src/protocols/result.ts` |
-| Opt-in retries | `src/retry.ts` |
-| models.dev metadata and estimates | `src/catalog.ts` |
-| ChatGPT sign-in | `src/chatgpt.ts` |
+| Public exports and shared types | `src/index.ts`, `src/turn.ts` |
+| Client setup, streaming, retries and typed tools | `src/client/` |
+| models.dev discovery and cost estimates | `src/models/catalog.ts`, `src/models/cost.ts` |
+| Protocol encoders, decoders and turn validation | `src/protocols/` |
+| Trusted endpoints and account connections | `src/providers/` |
+| HTTP, SSE, JSON, deadlines and byte limits | `src/transport/` |
 | Public guide and identity | [Docs](docs/README.md), [brand assets](.github/brand) |
 | Examples and portable behavior | [Examples](examples/README.md), [fixtures](test/fixtures/README.md) |
 | Package checks and CI | `.github/ci/`, `.github/workflows/ci.yml` |
 | Repository settings and releases | [Operations](.github/operations.md), [changelog](CHANGELOG.md) |
+
+Keep `src/index.ts` for package exports. Internal modules import their dependencies
+directly. The separate `@arocomputer/ai/chatgpt` entry point maps to
+`src/providers/chatgpt.ts`.
 
 ## Working rules
 
@@ -77,4 +80,4 @@ out of tests.
 Run [decomment](.agents/skills/decomment/SKILL.md) explicitly before review to
 trim the diff's comments and check the code behind them. Use `/decomment` in
 Claude Code or `$decomment` in Codex. Edit skills in `.agents/skills/`.
-`.claude/skills` links there and `CLAUDE.md` links to this file.
+`.claude` links to `.agents` and `CLAUDE.md` links to this file.

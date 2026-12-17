@@ -1,8 +1,12 @@
 // Read small provider documents without following redirects or echoing private response bodies.
-import { ProviderError, type Endpoint } from "./turn.ts"
+import { ProviderError, type Endpoint } from "../turn.ts"
 import { waitFor, waitForResponse } from "./deadline.ts"
 
 export type FetchOptions = { signal?: AbortSignal; fetch?: Endpoint["fetch"] }
+
+export function isObject(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value)
+}
 
 export async function readJSON(
   url: string,
