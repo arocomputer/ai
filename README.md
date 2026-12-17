@@ -6,7 +6,17 @@ what to execute and when to stop. No runtime dependencies or Aro account.
 
 ## Install
 
+Install the compiled 0.1.0 snapshot directly from this repository with Bun or npm.
+Both commands pin the same package commit.
+
+```sh
+bun add https://codeload.github.com/arocomputer/ai/tar.gz/421252b24b52c1444ae1c5cb998c077febd92fab
+# or
+npm install https://codeload.github.com/arocomputer/ai/tar.gz/421252b24b52c1444ae1c5cb998c077febd92fab
+```
+
 Once published, use `bun add @arocomputer/ai` or `npm install @arocomputer/ai`.
+
 From a checkout, run `bun install --frozen-lockfile` and `npm pack` to build a
 local installable tarball. Run `npm run check` and `npm test` to check the source
 and exercise offline fixtures in both runtimes.
