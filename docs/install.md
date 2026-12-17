@@ -5,7 +5,8 @@ declarations. Use it where you can keep provider credentials private.
 
 ## Add the package
 
-Run one of these commands in your project.
+Run one of these commands in your project. If you're starting in an empty
+directory, run `npm init -y` first to create a `package.json`.
 
 ```sh
 bun add @arocomputer/ai
@@ -15,9 +16,8 @@ bun add @arocomputer/ai
 npm install @arocomputer/ai
 ```
 
-If you're starting in an empty directory, create a package with `npm init -y`
-first. The examples use the `.mts` extension so Node treats them as TypeScript
-modules even in a CommonJS project.
+The examples use `.mts` so Node treats each file as a TypeScript ES module,
+even in a CommonJS project.
 
 ## Check the import
 
@@ -34,8 +34,10 @@ checks the import without sending a request or reading a key.
 
 ## Choose how to try it
 
-[Your first turn](first.md) includes an offline walkthrough and a hosted
-request. For a server you already run, follow the
-[local setup](providers.md#local-servers). If your project uses Go or Rust,
-the [bridge examples](../examples/README.md#rust-and-go) run the TypeScript
-client in a Node process.
+- **With an OpenAI key**, [stream a reply](first.md#stream-a-live-reply) in this project.
+- **With an Anthropic key**, [switch the example to Claude](providers.md#openai-and-anthropic).
+- **With a local server**, [connect to its API](providers.md#local-servers).
+- **Without a provider**, [run the offline example](first.md#run-the-example) in a separate checkout.
+
+For Go or Rust, the [bridge examples](../examples/README.md#rust-and-go)
+run the TypeScript client in a Node process.

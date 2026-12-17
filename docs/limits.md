@@ -1,9 +1,9 @@
-# Limits and retries
+# Set limits and retries
 
-A preview assistant should stop waiting when the developer closes the
-window. It should also avoid printing the same sentence twice if a
-request fails halfway through. Handle time, data volume and retries
-separately.
+[Set a deadline](#set-a-deadline) to stop a slow request. [Limit the data](#bound-the-data)
+to cap the size of a request or response. If a provider is temporarily
+unavailable, [retry the request](#retry-a-transient-failure) before the
+user sees any text.
 
 ## Set a deadline
 
@@ -37,8 +37,12 @@ Reduce the data or review the limit before making another request.
 ## Retry a transient failure
 
 Retries are opt-in. Wrap a lower-level provider such as `chat`,
-`responses` or `anthropic` with `withRetries`. This example uses a local
-Chat Completions server and a maximum of two attempts.
+`responses` or `anthropic` with `withRetries`.
+
+To try this with a [local server](providers.md#local-servers), save the
+example as `retry.mts`, set `MODEL` and adjust the URL and key for your
+server. Run `bun retry.mts` or `node retry.mts`. The reply goes to standard
+output and each attempt’s timing goes to standard error.
 
 ```ts
 import { chat, withRetries } from "@arocomputer/ai"
@@ -63,16 +67,22 @@ const turn = await client.complete({
 if (turn.outcome !== "text") throw new Error(turn.stopReason ?? turn.outcome)
 ```
 
-Here a failed attempt lasting more than three seconds ends the retry
-sequence. A retry whose wait would push elapsed time past ten seconds
-also stops. The abort signal bounds work already in progress.
+Here `maxAttempts: 2` allows one retry. Ai skips it if the first attempt
+took more than three seconds or if the wait would push total elapsed time
+past ten seconds. The 12-second abort signal can also stop a request
+already in progress.
 
-The defaults allow four total attempts, a 60-second retry budget and a
-20-second slow threshold. Ai honors `Retry-After` seconds or dates within
-the budget and otherwise backs off exponentially. Retries stop once any
-text reaches `onText`. A [401 renewal](providers.md#renew-a-credential)
-is separate. Run the [offline retry example](../examples/retry.ts) to
-see one 503 followed by success.
+By default, Ai allows four attempts, a 60-second retry budget and a
+20-second threshold for a slow attempt. If the provider sends a valid
+`Retry-After` delay or date, Ai waits that long or stops if the wait
+exceeds the remaining budget. Without that header, the wait starts at
+one second and doubles up to 30 seconds.
+
+Once `onText` receives any text, Ai won’t replay the request.
+[Credential renewal after a 401](providers.md#renew-a-credential) happens
+within an attempt. To see a retry without a server, run `bun examples/retry.ts`
+in the [example checkout](first.md#run-the-example). The first attempt
+gets a scripted 503 response. The second succeeds and prints `Ready 2`.
 
 ## Measure latency
 

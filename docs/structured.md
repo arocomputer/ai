@@ -1,14 +1,15 @@
-# Structured answers
+# Validate JSON
 
-A person can read “Your preview is on port 4174.” A button that opens the
-preview needs a number. Use `structured` to request JSON and check the
-answer before your application uses it.
+Turn a log line into a port number your UI can use. Give `structured` a
+JSON Schema for the model and a parser that checks the result in your app.
+To try the parser without a key, [test a failure offline](#test-a-failure-offline).
 
 ## Extract a port
 
-Choose a model that supports native structured output. Use the same
-[environment variables](first.md#stream-a-live-reply) as the first turn.
-The example makes one billable request.
+Save this as `port.mts` in [your project](install.md). Choose a model with
+[native structured output](catalog.md#check-a-model) and set the
+[OpenAI environment variables](first.md#stream-a-live-reply). The example
+makes one billable request.
 
 ```ts
 import { connect } from "@arocomputer/ai"
@@ -47,10 +48,13 @@ console.log(value)
 if (response.usageKnown) console.log(response.usage)
 ```
 
-For `{"port":4174}`, TypeScript infers `value` as a number. The parser
-rejects `{"port":"4174"}` and `{"port":70000}`. A valid number can still
-be the wrong port. Confirm it belongs to the user's project before
-connecting to it.
+Run `bun port.mts` or `node port.mts`. Expect `4174`, followed by token
+counts if the provider reports them. For `{"port":4174}`, TypeScript
+infers `value` as a number.
+
+The parser rejects `{"port":"4174"}` and `{"port":70000}`. A valid number
+can still be the wrong port. Confirm it belongs to the user’s project
+before connecting to it.
 
 ## Choose how to request JSON
 

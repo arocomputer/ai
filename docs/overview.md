@@ -4,17 +4,24 @@ Ai is a TypeScript toolkit for building AI-powered software. Use it to stream
 text, let a model request a tool or get a structured answer you can validate.
 It runs on Bun and Node.js 24+ with no runtime dependencies.
 
+## Choose a starting point
+
+| What you have | What to try |
+| --- | --- |
+| No API key | [Run the offline example](first.md#run-the-example) with Bun. |
+| An existing project | [Install Ai](install.md) and [stream a reply](first.md#stream-a-live-reply). |
+| A model running locally | [Connect to your server](providers.md#local-servers). |
+| A working client | [Ask a follow-up](usage.md), [call a tool](tools.md) or [validate JSON](structured.md). |
+| A failed request | [Find the cause](errors.md) using the outcome or error code. |
+
 ## Where is my preview?
 
-Imagine you're building a developer tool. Someone starts a preview server,
-closes the terminal and asks your app, “Which port is the preview on?”
+A developer asks your app, “Which port is my preview running on?”
 
-If you have the startup log, you can send it with the question. The model
-can read the log and explain why the port changed. Without the log, a model
-might guess the default port. Your app already knows the real one.
-
-Give the model a tool named `preview_port`. Here's the exchange in the
-[offline example](../examples/tools.ts).
+If the question includes the server’s startup log, the model can read the
+port from it. Without the log, the model needs a way to look up the port.
+In the [offline example](../examples/tools.ts), your app provides a tool
+called `preview_port`.
 
 | Who | What happens |
 | --- | --- |
@@ -29,17 +36,11 @@ port your app already knows and skip the model entirely.
 
 ## What is a turn?
 
-A turn starts when you pass messages to `ai.complete()` and ends when the
-model finishes responding. The example above takes two turns. The first
-returns a proposed call. The second uses its result to answer the user.
+One call to `ai.complete()` asks the model for one response. That’s a turn.
+The tool example takes two turns. In the first, the model asks for the port.
+Your app looks it up and sends the result with the conversation in the
+second call. The model can now answer the user.
 
 Ai translates messages for the provider, reads the stream and checks the
 response. Your application stores the conversation, approves actions and
 decides when to stop. The same client can serve independent conversations.
-
-## Choose a starting point
-
-[Install Ai](install.md) to work in your own project, or go straight to
-[your first turn](first.md) to see the exchange without an account. If you
-already have a model connection, try [structured answers](structured.md)
-to extract a port from a log.

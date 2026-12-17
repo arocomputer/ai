@@ -1,9 +1,10 @@
-# Troubleshooting
+# Troubleshoot a request
 
-First check whether `complete` returned a turn or threw an error. A
-refusal or a token limit can produce a valid response with an
-[incomplete outcome](usage.md#read-the-outcome). A damaged stream
-rejects the promise.
+Start with what happened when you called `complete`.
+
+- **It returned a reply.** Check `outcome` for [missing text](#the-reply-is-empty-or-stops-early) or [missing tool calls](#a-tool-call-is-missing).
+- **It threw an error.** Check for cancellation, then [inspect the status and error code](#the-provider-rejected-a-request).
+- **You used `structured`.** [Check the JSON and your parser](#the-json-parser-rejected-the-answer) separately.
 
 ## The reply is empty or stops early
 

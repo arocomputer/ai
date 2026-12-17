@@ -1,8 +1,8 @@
-# Providers and credentials
+# Connect a provider
 
-Choose a model ID and credential that belong to the same account. Use
-`connect` once, then pass each conversation to `complete` or `structured`.
-The app reads its own environment variables.
+Choose where to send requests, then call `connect` with a model ID and
+credentials for that provider. Your app reads the environment variables.
+You can reuse the client across conversations.
 
 | Provider | Default API | Supply |
 | --- | --- | --- |
@@ -13,28 +13,34 @@ The app reads its own environment variables.
 
 ## OpenAI and Anthropic
 
-[Your first turn](first.md#stream-a-live-reply) uses OpenAI. To run it
-with Anthropic, set `MODEL` to a Claude model ID, read `ANTHROPIC_API_KEY`
-and use this connection in place of the OpenAI setup.
+The [live example](first.md#stream-a-live-reply) uses OpenAI. To try it with
+Anthropic, set `MODEL` to a Claude model ID and `ANTHROPIC_API_KEY` to your
+Anthropic API key. In `preview.mts`, replace the import and OpenAI setup
+with the code below. Keep the `const turn` line and everything after it.
 
 ```ts
 import { connect } from "@arocomputer/ai"
 
-const ai = connect({
-  provider: "anthropic",
-  model: process.env.MODEL!,
-  apiKey: process.env.ANTHROPIC_API_KEY!,
-})
+const model = process.env.MODEL
+const apiKey = process.env.ANTHROPIC_API_KEY
+if (!model || !apiKey) throw new Error("Set MODEL and ANTHROPIC_API_KEY")
+
+const ai = connect({ provider: "anthropic", model, apiKey })
 ```
 
-Keep keys on the server or in a local user's secure store. For ChatGPT plan
-access, follow [ChatGPT sign-in](chatgpt.md). Ai supports Anthropic API keys.
-Claude subscription tokens are unsupported.
+Run `bun preview.mts` or `node preview.mts`. You should see an explanation
+of why the preview moved to port `4174`. This request can incur charges.
+
+Keep keys on the server or in a local user’s secure store. For ChatGPT plan
+access, [add ChatGPT sign-in](chatgpt.md). The Anthropic connection requires
+an API key. Claude subscription tokens are unsupported.
 
 ## Local servers
 
-Start a Chat Completions server on your machine and set `MODEL` to a model
-it serves. The base URL ends before `/chat/completions`.
+Start a local server that supports streaming Chat Completions. Set `MODEL`
+to a model it serves. Save this as `local.mts` and adjust `baseURL` to match
+your server, leaving off `/chat/completions`. Use an empty key only if your
+server accepts unauthenticated requests.
 
 ```ts
 import { connect } from "@arocomputer/ai"
@@ -54,9 +60,10 @@ if (reply.outcome !== "text") throw new Error(reply.stopReason ?? reply.outcome)
 console.log(reply.message.text)
 ```
 
-For another compatible server set `protocol` to `"chat"`, `"responses"` or
-`"anthropic"`. Check that it supports streaming and any tools or schemas
-you intend to send. The [local example](../examples/local.ts) uses Chat.
+Run `bun local.mts` or `node local.mts`. You should see a short explanation
+of what a preview server does. If the server returns a 404, check the API
+root and protocol. The default for `custom` is `"chat"`. Use `"responses"`
+or `"anthropic"` for servers that implement those protocols.
 
 ## Renew a credential
 

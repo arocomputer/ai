@@ -1,14 +1,14 @@
-# Conversations
+# Continue a conversation
 
-Each call to `complete` sees the messages you send with that call. Your
-application decides which turns to keep. This makes it possible to ask a
-follow-up, branch from an earlier reply or start over with the same client.
+After your app answers “Which port do I open?”, the user asks “Why did it
+change?” Send the original log and answer with the new question. Ai sees
+only the messages you include in each request.
 
 ## Ask a follow-up
 
-Suppose the developer wants to know why the preview moved. Make two
-requests using the [OpenAI setup](first.md#stream-a-live-reply). Both can
-incur charges.
+Save this as `chat.mts` in [your project](install.md). Set the
+[OpenAI environment variables](first.md#stream-a-live-reply). Both requests
+can incur charges.
 
 ```ts
 import { connect, type Message } from "@arocomputer/ai"
@@ -35,7 +35,9 @@ console.log(await ask("Port 4173 busy. Listening on 4174. Which port do I open?"
 console.log(await ask("Why did it change?"))
 ```
 
-The second call includes the log, the first answer and the follow-up.
+Run `bun chat.mts` or `node chat.mts`. The first reply should give port
+`4174`. The second should explain that port `4173` was busy.
+
 Only successful exchanges enter this history. Use separate histories for
 different users. A `session` ID can help a gateway route requests. You
 still need to send the messages.
@@ -55,7 +57,7 @@ step and `stopReason` for the provider's explanation.
 
 The last three outcomes set `incomplete` and expose no calls. A broken
 stream, invalid batch or unsupported terminal state rejects the promise.
-See [Troubleshooting](errors.md) for recovery steps.
+If a request fails, [check the outcome or error code](errors.md).
 
 ## Preserve the assistant message
 

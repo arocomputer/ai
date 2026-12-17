@@ -1,8 +1,8 @@
-# Calling tools
+# Call a tool
 
-A tool gives the model a way to ask your app for a fact or an action.
-When the preview log is missing, the model can ask for `preview_port`.
-Your app checks that request and supplies the result.
+When a user asks for the preview port and there’s no log, offer a tool
+called `preview_port`. The model asks for the port. Your app decides whether
+to answer and sends the result back with the call ID.
 
 ## Try the exchange offline
 
@@ -14,11 +14,10 @@ and result.
 
 ## Offer one tool
 
-The live version below allows one read from a preview your app owns.
-Use a model with [tool support](catalog.md#check-a-model) and the
-[OpenAI environment variables](first.md#stream-a-live-reply). It makes
-up to two billable requests. Replace the sample port with the value
-from your own preview manager.
+Save this as `tools.mts` in [your project](install.md). Choose a model with
+[tool support](catalog.md#check-a-model) and set the
+[OpenAI environment variables](first.md#stream-a-live-reply). The example
+makes up to two billable requests.
 
 ```ts
 import { connect, type Message } from "@arocomputer/ai"
@@ -58,9 +57,12 @@ if (next.outcome !== "text") throw new Error("Expected a final answer")
 console.log(next.message.text)
 ```
 
-This example expects one tool call followed by a text answer. If the model
+Run `bun tools.mts` or `node tools.mts`. Expect a reply mentioning `4173`.
+Replace `preview.port` with the port your app gets from its preview manager.
+
+The example accepts one tool call followed by a text answer. If the model
 answers immediately or requests another call, the example stops with an
-error. Both turns share a 30-second deadline.
+error. Both requests share a 30-second deadline.
 
 ## Decide what can run
 

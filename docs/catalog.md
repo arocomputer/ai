@@ -1,15 +1,15 @@
-# Models and costs
+# Check models and costs
 
-Before you offer a tool, check whether the selected model supports it.
-Ai reads [models.dev](https://models.dev) metadata when you supply it.
-Your app decides when to download a catalog, how long to cache it and
-which models users can select.
+Use [models.dev](https://models.dev) to check whether a model supports
+tool calls. After a request, [estimate its cost](#estimate-a-turn) from
+the token counts. Your app decides when to download and cache the catalog.
 
 ## Check a model
 
-Set `MODEL` to an OpenAI model ID. This example downloads the public
-catalog and makes no inference request. It checks whether a model can
-use tools with an 8,192-token context and 1,024 tokens of output.
+Save this as `model.mts` in [your project](install.md) and set `MODEL` to
+an OpenAI model ID. The example downloads the public catalog without
+sending a prompt. It checks for tool support, an 8,192-token context
+window and an output limit of at least 1,024 tokens.
 
 ```ts
 import { find, parseCatalog, source, unsupported } from "@arocomputer/ai"
@@ -26,9 +26,13 @@ const reasons = unsupported(model, {
 console.log(model.id, reasons)
 ```
 
-An empty list means the catalog meets the requested criteria. A reason
-like `tools unknown` means the catalog lacks evidence. Add `structured: true`
-when your app needs [native structured answers](structured.md).
+Run `bun model.mts` or `node model.mts`. You’ll see the model ID and a
+list of reasons the model might fall short. An empty list means the
+catalog reports support for every requested feature. A reason like
+`tools unknown` means the catalog lacks evidence.
+
+To check for [native structured answers](structured.md), add `structured: true`
+to the criteria.
 `find` takes a `provider/model` name and preserves further slashes in the
 model ID. It throws for missing entries and unsupported routes.
 
