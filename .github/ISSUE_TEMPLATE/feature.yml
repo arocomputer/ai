@@ -20,3 +20,11 @@ body:
     id: failure
     attributes:
       label: What should happen on failure or cancellation?
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: The part this is about, if you know. It labels the issue.
+      options:
+        - protocols
+        - examples

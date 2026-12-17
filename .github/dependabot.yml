@@ -1,6 +1,7 @@
 version: 2
 updates:
   - package-ecosystem: bun
+    labels: [dependencies]
     directory: /
     schedule:
       interval: weekly
@@ -8,6 +9,7 @@ updates:
       development:
         patterns: ["*"]
   - package-ecosystem: github-actions
+    labels: [dependencies]
     directory: /
     schedule:
       interval: weekly
