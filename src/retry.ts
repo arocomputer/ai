@@ -1,0 +1,60 @@
+// Optional retry policy for callers that can replay an entire turn.
+import { ProviderError, type Provider } from "./turn.ts"
+
+/** How long retries may take in total, and how slow a failed attempt may be and still be retried. */
+export type RetryPolicy = { budget: number; slow: number }
+
+const defaultPolicy: RetryPolicy = { budget: 60_000, slow: 20_000 }
+
+/** Bound retries by elapsed milliseconds and honor the full Retry-After delay. */
+export function withRetries(
+  p: Provider,
+  onRetry?: (attempt: number, err: ProviderError) => void,
+  policy = defaultPolicy,
+): Provider {
+  return {
+    async complete(req) {
+      const start = Date.now()
+      for (let attempt = 1; ; attempt++) {
+        const began = Date.now()
+        try {
+          return await p.complete(req)
+        } catch (err) {
+          if (!(err instanceof ProviderError) || !transient(err) || req.signal?.aborted) throw err
+          const wait =
+            err.retryAfter !== undefined ? err.retryAfter * 1000 : Math.min(2 ** (attempt - 1) * 1000, 30_000)
+          if (Date.now() - began > policy.slow || Date.now() - start + wait > policy.budget) throw err
+          onRetry?.(attempt, err)
+          await sleep(wait, req.signal)
+        }
+      }
+    },
+  }
+}
+
+/** Stream errors can arrive after HTTP 200. Only some provider codes are transient. */
+function transient(e: ProviderError): boolean {
+  if (e.code.startsWith("subscription_sharing_")) return e.code.endsWith("_unavailable")
+  if (e.status === 200) return /overloaded|server_error|rate_limit|timeout/i.test(e.code)
+  return e.status === 0 || e.status === 408 || e.status === 429 || e.status >= 500
+}
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason)
+    const t = setTimeout(resolve, ms)
+    signal?.addEventListener("abort", () => (clearTimeout(t), reject(signal.reason)), { once: true })
+  })
+}
+
+/** True when an error says the conversation no longer fits the model's context window. */
+export function overflowed(err: unknown): boolean {
+  if (!(err instanceof ProviderError)) return false
+  if (err.code === "context_length_exceeded") return true
+  return (
+    err.status === 400 &&
+    /context (length|window)|too long|maximum context|too many tokens|exceeds? the (model|context)/i.test(
+      err.message,
+    )
+  )
+}

@@ -1,24 +1,42 @@
-// The OpenAI chat completions protocol, the one most providers and gateways serve. Streamed;
-// tool calls arrive as fragments keyed by index and are joined here.
+// Chat Completions delivers tool calls in fragments keyed by index.
+import { events, send } from "./stream.ts"
+import {
+  ProviderError,
+  type Call,
+  type Endpoint,
+  type Message,
+  type Provider,
+  type Response,
+} from "../turn.ts"
 
-import { events, send, ProviderError, type Call, type Endpoint, type Message, type Provider, type Response } from "./stream.ts"
-
-/** Create a streaming client for one trusted endpoint. */
 export function chat(endpoint: Endpoint): Provider {
   return {
     async complete(req) {
       const body: Record<string, unknown> = {
         model: req.model,
-        messages: [...(req.instructions ? [{ role: "system", content: req.instructions }] : []), ...req.messages.map(encode)],
+        messages: [
+          ...(req.instructions ? [{ role: "system", content: req.instructions }] : []),
+          ...req.messages.map(encode),
+        ],
         stream: true,
         stream_options: { include_usage: true },
       }
       if (req.effort) body.reasoning_effort = req.effort
       if (req.maxOutput) body.max_tokens = req.maxOutput
       if (req.tools.length)
-        body.tools = req.tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.parameters } }))
-      if (req.schema) body.response_format = { type: "json_schema", json_schema: { name: "answer", schema: req.schema } }
-      const res = await send(endpoint, "/chat/completions", (key) => ({ authorization: `Bearer ${key}` }), req, body)
+        body.tools = req.tools.map((t) => ({
+          type: "function",
+          function: { name: t.name, description: t.description, parameters: t.parameters },
+        }))
+      if (req.schema)
+        body.response_format = { type: "json_schema", json_schema: { name: "answer", schema: req.schema } }
+      const res = await send(
+        endpoint,
+        "/chat/completions",
+        (key) => ({ authorization: `Bearer ${key}` }),
+        req,
+        body,
+      )
       return decode(res, req.onText)
     },
   }
@@ -35,7 +53,13 @@ function encode(m: Message): unknown {
         role: "assistant",
         content: m.text || null,
         ...(m.calls.length
-          ? { tool_calls: m.calls.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: c.arguments } })) }
+          ? {
+              tool_calls: m.calls.map((c) => ({
+                id: c.id,
+                type: "function",
+                function: { name: c.name, arguments: c.arguments },
+              })),
+            }
           : {}),
       }
   }
@@ -48,9 +72,18 @@ async function decode(res: globalThis.Response, onText?: (delta: string) => void
   let usage = { input: 0, output: 0, cached: 0 }
   let ended = false
   for await (const { data } of events(res)) {
-    if (data.error) throw new ProviderError(data.error.message || "the provider reported an error", 200, String(data.error.code ?? data.error.type ?? ""))
+    if (data.error)
+      throw new ProviderError(
+        data.error.message || "the provider reported an error",
+        200,
+        String(data.error.code ?? data.error.type ?? ""),
+      )
     if (data.usage)
-      usage = { input: data.usage.prompt_tokens ?? 0, output: data.usage.completion_tokens ?? 0, cached: data.usage.prompt_tokens_details?.cached_tokens ?? 0 }
+      usage = {
+        input: data.usage.prompt_tokens ?? 0,
+        output: data.usage.completion_tokens ?? 0,
+        cached: data.usage.prompt_tokens_details?.cached_tokens ?? 0,
+      }
     const choice = data.choices?.[0]
     if (!choice) continue
     const delta = choice.delta ?? {}
@@ -72,10 +105,13 @@ async function decode(res: globalThis.Response, onText?: (delta: string) => void
     }
   }
   if (!ended) throw new ProviderError("the response stream ended before the response completed")
-  const calls: Call[] = parts.filter(Boolean).map((p, i) => ({ id: p.id || `call_${i}`, name: p.name, arguments: p.arguments }))
+  const calls: Call[] = parts
+    .filter(Boolean)
+    .map((p, i) => ({ id: p.id || `call_${i}`, name: p.name, arguments: p.arguments }))
   return {
     message: { role: "assistant", text, calls },
     usage,
-    incomplete: finish === "length" ? "max_output_tokens" : finish === "content_filter" ? "content_filter" : undefined,
+    incomplete:
+      finish === "length" ? "max_output_tokens" : finish === "content_filter" ? "content_filter" : undefined,
   }
 }

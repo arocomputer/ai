@@ -4,7 +4,6 @@ import { createHash, createPublicKey, randomBytes, verify } from "node:crypto"
 import { createServer, type Server } from "node:http"
 import type { AddressInfo } from "node:net"
 
-/** Use the OpenAI issuer. Tests may supply a loopback server. */
 function authority(testOrigin?: string): string {
   if (!testOrigin) return issuer
   const url = new URL(testOrigin)
@@ -18,7 +17,7 @@ const scopes = "openid profile email offline_access resource.invoke chatgpt.toke
 const planScope = "chatgpt.tokens.use.direct"
 export const usagePage = "https://chatgpt.com/settings/usage"
 
-/** The saved sign-in. Tokens are gone after signing out; the client id stays for next time. */
+/** Persist the registration separately from the lifetime of its access tokens. */
 export type Account = {
   client_id: string
   subject: string
@@ -33,10 +32,8 @@ export type Account = {
 
 const b64 = (b: Buffer) => b.toString("base64url")
 
-/** A sign-in in progress: the address to open, and how to finish it. */
 export type Attempt = {
   url: string
-  /** The 127.0.0.1 port the browser returns to. */
   port: number
   /** Resolves when the browser comes back to the 127.0.0.1 callback. */
   callback: Promise<string>
@@ -96,20 +93,43 @@ export async function begin(options: {
       if (used) throw new CallbackError("This attempt has already completed")
       const q = parse(address)
       if (!q.get("state") && /^(https:\/\/)?[\w.-]*(openai|chatgpt)\.com\//i.test(address.trim()))
-        throw new CallbackError(`that is OpenAI's own page, where the sign-in isn't finished yet; approve there first. The address to paste starts with ${redirect}`)
-      if (!q.get("state")) throw new CallbackError("that address has no sign-in state; copy the full callback URL from the browser's address bar")
-      if (q.get("state") !== state) throw new CallbackError("that callback does not match this login; this login is still active, so use its link above and paste the complete callback URL")
-      if (q.get("error") === "access_denied") throw new Error("the sign-in was declined, so this app can't use your ChatGPT plan")
-      if (q.get("error")) throw new Error(`the sign-in failed: ${q.get("error_description") ?? q.get("error")}`)
+        throw new CallbackError(
+          `that is OpenAI's own page, where the sign-in isn't finished yet; approve there first. The address to paste starts with ${redirect}`,
+        )
+      if (!q.get("state"))
+        throw new CallbackError(
+          "that address has no sign-in state; copy the full callback URL from the browser's address bar",
+        )
+      if (q.get("state") !== state)
+        throw new CallbackError(
+          "that callback does not match this login; this login is still active, so use its link above and paste the complete callback URL",
+        )
+      if (q.get("error") === "access_denied")
+        throw new Error("the sign-in was declined, so this app can't use your ChatGPT plan")
+      if (q.get("error"))
+        throw new Error(`the sign-in failed: ${q.get("error_description") ?? q.get("error")}`)
       const code = q.get("code")
-      if (!code) throw new CallbackError("that address has no sign-in code; paste the whole address the browser landed on")
+      if (!code)
+        throw new CallbackError(
+          "that address has no sign-in code; paste the whole address the browser landed on",
+        )
       const client = previous?.client_id ?? q.get("client_id")
-      if (!client || client === "dynamic_agent_client") throw new Error("OpenAI didn't register this app; try signing in again")
-      if (previous && q.get("client_id") && q.get("client_id") !== previous.client_id) throw new Error("the sign-in came back for a different registration; try again")
+      if (!client || client === "dynamic_agent_client")
+        throw new Error("OpenAI didn't register this app; try signing in again")
+      if (previous && q.get("client_id") && q.get("client_id") !== previous.client_id)
+        throw new Error("the sign-in came back for a different registration; try again")
       used = true
-      const tokens = await token(origin, { grant_type: "authorization_code", client_id: client, code, code_verifier: verifier, redirect_uri: redirect, resource: "https://api.openai.com/v1" })
+      const tokens = await token(origin, {
+        grant_type: "authorization_code",
+        client_id: client,
+        code,
+        code_verifier: verifier,
+        redirect_uri: redirect,
+        resource: "https://api.openai.com/v1",
+      })
       const claims = await checkIdToken(origin, tokens.id_token, client, nonce)
-      if (previous && previous.subject !== claims.sub) throw new Error("that is a different ChatGPT account; sign out first to switch accounts")
+      if (previous && previous.subject !== claims.sub)
+        throw new Error("that is a different ChatGPT account; sign out first to switch accounts")
       const a: Account = {
         client_id: client,
         subject: claims.sub,
@@ -118,7 +138,9 @@ export async function begin(options: {
         access_token: tokens.access_token,
         refresh_token: tokens.refresh_token,
         expires_at: Date.now() + (tokens.expires_in ?? 3600) * 1000,
-        scopes: String(tokens.scope ?? "").split(" ").filter(Boolean),
+        scopes: String(tokens.scope ?? "")
+          .split(" ")
+          .filter(Boolean),
       }
       checkGrant(a)
       return a
@@ -126,20 +148,14 @@ export async function begin(options: {
   }
 }
 
-/**
- * Reads a callback address, or just its query, into parameters. An address holds no spaces, so
- * any are dropped: one copied across wrapped lines arrives with them.
- */
+/** Pasted callback URLs may contain whitespace from terminal wrapping. */
 function parse(address: string): URLSearchParams {
   const text = address.replace(/\s+/g, "").split("#", 1)[0]
   const at = text.indexOf("?")
   return new URLSearchParams(at >= 0 ? text.slice(at + 1) : text)
 }
 
-/**
- * Listens on 127.0.0.1, port 1455 if free, answering /auth/callback with a page to close. The
- * listener never keeps ask running by itself, so an abandoned sign-in can't hold it open.
- */
+/** Fall back to an ephemeral loopback port if the usual callback port is busy. */
 function listen(onCallback: (path: string) => boolean): Promise<Server> {
   const server = createServer((req, res) => {
     if (req.method !== "GET" || req.url?.split("?")[0] !== "/auth/callback") {
@@ -147,10 +163,18 @@ function listen(onCallback: (path: string) => boolean): Promise<Server> {
       return
     }
     if (!onCallback(req.url)) {
-      res.writeHead(400).end("This callback does not match the active login. Return to the application and use its login link.")
+      res
+        .writeHead(400)
+        .end(
+          "This callback does not match the active login. Return to the application and use its login link.",
+        )
       return
     }
-    res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end("<p>Callback received. You can close this tab and return to the application to check the sign-in result.</p>")
+    res
+      .writeHead(200, { "content-type": "text/html; charset=utf-8" })
+      .end(
+        "<p>Callback received. You can close this tab and return to the application to check the sign-in result.</p>",
+      )
   })
   return new Promise<Server>((ok, fail) => {
     server.once("error", () => {
@@ -162,9 +186,14 @@ function listen(onCallback: (path: string) => boolean): Promise<Server> {
   }).then((s) => (s.unref(), s))
 }
 
-type Tokens = { access_token?: string; refresh_token?: string; id_token?: string; expires_in?: number; scope?: string }
+type Tokens = {
+  access_token?: string
+  refresh_token?: string
+  id_token?: string
+  expires_in?: number
+  scope?: string
+}
 
-/** Posts a form to the token endpoint and returns its tokens, or throws its error code. */
 async function token(origin: string, form: Record<string, string>): Promise<Tokens> {
   const res = await fetch(`${origin}/api/accounts/oauth/token`, {
     method: "POST",
@@ -175,31 +204,50 @@ async function token(origin: string, form: Record<string, string>): Promise<Toke
   })
   const body = await res.json().catch(() => ({}))
   if (!res.ok) {
-    const err = new Error(`OpenAI refused the ${form.grant_type === "refresh_token" ? "renewal" : "sign-in"}: ${body.error_description ?? body.error ?? `HTTP ${res.status}`}`)
+    const err = new Error(
+      `OpenAI refused the ${form.grant_type === "refresh_token" ? "renewal" : "sign-in"}: ${body.error_description ?? body.error ?? `HTTP ${res.status}`}`,
+    )
     ;(err as Error & { code?: string }).code = body.error
     throw err
   }
   return body
 }
 
-/** Verifies an ID token's RS256 signature against OpenAI's keys, and its issuer, audience, expiry and nonce. */
-async function checkIdToken(origin: string, jwt: string | undefined, client: string, nonce: string): Promise<Record<string, unknown> & { sub: string }> {
+async function checkIdToken(
+  origin: string,
+  jwt: string | undefined,
+  client: string,
+  nonce: string,
+): Promise<Record<string, unknown> & { sub: string }> {
   const parts = jwt?.split(".") ?? []
   if (parts.length !== 3) throw new Error("OpenAI's answer had no ID token")
   const [head, payload, sig] = parts
   const header = JSON.parse(Buffer.from(head, "base64url").toString())
   const claims = JSON.parse(Buffer.from(payload, "base64url").toString())
   if (header.alg !== "RS256") throw new Error("the ID token isn't signed as expected")
-  const { keys } = await (await fetch(`${origin}/.well-known/jwks.json`, { redirect: "error", signal: AbortSignal.timeout(30_000) })).json()
+  const { keys } = await (
+    await fetch(`${origin}/.well-known/jwks.json`, { redirect: "error", signal: AbortSignal.timeout(30_000) })
+  ).json()
   const jwk = (keys as { kid?: string }[]).find((k) => k.kid === header.kid)
   if (!jwk) throw new Error("the ID token is signed with a key OpenAI doesn't publish")
-  const good = verify("RSA-SHA256", Buffer.from(`${head}.${payload}`), createPublicKey({ key: jwk as never, format: "jwk" }), Buffer.from(sig, "base64url"))
+  const good = verify(
+    "RSA-SHA256",
+    Buffer.from(`${head}.${payload}`),
+    createPublicKey({ key: jwk as never, format: "jwk" }),
+    Buffer.from(sig, "base64url"),
+  )
   const audience = Array.isArray(claims.aud) ? claims.aud : [claims.aud]
-  if (!good || claims.iss !== issuer || !audience.includes(client) || claims.nonce !== nonce || !(claims.exp * 1000 > Date.now()) || typeof claims.sub !== "string")
+  if (
+    !good ||
+    claims.iss !== issuer ||
+    !audience.includes(client) ||
+    claims.nonce !== nonce ||
+    !(claims.exp * 1000 > Date.now()) ||
+    typeof claims.sub !== "string"
+  )
     throw new Error("the ID token didn't check out; try signing in again")
   return claims
 }
-
 
 function checkGrant(account: Account) {
   if (!account.scopes?.includes(planScope) || !account.access_token || !account.refresh_token)
@@ -237,7 +285,11 @@ export async function revoke(a: Account, testOrigin?: string): Promise<boolean> 
         method: "POST",
         redirect: "error",
         headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ token: a.refresh_token!, token_type_hint: "refresh_token", client_id: a.client_id }),
+        body: new URLSearchParams({
+          token: a.refresh_token!,
+          token_type_hint: "refresh_token",
+          client_id: a.client_id,
+        }),
         signal: AbortSignal.timeout(15_000),
       })
       if (res.ok) revoked = true
@@ -249,7 +301,10 @@ export async function revoke(a: Account, testOrigin?: string): Promise<boolean> 
 }
 
 /** Visible models for this specific account, in the order the service provides. */
-export async function models(accessToken: string, testOrigin?: string): Promise<{ slug: string; name: string }[]> {
+export async function models(
+  accessToken: string,
+  testOrigin?: string,
+): Promise<{ slug: string; name: string }[]> {
   const base = testOrigin ? authority(testOrigin) : "https://api.openai.com"
   const res = await fetch(`${base}/v1/models`, {
     headers: { authorization: `Bearer ${accessToken}` },
