@@ -1,0 +1,20 @@
+name: Publish docs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - CHANGELOG.md
+
+permissions: {}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: Automations
+    steps:
+      - uses: arocomputer/actions/docs@602b09a319731ddc01ffd7ee0a4b16922ccd44c0 # main
+        with:
+          token: ${{ secrets.BOT_TOKEN }}
