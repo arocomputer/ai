@@ -1,7 +1,7 @@
 # Client reference
 
 Import the client, protocol helpers and types from `@arocomputer/ai`.
-[ChatGPT sign-in](chatgpt.md) has a separate entry point. The
+To [add ChatGPT sign-in](chatgpt.md), import from `@arocomputer/ai/chatgpt`. The
 [public exports](../src/index.ts) and [turn types](../src/turn.ts) give
 the full TypeScript definitions.
 
@@ -64,8 +64,8 @@ running tools.
 | `model`, `requestId` | Served model and request identifier when available |
 
 Missing token counts default to zero. Check `usageKnown` before recording
-usage. Total input includes cache reads and writes. See
-[Models and costs](catalog.md#estimate-a-turn) for pricing.
+usage. Total input includes cache reads and writes. Use these counts to
+[estimate the cost](catalog.md#estimate-a-turn).
 
 ## structured
 
@@ -74,7 +74,7 @@ usage. Total input includes cache reads and writes. See
 invalid input. The parser's return type determines the type of `value`.
 The method accepts the other `complete` options except `tools` and
 `strictSchema`. Set `mode` to `"native"` (default) or `"prompt"`.
-See [Structured answers](structured.md).
+See how to [validate JSON](structured.md) with a port number parser.
 
 ## Protocol clients
 

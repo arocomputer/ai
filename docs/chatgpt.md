@@ -1,9 +1,13 @@
-# ChatGPT sign-in
+# Add ChatGPT sign-in
 
-Eligible local open-source clients can ask users to connect their
-ChatGPT plan. Review [OpenAI's eligibility and token sharing requirements](https://developers.openai.com/siwc/token-sharing-open-source)
-before adding sign-in. For an ordinary API key use the
-[OpenAI provider](providers.md#openai-and-anthropic).
+Let users of an eligible local open-source app connect their ChatGPT
+plan. Check [OpenAI’s eligibility and token sharing requirements](https://developers.openai.com/siwc/token-sharing-open-source)
+first. If you have an API key, [connect to OpenAI](providers.md#openai-and-anthropic)
+directly.
+
+The two helpers below belong in separate modules. Call `signIn` when a
+user connects an account. Pass the returned account and a model ID to
+`forAccount` to get a client.
 
 ## Start a local sign-in
 

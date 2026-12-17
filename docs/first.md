@@ -1,13 +1,15 @@
-# Your first turn
+# Get your first reply
 
-Start with a repeatable answer, then try a live model. Both examples use
-`connect` to choose a provider and `complete` to ask for one response.
+Find out which port a preview server is using. Pick one path.
+
+- **Without a key**, [run the example](#run-the-example) in a copy of the Ai repository. A scripted model asks your app for the port.
+- **With an OpenAI key**, [stream a live reply](#stream-a-live-reply) in your own project. The model reads the port from a log.
 
 ## Run the example
 
-Use a fresh checkout of Ai for this step. You'll need Git, Bun and network
-access to download the source and development tools. The example itself
-runs offline and needs no API key.
+Run these commands outside your app’s directory. You need Git, Bun and an
+internet connection for setup. Once built, the example runs offline without
+an API key.
 
 ```sh
 git clone https://github.com/arocomputer/ai.git
@@ -29,15 +31,17 @@ scripted provider response. On the first turn the model asks for
 On the next turn the scripted provider echoes that result.
 
 Change `output: "4173"` to `output: "4174"` in your local copy and rerun
-`bun examples/tools.ts`. The answer changes to `Preview port 4174`. The app
-supplies the fact that changes the answer.
+`bun examples/tools.ts`. The answer changes to `Preview port 4174` because
+the app supplies the port. See [how to answer a tool call](tools.md) to
+use this pattern with a live model.
 
 ## Stream a live reply
 
-Back in [your own project](install.md), save the following as `preview.mts`.
-This time the app has a log, so one turn is enough. Set `MODEL` to an OpenAI
-model ID available to your account and `OPENAI_API_KEY` to your API key in
-the process environment. This request can incur charges.
+[Install Ai](install.md) in your project and save this code as `preview.mts`.
+Set `MODEL` to an OpenAI model ID available to your account and
+`OPENAI_API_KEY` to your API key in the process environment. This request
+can incur charges. For Claude, [replace the connection setup](providers.md#openai-and-anthropic)
+before running the file.
 
 ```ts
 import { connect } from "@arocomputer/ai"
@@ -74,5 +78,5 @@ the answer twice. A stream can fail after the first words arrive, so use
 the fragments for display and check the [outcome](usage.md#read-the-outcome)
 before acting on a reply.
 
-Try a [different provider](providers.md) or let your app
-[answer a tool call](tools.md) when the log is missing.
+To explain why the port changed, [ask a follow-up](usage.md). To use the
+port in your UI, [extract a number from the log](structured.md).
