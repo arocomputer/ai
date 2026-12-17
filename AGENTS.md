@@ -36,7 +36,7 @@ out of tests.
 | ChatGPT sign-in | `src/chatgpt.ts` |
 | Usage and portable behavior | [Examples](examples/README.md), [fixtures](test/fixtures/README.md) |
 | Package checks and CI | `.github/ci/`, `.github/workflows/ci.yml` |
-| Repository settings and releases | [Operations](.github/README.md), [changelog](CHANGELOG.md) |
+| Repository settings and releases | [Operations](.github/operations.md), [changelog](CHANGELOG.md) |
 
 ## Working rules
 
@@ -66,7 +66,7 @@ out of tests.
 - Confirm the intended action. Preparing a version PR, building a candidate
   and publishing are separate steps. A version suggestion, a successful check,
   a merge or an npm login alone grants no release authority.
-- Follow the [release procedure](.github/README.md#releases). Only publish,
+- Follow the [release procedure](.github/operations.md#releases). Only publish,
   push a tag or create a GitHub release when the owner authorizes that action
   for the exact version. Reuse the reviewed artifact and verify registry integrity.
 

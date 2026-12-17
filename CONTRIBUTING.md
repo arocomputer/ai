@@ -34,5 +34,5 @@ in [CHANGELOG.md](CHANGELOG.md) for user-visible changes and update examples
 when the public contract changes. Leave version selection to the owner.
 
 For infrastructure changes run `npm run lint` with actionlint, ShellCheck and
-jq installed. [Repository operations](.github/README.md) covers branch and
+jq installed. [Repository operations](.github/operations.md) covers branch and
 tag rules, required checks and the owner-approved release procedure.
