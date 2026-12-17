@@ -70,3 +70,93 @@ test("a refused rotating key is renewed only once", async () => {
 test("a plan credential cannot be directed at an API gateway", () => {
   assert.throws(() => connect({ provider: "chatgpt", namespace: "demo", model: "m", apiKey: "test", baseURL: "https://example.invalid" }), /public Responses/)
 })
+
+test("Messages retains cache components when a later event repeats only the uncached count", async () => {
+  const client = connect({
+    provider: "anthropic",
+    model: "m",
+    apiKey: "",
+    fetch: async () =>
+      stream(
+        {
+          type: "message_start",
+          message: {
+            model: "resolved",
+            usage: { input_tokens: 8, cache_read_input_tokens: 2, cache_creation_input_tokens: 3 },
+          },
+        },
+        {
+          type: "message_delta",
+          delta: { stop_reason: "end_turn" },
+          usage: { input_tokens: 8, output_tokens: 1 },
+        },
+        { type: "message_stop" },
+      ),
+  })
+  const r = await client.complete(input)
+  assert.equal(r.model, "resolved")
+  assert.deepEqual(r.usage, { input: 13, output: 1, cached: 2, cacheWrite: 3 })
+})
+
+test("structured validates the final value and never silently downgrades native schemas", async () => {
+  let body: any
+  const client = connect({
+    provider: "anthropic",
+    model: "m",
+    apiKey: "",
+    fetch: async (_, init) => {
+      body = JSON.parse(String(init.body))
+      return stream(
+        { type: "content_block_start", index: 0, content_block: { type: "text", text: '{"port":4173}' } },
+        { type: "content_block_stop", index: 0 },
+        { type: "message_delta", delta: { stop_reason: "end_turn" } },
+        { type: "message_stop" },
+      )
+    },
+  })
+  const schema = {
+    type: "object",
+    properties: { port: { type: "integer" } },
+    required: ["port"],
+    additionalProperties: false,
+  }
+  const { value } = await client.structured({
+    ...input,
+    schema,
+    parse: (v) => {
+      if (!v || typeof v !== "object" || !("port" in v) || typeof v.port !== "number")
+        throw Error("invalid port")
+      return v.port
+    },
+  })
+  assert.equal(value, 4173)
+  assert.deepEqual(body.output_config.format, { type: "json_schema", schema })
+  await assert.rejects(
+    client.structured({
+      ...input,
+      schema,
+      mode: "prompt",
+      parse: () => {
+        throw Error("invalid result")
+      },
+    }),
+    /invalid result/,
+  )
+  assert.ok(!body.output_config && body.system[0].text.includes("port"))
+})
+
+test("structured rejects invalid JSON and refusals before calling the parser", async () => {
+  for (const delta of [{ content: "invalid" }, { refusal: "declined" }]) {
+    const client = connect({
+      provider: "custom",
+      baseURL: "https://example.invalid/v1",
+      apiKey: "",
+      model: "m",
+      fetch: async () => stream({ choices: [{ delta, finish_reason: "stop" }] }),
+    })
+    await assert.rejects(
+      client.structured({ messages: input.messages, schema: {}, parse: () => assert.fail("unexpected parse") }),
+      "content" in delta ? /Invalid JSON/ : /refused/,
+    )
+  }
+})

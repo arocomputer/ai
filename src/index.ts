@@ -6,11 +6,14 @@ import { endpoints } from "./catalog.ts"
 import type { Endpoint, Protocol, Provider, Request, Response } from "./turn.ts"
 
 export { anthropic, chat, responses }
-export { find, parseCatalog, source, type Catalog, type Model } from "./catalog.ts"
+export { find, parseCatalog, source, estimateCost, unsupported, type Catalog, type Model } from "./catalog.ts"
 export { ProviderError } from "./turn.ts"
 export { overflowed, withRetries, type RetryPolicy } from "./retry.ts"
 export type {
   Call,
+  Diagnostics,
+  Limits,
+  Outcome,
   Endpoint,
   Key,
   Message,
@@ -31,6 +34,7 @@ export type Connection = {
   baseURL?: string
   protocol?: Protocol
   namespace?: string
+  limits?: Endpoint["limits"]
   fetch?: Endpoint["fetch"]
 }
 
@@ -53,16 +57,47 @@ export function connect(settings: Connection) {
   if (!baseURL) throw new Error("A custom provider requires a base URL")
   if (provider === "chatgpt" && (baseURL !== openai || protocol !== "responses" || !namespace))
     throw new Error("ChatGPT requires the public Responses endpoint and an application namespace")
-  const endpoint = { baseURL, key: apiKey, fetch: settings.fetch }
+  const endpoint = { baseURL, key: apiKey, fetch: settings.fetch, limits: settings.limits }
   const client: Provider =
     protocol === "anthropic"
       ? anthropic(endpoint)
       : protocol === "chat"
         ? chat(endpoint)
         : responses(endpoint, baseURL === openai, namespace)
+  function complete(input: Turn): Promise<Response> {
+    return client.complete({ instructions: "", tools: [], ...input, model })
+  }
+
   return {
-    complete(input: Turn): Promise<Response> {
-      return client.complete({ instructions: "", tools: [], ...input, model })
+    complete,
+    /** Parse and validate one final JSON answer. The caller's parser must throw on invalid values. */
+    async structured<T>(
+      input: Omit<Turn, "schema" | "tools" | "strictSchema"> & {
+        schema: object
+        mode?: "native" | "prompt"
+        parse: (value: unknown) => T
+      },
+    ) {
+      const { schema, parse, mode = "native", ...rest } = input
+      const response = await complete(
+        mode === "native"
+          ? { ...rest, tools: [], schema, strictSchema: true }
+          : {
+              ...rest,
+              tools: [],
+              instructions:
+                (rest.instructions ?? "") + "\nReturn only JSON matching " + JSON.stringify(schema),
+            },
+      )
+      if (response.outcome !== "text" || response.incomplete || response.message.calls.length)
+        throw new Error("Expected a complete JSON answer, received " + response.outcome)
+      let value: unknown
+      try {
+        value = JSON.parse(response.message.text)
+      } catch {
+        throw new Error("Invalid JSON answer")
+      }
+      return { value: parse(value), response }
     },
   }
 }

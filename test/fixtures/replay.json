@@ -1,0 +1,35 @@
+[
+  {
+    "protocol":"responses",
+    "prefix":[{"type":"response.output_item.done","item":{"type":"reasoning","id":"r","encrypted_content":"opaque"}}],
+    "field":"input",
+    "suffix":[
+      {"type":"reasoning","id":"r","encrypted_content":"opaque"},
+      {"type":"message","content":[{"type":"output_text","text":"Hi 🌍"}]},
+      {"type":"function_call","call_id":"a","name":"lookup","arguments":"{\"id\":7}"},
+      {"type":"function_call_output","call_id":"a","output":"ok"}
+    ]
+  },
+  {
+    "protocol":"anthropic",
+    "prefix":[
+      {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":"synthetic","signature":""}},
+      {"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"opaque"}},
+      {"type":"content_block_stop","index":0}
+    ],
+    "field":"messages",
+    "suffix":[
+      {"role":"assistant","content":[{"type":"thinking","thinking":"synthetic","signature":"opaque"},{"type":"text","text":"Hi 🌍"},{"type":"tool_use","name":"lookup","id":"a","input":{"id":7}}]},
+      {"role":"user","content":[{"type":"tool_result","tool_use_id":"a","content":"ok","cache_control":{"type":"ephemeral"}}]}
+    ]
+  },
+  {
+    "protocol":"chat",
+    "prefix":[],
+    "field":"messages",
+    "suffix":[
+      {"role":"assistant","content":"Hi 🌍","tool_calls":[{"type":"function","id":"a","function":{"name":"lookup","arguments":"{\"id\":7}"}}]},
+      {"role":"tool","tool_call_id":"a","content":"ok"}
+    ]
+  }
+]

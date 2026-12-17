@@ -1,0 +1,139 @@
+[
+  {
+    "name":"unterminated completion",
+    "protocol":"responses",
+    "chunks":["data: {\"type\":\"response.output_item.done\",\"item\":{\"type\":\"function_call\",\"call_id\":\"a\",\"name\":\"finish\",\"arguments\":\"{}\"}}\n\n","data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\"}}\n"],
+    "expected":"error"
+  },
+  {
+    "name":"CR and split CRLF",
+    "protocol":"responses",
+    "chunks":["data: {\"type\":\"response.output_item.done\",\"item\":{\"type\":\"function_call\",\"call_id\":\"a\",\"name\":\"lookup\",\"arguments\":\"{}\"}}\r","\n\r","\ndata: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\"}}\r\r"],
+    "expected":"tools"
+  },
+  {
+    "name":"call without identity",
+    "protocol":"responses",
+    "events":[{"type":"response.output_item.done","item":{"type":"function_call","arguments":"{}"}},{"type":"response.completed","response":{"status":"completed"}}],
+    "expected":"error"
+  },
+  {
+    "name":"duplicate call in a batch",
+    "protocol":"responses",
+    "events":[{"type":"response.output_item.done","item":{"type":"function_call","call_id":"a","name":"read","arguments":"{}"}},{"type":"response.output_item.done","item":{"type":"function_call","call_id":"a","name":"finish","arguments":"{}"}},{"type":"response.completed","response":{"status":"completed"}}],
+    "expected":"error"
+  },
+  {
+    "name":"refusal inside completed message",
+    "protocol":"responses",
+    "events":[{"type":"response.output_item.done","item":{"type":"message","content":[{"type":"refusal","refusal":"Declined"}]}},{"type":"response.completed","response":{"status":"completed"}}],
+    "expected":"refused"
+  },
+  {
+    "name":"truncated after a proposed tool",
+    "protocol":"responses",
+    "events":[{"type":"response.output_item.done","item":{"type":"function_call","call_id":"a","name":"read","arguments":"{}"}},{"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}],
+    "expected":"truncated"
+  },
+  {
+    "name":"refusal before stop",
+    "protocol":"chat",
+    "events":[{"choices":[{"delta":{"refusal":"Declined"},"finish_reason":"stop"}]}],
+    "expected":"refused"
+  },
+  {
+    "name":"unknown finish reason",
+    "protocol":"chat",
+    "events":[{"choices":[{"delta":{},"finish_reason":"unknown"}]}],
+    "expected":"error"
+  },
+  {
+    "name":"missing call id",
+    "protocol":"chat",
+    "events":[{"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"name":"lookup","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}],
+    "expected":"error"
+  },
+  {
+    "name":"malformed JSON in tool call",
+    "protocol":"chat",
+    "events":[{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"a","function":{"name":"lookup","arguments":"{"}}]},"finish_reason":"tool_calls"}]}],
+    "expected":"error"
+  },
+  {
+    "name":"unclosed tool block",
+    "protocol":"anthropic",
+    "events":[{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"1","name":"read","input":{}}},{"type":"message_delta","delta":{"stop_reason":"tool_use"}},{"type":"message_stop"}],
+    "expected":"error"
+  },
+  {
+    "name":"context exhausted",
+    "protocol":"anthropic",
+    "events":[{"type":"message_delta","delta":{"stop_reason":"model_context_window_exceeded"}},{"type":"message_stop"}],
+    "expected":"truncated"
+  },
+  {
+    "name":"server loop paused",
+    "protocol":"anthropic",
+    "events":[{"type":"message_delta","delta":{"stop_reason":"pause_turn"}},{"type":"message_stop"}],
+    "expected":"paused"
+  },
+  {
+    "name":"final envelope refusal",
+    "protocol":"responses",
+    "events":[{"type":"response.completed","response":{"status":"completed","output":[{"type":"message","content":[{"type":"refusal"}]}]}}],
+    "expected":"refused"
+  },
+  {
+    "name":"incomplete item under completion",
+    "protocol":"responses",
+    "events":[{"type":"response.completed","response":{"status":"completed","output":[{"type":"function_call","name":"lookup","call_id":"a","arguments":"{}","status":"incomplete"}]}}],
+    "expected":"error"
+  },
+  {
+    "name":"changed final tool arguments",
+    "protocol":"responses",
+    "events":[{"type":"response.output_item.done","item":{"type":"function_call","name":"lookup","call_id":"a","arguments":"{}"}},{"type":"response.completed","response":{"status":"completed","output":[{"type":"function_call","name":"lookup","call_id":"a","arguments":"{\"id\":2}"}]}}],
+    "expected":"error"
+  },
+  {
+    "name":"missing usage",
+    "protocol":"responses",
+    "events":[{"type":"response.completed","response":{"status":"completed"}}],
+    "expected":"text",
+    "usageKnown":false
+  },
+  {
+    "name":"explicit zero usage",
+    "protocol":"responses",
+    "events":[{"type":"response.completed","response":{"status":"completed","usage":{"input_tokens":0,"output_tokens":0}}}],
+    "expected":"text",
+    "usageKnown":true
+  },
+  {
+    "name":"failure after text",
+    "protocol":"responses",
+    "events":[{"type":"response.output_text.delta","delta":"Hi"},{"type":"response.failed","response":{"error":{"message":"failed"}}}],
+    "expected":"error"
+  },
+  {
+    "name":"cancel on first text",
+    "protocol":"responses",
+    "events":[{"type":"response.output_text.delta","delta":"Hi"},{"type":"response.completed","response":{"status":"completed","output":[{"type":"function_call","name":"lookup","call_id":"a","arguments":"{}"}]}}],
+    "expected":"cancelled"
+  },
+  {
+    "name":"repeated input and cache writes",
+    "protocol":"anthropic",
+    "events":[{"type":"message_start","message":{"usage":{"input_tokens":8,"cache_read_input_tokens":2,"cache_creation_input_tokens":3}}},{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"input_tokens":8,"output_tokens":1}},{"type":"message_stop"}],
+    "expected":"text",
+    "usageKnown":true,
+    "usage":{"input":13,"output":1,"cached":2,"cacheWrite":3}
+  },
+  {
+    "name":"pause with an unresolved client tool",
+    "protocol":"anthropic",
+    "events":[{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"a","name":"lookup","input":{}}},{"type":"content_block_stop","index":0},{"type":"message_delta","delta":{"stop_reason":"pause_turn"}},{"type":"message_stop"}],
+    "expected":"paused",
+    "noReplay":true
+  }
+]

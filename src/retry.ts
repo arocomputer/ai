@@ -2,7 +2,7 @@
 import { ProviderError, type Provider } from "./turn.ts"
 
 /** How long retries may take in total, and how slow a failed attempt may be and still be retried. */
-export type RetryPolicy = { budget: number; slow: number }
+export type RetryPolicy = { budget: number; slow: number; maxAttempts?: number }
 
 const defaultPolicy: RetryPolicy = { budget: 60_000, slow: 20_000 }
 
@@ -12,6 +12,13 @@ export function withRetries(
   onRetry?: (attempt: number, err: ProviderError) => void,
   policy = defaultPolicy,
 ): Provider {
+  const attempts = policy.maxAttempts ?? 4
+  if (
+    !Number.isSafeInteger(attempts) ||
+    attempts < 1 ||
+    ![policy.slow, policy.budget].every((n) => Number.isFinite(n) && n >= 0)
+  )
+    throw new RangeError("invalid retry policy")
   return {
     async complete(req) {
       const start = Date.now()
@@ -24,11 +31,18 @@ export function withRetries(
           onText(delta)
         }
       for (let attempt = 1; ; attempt++) {
+        req.signal?.throwIfAborted()
         const began = Date.now()
         try {
           return await p.complete(input)
         } catch (err) {
-          if (delivered || !(err instanceof ProviderError) || !transient(err) || req.signal?.aborted)
+          if (
+            attempt >= attempts ||
+            delivered ||
+            !(err instanceof ProviderError) ||
+            !transient(err) ||
+            req.signal?.aborted
+          )
             throw err
           const wait =
             err.retryAfter !== undefined ? err.retryAfter * 1000 : Math.min(2 ** (attempt - 1) * 1000, 30_000)
@@ -43,6 +57,7 @@ export function withRetries(
 
 /** Stream errors can arrive after HTTP 200. Only some provider codes are transient. */
 function transient(e: ProviderError): boolean {
+  if (e.code.endsWith("_limit") && e.status === 0) return false
   if (e.code.startsWith("subscription_sharing_")) return e.code.endsWith("_unavailable")
   if (e.status === 200) return /overloaded|server_error|rate_limit|timeout/i.test(e.code)
   return e.status === 0 || e.status === 408 || e.status === 429 || e.status >= 500

@@ -11,6 +11,7 @@ conversation history, tool execution and the decision to continue.
 | Change the shared turn contract | `src/turn.ts` |
 | Add support for a wire format | `src/protocols/` |
 | Change HTTP or server-sent events | `src/protocols/stream.ts` |
+| Normalize outcomes, calls and usage | `src/protocols/result.ts` |
 | Adjust opt-in retries | `src/retry.ts` |
 | Resolve models.dev metadata | `src/catalog.ts` |
 | Work on ChatGPT sign-in | `src/chatgpt.ts` |
