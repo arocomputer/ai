@@ -1,7 +1,7 @@
 name: Labels
 
 # Keeps this repository's labels in line with Aro's shared set and the areas and
-# platforms in .github/labels.json: https://github.com/arocomputer/actions#labels
+# platforms in .github/labels.json: https://github.com/arocomputer/actions/tree/main/labels
 on:
   push:
     branches: [main]
