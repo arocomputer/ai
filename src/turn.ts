@@ -17,7 +17,22 @@ export type Protocol = "responses" | "chat" | "anthropic"
 export type ToolSpec = { name: string; description: string; parameters: object }
 
 /** Token counts. `cached` is the part of `input` served from the provider's cache. */
-export type Usage = { input: number; output: number; cached: number }
+export type Usage = { input: number; output: number; cached: number; cacheWrite?: number }
+
+export type Outcome = "text" | "tools" | "refused" | "paused" | "truncated"
+
+/** Limits in bytes for one serialized request and the decoded response bodies. */
+export type Limits = { request: number; response: number; event: number; error: number }
+
+/** Counts exclude HTTP headers. No credentials, prompts or response text are included. */
+export type Diagnostics = {
+  requests: number
+  requestBytes: number
+  responseBytes: number
+  elapsedMs: number
+  firstTextMs?: number
+  requestId?: string
+}
 
 export type Request = {
   model: string
@@ -25,8 +40,11 @@ export type Request = {
   messages: Message[]
   tools: ToolSpec[]
   effort?: string
-  /** A JSON Schema the final answer must match. */
+  /** Request a schema. Use structured() to validate the final answer locally. */
   schema?: object
+  /** Require native schema support when supplying a schema. */
+  strictSchema?: boolean
+  onDiagnostics?: (stats: Diagnostics) => void
   /** Requested output tokens. Anthropic thinking can raise the minimum. Namespaced Responses omits this field. */
   maxOutput?: number
   /** A stable id for the conversation, which gateways use to route and cache. */
@@ -37,12 +55,22 @@ export type Request = {
 }
 
 /** An incomplete turn carries the provider's stop reason. */
-export type Response = { message: Extract<Message, { role: "assistant" }>; usage: Usage; incomplete?: string }
+export type Response = {
+  message: Extract<Message, { role: "assistant" }>
+  usage: Usage
+  /** Built-in clients report these fields. Custom providers can opt in. */
+  usageKnown?: boolean
+  outcome?: Outcome
+  stopReason?: string
+  model?: string
+  requestId?: string
+  incomplete?: string
+}
 
 /** Completes one model turn. Implementations retry nothing; see `withRetries`. */
 export type Provider = { complete(req: Request): Promise<Response> }
 
-/** A failure the provider reported. `status` is 0 when no HTTP response arrived. */
+/** Provider or transport failure. Local failures use status 0. */
 export class ProviderError extends Error {
   status: number
   code: string
@@ -50,6 +78,7 @@ export class ProviderError extends Error {
   retryAfter?: number
   constructor(message: string, status = 0, code = "", retryAfter?: number) {
     super(message)
+    this.name = "ProviderError"
     this.status = status
     this.code = code
     this.retryAfter = retryAfter
@@ -63,6 +92,7 @@ export type Endpoint = {
   baseURL: string
   key: Key
   userAgent?: string
+  limits?: Partial<Limits>
   /** Optional application transport for budgets or offline tests. */
   fetch?: (url: string, init: RequestInit) => Promise<globalThis.Response>
 }

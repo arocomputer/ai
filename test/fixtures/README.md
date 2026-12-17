@@ -17,3 +17,18 @@ model access or particular programming language is required.
 
 See [the TypeScript runner](../contract.test.ts). A future client should run
 these files directly and add fixtures for each newly supported behavior.
+
+## Failure and replay cases
+
+For [boundaries.json](boundaries.json), stream either the exact UTF-8 `chunks`
+without extra delimiters, or serialize `events` as above. Compare `expected`
+against the returned outcome. An `error` rejects the turn. For `cancelled`,
+cancel synchronously on the first text delta and expect cancellation. Only
+`tools` may expose calls. Compare usage and its availability when specified.
+
+For [replay.json](replay.json), prepend `prefix` to the matching successful
+turn. For Messages, increment all original content block indices and insert
+the prefix immediately after message_start. Append the returned assistant
+message and a tool result for call `a`, name `lookup`, output `ok`. On the
+next request, compare the array in `field` after the initial user message
+with `suffix`. Keep opaque signed and encrypted data intact.

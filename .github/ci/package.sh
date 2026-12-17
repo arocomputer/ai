@@ -19,6 +19,7 @@ test -f node_modules/@arocomputer/ai/NOTICE
 for runtime in node bun; do
   "$runtime" --input-type=module -e 'import { begin, refresh, models, revoke } from "@arocomputer/ai/chatgpt"'
   test "$("$runtime" examples/catalog.ts)" = "org/small responses 8192"
+  test "$("$runtime" examples/structured.ts)" = "4173"
   test "$("$runtime" examples/tools.ts)" = "Preview port 4173"
   test "$("$runtime" examples/retry.ts)" = "Ready 2"
   test "$(echo hello | "$runtime" examples/bridge/turn.ts)" = "Offline echo hello"

@@ -1,5 +1,6 @@
 // Anthropic Messages replays signed thinking blocks and groups tool results into user turns.
-import { events, send } from "./stream.ts"
+import { send, type Stream } from "./stream.ts"
+import { result, invalid } from "./result.ts"
 import {
   ProviderError,
   type Call,
@@ -7,7 +8,6 @@ import {
   type Message,
   type Provider,
   type Response,
-  type Usage,
 } from "../turn.ts"
 
 const budgets: Record<string, number> = { minimal: 1024, low: 4096, medium: 16384, high: 32768 }
@@ -16,7 +16,7 @@ export function anthropic(endpoint: Endpoint): Provider {
   return {
     async complete(req) {
       let system = req.instructions
-      if (req.schema) system += `\n\nThe required schema:\n${JSON.stringify(req.schema)}`
+      if (req.schema && !req.strictSchema) system += `\n\nThe required schema:\n${JSON.stringify(req.schema)}`
       const budget = req.effort ? budgets[req.effort] : undefined
       const body: Record<string, unknown> = {
         model: req.model,
@@ -24,6 +24,8 @@ export function anthropic(endpoint: Endpoint): Provider {
         stream: true,
         messages: encode(req.messages),
       }
+      if (req.schema && req.strictSchema)
+        body.output_config = { format: { type: "json_schema", schema: req.schema } }
       if (system) body.system = [{ type: "text", text: system, cache_control: { type: "ephemeral" } }]
       if (budget) body.thinking = { type: "enabled", budget_tokens: budget }
       if (req.tools.length)
@@ -32,14 +34,14 @@ export function anthropic(endpoint: Endpoint): Provider {
           description: t.description,
           input_schema: t.parameters,
         }))
-      const res = await send(
+      return send(
         endpoint,
         "/messages",
         (key) => ({ "x-api-key": key, "anthropic-version": "2023-06-01" }),
         req,
         body,
+        decode,
       )
-      return decode(res, req.onText)
     },
   }
 }
@@ -77,64 +79,79 @@ function parse(args: string): unknown {
   }
 }
 
-/** Gateways may repeat input counts in the final usage event. */
-function count(u: any, prev: Usage): Usage {
-  if (!u) return prev
-  const cached = u.cache_read_input_tokens ?? prev.cached
-  const input =
-    u.input_tokens != null
-      ? u.input_tokens + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0)
-      : prev.input
-  return { input, output: u.output_tokens ?? prev.output, cached }
-}
-
-async function decode(res: globalThis.Response, onText?: (delta: string) => void): Promise<Response> {
+async function decode(events: Stream, onText?: (delta: string) => void): Promise<Response> {
   const blocks: any[] = []
   const json: string[] = []
-  let usage = { input: 0, output: 0, cached: 0 }
+  const open = new Set<number>()
+  let model: string | undefined
+  const usage: Record<string, number> = {}
   let stop = ""
-  for await (const { data } of events(res)) {
+  for await (const { data } of events) {
     if (
-      data.index !== undefined &&
+      (data.index !== undefined ||
+        (typeof data.type === "string" && data.type.startsWith("content_block_"))) &&
       (!Number.isSafeInteger(data.index) || data.index < 0 || data.index > 4095)
     )
       throw new ProviderError("invalid block index", 200)
+    if (stop && typeof data.type === "string" && data.type.startsWith("content_block_"))
+      invalid("content after stop reason")
     switch (data.type) {
       case "message_start":
-        usage = count(data.message?.usage, usage)
+        model = data.message?.model
+        Object.assign(usage, data.message?.usage)
         break
       case "content_block_start":
+        if (blocks[data.index] || !data.content_block?.type) invalid("invalid block start")
+        open.add(data.index)
         blocks[data.index] = { ...data.content_block }
         json[data.index] = ""
         break
       case "content_block_delta": {
         const b = blocks[data.index]
         const d = data.delta ?? {}
-        if (!b) break
+        if (!open.has(data.index)) invalid("delta outside of open block")
         if (d.type === "text_delta") {
+          if (b.type !== "text" || typeof d.text !== "string") invalid("invalid text delta")
           b.text = (b.text ?? "") + d.text
           onText?.(d.text)
-        } else if (d.type === "input_json_delta") json[data.index] += d.partial_json
-        else if (d.type === "thinking_delta") b.thinking = (b.thinking ?? "") + d.thinking
+        } else if (d.type === "input_json_delta") {
+          if (b.type !== "tool_use" || typeof d.partial_json !== "string") invalid("invalid tool delta")
+          json[data.index] += d.partial_json
+        } else if (d.type === "thinking_delta") b.thinking = (b.thinking ?? "") + d.thinking
         else if (d.type === "signature_delta") b.signature = (b.signature ?? "") + d.signature
         break
       }
       case "content_block_stop": {
+        if (!open.delete(data.index)) invalid("unexpected block stop")
         const b = blocks[data.index]
-        if (b?.type === "tool_use") b.input = json[data.index] ? parse(json[data.index]) : (b.input ?? {})
+        if (b.type === "tool_use" && json[data.index]) b.input = parse(json[data.index])
         break
       }
       case "message_delta":
+        if (stop) invalid("unexpected message after stop reason")
         if (data.delta?.stop_reason) stop = data.delta.stop_reason
-        usage = count(data.usage, usage)
+        Object.assign(usage, data.usage)
         break
       case "error":
         throw new ProviderError(
           data.error?.message || "the provider reported an error",
           200,
-          data.error?.type ?? "",
+          String(data.error?.type ?? ""),
         )
       case "message_stop": {
+        if (open.size) invalid("unfinished content block")
+        if (
+          ![
+            "end_turn",
+            "tool_use",
+            "stop_sequence",
+            "max_tokens",
+            "refusal",
+            "pause_turn",
+            "model_context_window_exceeded",
+          ].includes(stop)
+        )
+          invalid("missing or unknown Messages stop reason")
         const items = blocks.filter(Boolean)
         const text = items
           .filter((b) => b.type === "text")
@@ -142,17 +159,33 @@ async function decode(res: globalThis.Response, onText?: (delta: string) => void
           .join("")
         const calls: Call[] = blocks.flatMap((b, i) =>
           b.type === "tool_use"
-            ? [{ id: b.id, name: b.name, arguments: json[i] || JSON.stringify(b.input ?? {}) }]
+            ? [{ id: b.id, name: b.name, arguments: json[i] || JSON.stringify(b.input) }]
             : [],
         )
-        return {
-          message: { role: "assistant", text, calls, native: { protocol: "anthropic", items } },
-          usage,
-          incomplete:
-            stop === "max_tokens" ? "max_output_tokens" : stop === "refusal" ? "refusal" : undefined,
-        }
+        if (
+          (stop === "tool_use" && !calls.length) ||
+          (["end_turn", "stop_sequence"].includes(stop) && calls.length)
+        )
+          invalid("inconsistent Messages stop reason")
+        const incomplete = ["end_turn", "tool_use", "stop_sequence"].includes(stop)
+          ? undefined
+          : stop === "max_tokens"
+            ? "max_output_tokens"
+            : stop
+        return result({
+          text,
+          calls,
+          stop,
+          model,
+          incomplete,
+          native: { protocol: "anthropic", items },
+          input: usage.input_tokens,
+          output: usage.output_tokens,
+          cached: usage.cache_read_input_tokens,
+          cacheWrite: usage.cache_creation_input_tokens ?? 0,
+        })
       }
     }
   }
-  throw new ProviderError("the response stream ended before the response completed")
+  invalid("the response stream ended before the response completed")
 }

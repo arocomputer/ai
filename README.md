@@ -73,7 +73,25 @@ Specify `protocol` as `responses`, `anthropic` or `chat` for a custom service.
 Keys can be strings or async functions. A function receives `false` on the
 first request and `true` for one renewal after a 401. Requests reject redirects.
 Pass an AbortSignal as `signal` to cancel a turn. Applications can supply a trusted
-`fetch` implementation to bound response sizes and enforce their network policy.
+`fetch` implementation to enforce their network policy. It must respect `signal`
+and reject redirects.
+
+## Outcomes and structured answers
+
+Built-in clients return an `outcome` and a provider `stopReason`. Only `tools`
+contains executable proposals. A `text` result can be empty. A `refused`,
+`paused` or `truncated` result sets `incomplete` for existing callers. The
+application decides whether to resume a paused Messages turn. A transport
+interruption, malformed call, duplicate ID or unsupported terminal state
+rejects the promise. Deltas are provisional until completion.
+
+For a final typed answer, use [`ai.structured`](examples/structured.ts) with
+a JSON schema and a local `parse(value)` function that throws on invalid data.
+It returns `{ value, response }`. Native mode requests strict JSON schema on
+Chat and Responses or `output_config.format` on Messages. Check model support
+first. For prompt-only guidance choose `mode: "prompt"` explicitly. Both modes
+reject incomplete answers, calls and invalid JSON before invoking your parser.
+The low-level `complete({ schema })` leaves validation to the caller.
 
 ## Budgets and retries
 
@@ -83,9 +101,22 @@ Responses omits it for plan compatibility. Chat Completions sends `max_tokens`.
 Anthropic Messages sends `max_tokens` and may raise it for a thinking budget.
 These are provider requests. Enforce hard cost and time limits in your application.
 
+Set `limits` on the connection in bytes. Defaults are 8 MiB per serialized
+`request`, 16 MiB of decoded `response` across a request and its renewal,
+2 MiB per SSE `event` and 64 KiB per HTTP `error` body. Overflow cancels the
+read and raises a non-retryable ProviderError with code `request_limit`,
+`response_limit`, `event_limit` or `error_limit`. Set a deadline with
+`signal: AbortSignal.timeout(30_000)`.
+
+Pass `onDiagnostics` on a turn for request count, serialized request and
+decoded response bytes, elapsed milliseconds, time to first text and the
+last request ID when available. One callback covers an attempt including
+401 renewal. Each retry produces a separate record. Keep callbacks synchronous
+and treat IDs and model names as untrusted provider data.
+
 The low-level clients `chat`, `responses` and `anthropic` can be wrapped in
-[`withRetries`](examples/retry.ts). It honors a numeric Retry-After within the
-time budget and stops retrying after the first delivery to `onText`. Use an
+[`withRetries`](examples/retry.ts). It honors Retry-After seconds or dates within the
+time budget (four attempts by default, configurable with `maxAttempts`) and stops retrying after the first delivery to `onText`. Use an
 AbortSignal to interrupt an in-flight request. Credential renewal on HTTP 401
 is separate from transient retries.
 
@@ -117,7 +148,9 @@ if (turn.message.calls.length) {
 Never run a tool from a partial stream. Validate every call and enforce the
 application's permissions. Keep the returned assistant message intact when
 continuing the conversation. It may carry signed or encrypted provider data.
-Usage is provider-reported. Missing counts default to zero.
+The provider may return `model` and `requestId`. Usage includes cache reads
+(`cached`) and writes (`cacheWrite`) in total input. Missing counts default to
+zero for compatibility. Check `usageKnown` before treating totals as measured.
 
 ## Discover models
 
@@ -134,6 +167,12 @@ const catalog = parseCatalog(await response.json())
 const model = find(catalog, "openai/" + process.env.MODEL)
 console.log(model.protocol, model.tools, model.context, model.cost)
 ```
+
+Use `unsupported(model, { tools: true, structured: true, context: 8192 })`
+for a list of unmet or unknown requirements. Use `estimateCost(model, reply)`
+for a flat USD text-token estimate. Pick the model that was actually served.
+Unknown usage, missing applicable prices and unsupported pricing tiers return
+`undefined`. A known free turn returns zero.
 
 The catalog describes possible endpoints and environment variable names.
 Treat these as untrusted metadata. Choose trusted destinations and credentials
