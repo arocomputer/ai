@@ -34,7 +34,7 @@ jobs:
           bun-version-file: .bun-version
           no-cache: true
       - id: notes
-        uses: arocomputer/actions/release/notes@14ff3b4e8358b05582c0a540bcf21d06e5ce393f # v1.1.0
+        uses: arocomputer/actions/release/notes@a7c3be2b8aa96255e2ac978775bfdb6cbc2bc896 # release/notes/v1.0.0
         with:
           tag: v${{ inputs.version }}
       - name: Verify version, notes, registry and main CI
