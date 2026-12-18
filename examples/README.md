@@ -90,8 +90,10 @@ The script prints a suggestion and never changes a ticket.
 
 - [plans.ts](plans.ts) reads OpenCode Go usage with `OPENCODE_API_KEY`.
   Run `bun examples/plans.ts` to see remaining percentages and reset times.
-  Alternatively, run `node examples/plans.ts --key-file /absolute/path` on
-  Linux or macOS. Use a private file (mode `0600`) containing only the key.
+  To use Diffuse’s saved accounts on Linux or macOS, run
+  `node examples/plans.ts --auth-file "$HOME/.diffuse/auth.json"`.
+  It selects only `opencode-go`. For a file with just one key, pass
+  `--key-file /absolute/path`. Both files must be private (mode `0600`).
   An explicit file takes precedence over the environment. [key.ts](key.ts)
   supplies the key on demand and rereads it once on a 401. Pass the same
   function to `connect` to use it for Go turns. The example exits with code

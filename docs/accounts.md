@@ -60,8 +60,14 @@ To use a file saved by `diffuse auth login` for the Go preset, run this
 from a trusted Ai checkout after building it.
 
 ```sh
-node examples/plans.ts --key-file "$HOME/.diffuse/auth-opencode-go.key"
+node examples/plans.ts --auth-file "$HOME/.diffuse/auth.json"
 ```
+
+The example requests only the `opencode-go` entry. You can reuse the
+[key supplier](../examples/key.ts) in your application by calling
+`keyFile(path, provider)` with the matching provider ID. A missing entry
+stops the request, even if another account is available. The process can
+read the whole file, so share it only with applications you trust.
 
 Adjust the path if you set `DIFFUSE_HOME`. Only give the example a trusted
 absolute path. The [file reader](../examples/key.ts) checks ownership and
