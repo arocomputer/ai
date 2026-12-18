@@ -26,6 +26,14 @@ and [turn types](../src/turn.ts) for the TypeScript definitions.
 | `firstByteTimeout` | HTTP request through first body bytes in milliseconds |
 | `idleTimeout` | Maximum gap between body chunks in milliseconds |
 
+## probe
+
+`client.probe(options)` [checks selected behaviors](evaluate.md) on the
+connected model using synthetic messages. Every selected check sends
+requests. Pass `signal` for cancellation and `session` when your provider
+requires one. The result has an entry for each selected check. See
+`ProbeOptions`, `ProbeCheck` and `ProbeResult` in the current source build.
+
 ## stream
 
 `ai.stream(input)` takes the same fields as `complete` except `onText`.

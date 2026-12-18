@@ -22,7 +22,18 @@ export async function readJSON(
     void res.body?.cancel().catch(() => {})
     throw new ProviderError("Document request failed with HTTP " + res.status, res.status)
   }
-  const reader = res.body.getReader()
+  return readDocument(res.body, res.status, limit, signal)
+}
+
+/** Limit the decoded stream even when a server omits Content-Length. */
+export async function readDocument(
+  body: ReadableStream<Uint8Array>,
+  status: number,
+  limit: number,
+  signal: AbortSignal,
+  onChunk?: () => void,
+): Promise<unknown> {
+  const reader = body.getReader()
   const decoder = new TextDecoder("utf-8", { fatal: true })
   let text = ""
   let size = 0
@@ -31,14 +42,20 @@ export async function readJSON(
       signal.throwIfAborted()
       const { done, value } = await waitFor(reader.read(), signal)
       if (done) break
+      if (!value.byteLength) continue
+      onChunk?.()
       size += value.byteLength
       if (size > limit) throw new ProviderError("Document byte limit exceeded", 0, "response_limit")
-      text += decoder.decode(value, { stream: true })
+      try {
+        text += decoder.decode(value, { stream: true })
+      } catch {
+        throw new ProviderError("Invalid document JSON", status, "invalid_json")
+      }
     }
     try {
       return JSON.parse(text + decoder.decode())
     } catch {
-      throw new ProviderError("Invalid document JSON", res.status, "invalid_json")
+      throw new ProviderError("Invalid document JSON", status, "invalid_json")
     }
   } finally {
     void reader.cancel().catch(() => {})

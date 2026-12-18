@@ -1,4 +1,5 @@
 // A single bounded HTTP exchange, including at most one renewal after a 401.
+import { trustedURL } from "./url.ts"
 import { deadline, duration, waitFor, waitForResponse } from "./deadline.ts"
 import {
   ProviderError,
@@ -41,17 +42,7 @@ export async function send(
   for (const n of Object.values(limits))
     if (!Number.isSafeInteger(n) || n < 1) throw new RangeError("byte limits must be positive integers")
   const url = endpoint.baseURL.replace(/\/+$/, "") + path
-  const target = new URL(url)
-  const local =
-    ["localhost", "[::1]"].includes(target.hostname) || /^127\.\d+\.\d+\.\d+$/.test(target.hostname)
-  if (
-    target.username ||
-    target.password ||
-    target.search ||
-    target.hash ||
-    (target.protocol !== "https:" && !(target.protocol === "http:" && (local || endpoint.key === "")))
-  )
-    throw new TypeError("Use a trusted HTTPS endpoint or a local HTTP server without URL credentials")
+  const target = trustedURL(url, endpoint.key)
   const start = performance.now()
   const stats: Diagnostics = { requests: 0, requestBytes: 0, responseBytes: 0, elapsedMs: 0 }
   let outputTokens: number | undefined

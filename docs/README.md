@@ -20,6 +20,7 @@ have a project, pick the task you need.
 
 ## Reliability and cost
 
+- [Probe a model](evaluate.md) — Measure tool use, recovery, streaming and instruction following.
 - [Check models and costs](catalog.md) — Check tool support and estimate the price of a reply.
 - [Set limits and retries](limits.md) — Cancel slow requests and avoid replaying text.
 - [Troubleshoot a request](errors.md) — Diagnose missing text, rejected calls and invalid JSON.
