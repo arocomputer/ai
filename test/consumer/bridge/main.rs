@@ -5,7 +5,7 @@ use std::process::{Command, Stdio};
 
 fn main() -> io::Result<()> {
     let mut turn = Command::new("node");
-    turn.arg("examples/bridge/turn.ts")
+    turn.arg("test/consumer/bridge/turn.ts")
         .env_clear()
         .env("PATH", env::var_os("PATH").unwrap_or_default());
     if env::args().nth(1).as_deref() == Some("--live") {

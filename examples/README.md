@@ -1,64 +1,103 @@
-# Ai examples
+# Build with Ai
 
-From the repository root, install the development tools and build the package
-once. The examples import the same public entry points available to consumers.
+Start with [model selection](#compare-model-costs) for a program you can
+run without a key or model server. Try [chat](#chat-with-memory),
+[order lookup](#look-up-an-order) or [ticket routing](#route-a-support-ticket)
+to build an app with a local model.
+
+From the repository root, build the current source once. These examples
+use APIs newer than npm 0.1.0. Use Bun or replace `bun` with Node.js 24+
+when running a script.
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts
 npm run build
-node examples/tools.ts
 ```
 
-Use Node.js 24+ or substitute `bun` for `node`. The offline examples use
-synthetic provider events. They work without credentials or an internet connection.
+## Compare model costs
 
-## Offline
+[models.ts](models.ts) finds models with tool support and room for
+16,000 input and 1,000 output tokens. It ranks up to five by estimated
+cost for 1,000 such turns and counts unpriced matches separately.
 
-| Run from the root | What to look for | Output |
-| --- | --- | --- |
-| [`node examples/stream.ts`](stream.ts) | Iterate over text after one retry and check the final event | `Retrying after 503` then `Preview port 4173` |
-| [`node examples/tools.ts`](tools.ts) | Validate one proposed call, append its result with the same call ID, then finish | `Preview port 4173` |
-| [`node examples/structured.ts`](structured.ts) | Parse a JSON answer and check the port range locally | `4173` |
-| [`node examples/catalog.ts`](catalog.ts) | Resolve a nested model ID from a models.dev snapshot and check context and tool support | `org/small responses 8192` |
-| [`node examples/retry.ts`](retry.ts) | Recover from a single HTTP 503 within a deadline | `Ready 2` |
-| [`echo hello \| node examples/bridge/turn.ts`](bridge/turn.ts) | Pass a prompt on stdin and return a complete answer on stdout | `Offline echo hello` |
+```sh
+bun examples/models.ts openai
+bun examples/models.ts google ./models.json
+```
 
-Use `npm run verify` to repeat these examples against a freshly packed tarball.
+The first command downloads public metadata from models.dev without
+sending a prompt. The second reads your own saved copy of
+[api.json](https://models.dev/api.json). Provider access, cache discounts
+and plan credits can change the actual bill.
+
+## Run a local model
+
+The next three examples use [local.ts](local.ts) to connect to a Chat
+Completions server on `127.0.0.1`. Start your server, choose an installed
+model and set its port. Ollama defaults to 11434. For llama.cpp, use the
+port and model alias you started it with.
+
+```sh
+export MODEL=your-installed-model
+export AI_PORT=11434
+```
+
+Use a local model when the data must stay on your machine. A server on
+your machine can still forward requests to a cloud provider.
+
+## Chat with memory
+
+[chat.ts](chat.ts) streams replies, keeps six completed exchanges and
+prints token counts to stderr. Use `/clear` to forget the conversation,
+`/quit` to exit, or Ctrl-C to cancel. It also accepts one prompt per line.
+
+```sh
+printf 'My project is called Juniper.\nWhat is my project called?\n' | bun examples/chat.ts
+```
+
+## Look up an order
+
+[orders.ts](orders.ts) offers a single read-only tool. The app checks
+the requested ID against a sample customer's records before returning a
+result to the model. It displays the actual record and asks the model for
+a follow-up question from a list appropriate for shipment or pickup.
+Choose a model that supports tools and JSON Schema.
+
+```sh
+bun examples/orders.ts A102
+bun examples/orders.ts A103
+```
+
+Try `B404` to see the app refuse another sample customer’s order. A missing tool
+call or an unexpected ID also stops the exchange.
+
+## Route a support ticket
+
+[triage.ts](triage.ts) requests a queue and a quote using JSON Schema.
+The app verifies that the queue exists and the quote appears in the
+original ticket. Use a model and server with structured output support.
+
+```sh
+printf 'I was charged twice for my subscription.' | bun examples/triage.ts
+```
+
+One possible suggestion is `{"queue":"billing","quote":"charged twice"}`.
+The script prints a suggestion and never changes a ticket.
+
+## Connect an account
+
+- [plans.ts](plans.ts) reads OpenCode Go usage with `OPENCODE_API_KEY`.
+  Run `bun examples/plans.ts` to see remaining percentages and reset times.
+  It exits with code 2 if any window is rate-limited.
+- [openrouter.ts](openrouter.ts) starts an interactive PKCE exchange.
+  Set `MODEL` to an OpenRouter model ID and run
+  `bun examples/openrouter.ts "What is a merge base?"` for one billable
+  streaming request. The key stays in memory. Revoke it after the demo.
+
+See [account access](../docs/accounts.md) for billing and credential handling.
 
 ## Rust and Go
 
-[The Rust caller](bridge/main.rs) and [the Go caller](bridge/main.go) send a
-prompt to the same TypeScript program over a pipe. Both use only their language's
-standard library. Install Node.js 24+ on PATH. Run from a trusted checkout.
-
-```sh
-go run examples/bridge/main.go
-out=$(mktemp -d)
-rustc --edition=2021 examples/bridge/main.rs -o "$out/ai"
-"$out/ai"
-```
-
-Both print `Offline echo What is a merge base?`. Run `npm run bridge` to build
-and check both in a temporary directory. Each invocation starts a Node process.
-Use this for a short CLI task where one final text answer is enough. Errors go
-to stderr and a nonzero exit status means the caller should discard stdout.
-
-For a **billable OpenAI request**, export `MODEL` and `OPENAI_API_KEY` and pass
-`--live` to either caller. The adapter reads credentials from the child
-environment only in live mode. The prompt stays off the command line.
-This example assumes small, trusted inputs. It provides no native SDK, tool
-execution, incremental output or long-lived process management.
-
-## Real endpoints
-
-These scripts make requests when you run them. Hosted requests can
-incur charges. Choose a model available to your account and set variables
-outside the source tree. Never commit keys.
-
-| Example | Required environment | Behavior |
-| --- | --- | --- |
-| [`node examples/turn.ts`](turn.ts) | `OPENAI_API_KEY`, `MODEL` | Streams Responses text once and writes usage to stderr |
-| [`node examples/anthropic.ts`](anthropic.ts) | `ANTHROPIC_API_KEY`, `MODEL` | Requests a short Messages reply with a deadline and output budget |
-| [`node examples/plans.ts`](plans.ts) | `OPENCODE_API_KEY` | Reads OpenCode Go usage without a model request |
-| [`node examples/openrouter.ts`](openrouter.ts) | `MODEL` | Authorizes a user-owned key and sends one billable request. Revoke the key in OpenRouter after the demo. |
-| [`node examples/local.ts`](local.ts) | `MODEL` | Calls an existing Chat Completions server at `127.0.0.1:11434/v1` without a key |
+The [Go and Rust callers](../test/consumer/README.md#rust-and-go) run the
+TypeScript client through a Node process. For offline protocol examples,
+see the [package checks](../test/consumer/README.md).

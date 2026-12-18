@@ -103,7 +103,7 @@ doubles up to 30 seconds.
 
 Once `onText` receives any text, Ai won’t replay the request.
 [Credential renewal after a 401](providers.md#renew-a-credential) happens
-within an attempt. To see a retry without a server, run `bun examples/retry.ts`
+within an attempt. To see a retry without a server, run `bun test/consumer/retry.ts`
 in the [example checkout](first.md#run-the-example). The first attempt
 gets a scripted 503 response. The second succeeds and prints `Ready 2`.
 

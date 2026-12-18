@@ -20,7 +20,9 @@ LC_ALL=C sort "$work/files" > "$work/actual"
     done
 } | LC_ALL=C sort > "$work/expected"
 diff -u "$work/expected" "$work/actual"
-cp -R examples "$work/"
+cp -R examples bench "$work/"
+mkdir "$work/test"
+cp -R test/consumer test/integration test/stress "$work/test/"
 cd "$work"
 printf '%s\n' '{"private":true,"type":"module"}' >package.json
 npm install --offline --no-audit --no-fund --ignore-scripts "./$archive"
@@ -39,17 +41,18 @@ JS
 
 "$root/node_modules/.bin/tsc" --noEmit --strict --target esnext --module nodenext \
   --allowImportingTsExtensions --types node --typeRoots "$root/node_modules/@types" \
-  examples/*.ts examples/bridge/turn.ts
+  examples/*.ts bench/*.ts test/consumer/*.ts test/consumer/bridge/turn.ts test/integration/*.ts test/stress/*.ts
 
 for runtime in node bun; do
   "$runtime" --input-type=module -e 'import { begin, refresh, models, revoke } from "@arocomputer/ai/chatgpt"'
-  test "$("$runtime" examples/catalog.ts)" = "org/small responses 8192"
-  test "$("$runtime" examples/structured.ts)" = "4173"
-  test "$("$runtime" examples/tools.ts)" = "Preview port 4173"
-  test "$("$runtime" examples/stream.ts)" = 'Retrying after 503
+  test "$("$runtime" test/consumer/catalog.ts)" = "org/small responses 8192"
+  test "$("$runtime" test/consumer/structured.ts)" = "4173"
+  test "$("$runtime" test/consumer/tools.ts)" = "Preview port 4173"
+  test "$("$runtime" test/consumer/stream.ts)" = 'Retrying after 503
 Preview port 4173'
-  test "$("$runtime" examples/retry.ts)" = "Ready 2"
-  test "$(echo hello | "$runtime" examples/bridge/turn.ts)" = "Offline echo hello"
+  test "$("$runtime" test/consumer/retry.ts)" = "Ready 2"
+  test "$(echo hello | "$runtime" test/consumer/bridge/turn.ts)" = "Offline echo hello"
+  "$runtime" test/integration/http.ts
   echo "Verified $archive with $runtime"
 done
 

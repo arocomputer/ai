@@ -7,7 +7,7 @@ to answer and sends the result back with the call ID.
 ## Try the exchange offline
 
 [Run the scripted example](first.md#run-the-example) to see both turns
-without a key. In [tools.ts](../examples/tools.ts), the first response
+without a key. In [tools.ts](../test/consumer/tools.ts), the first response
 contains a call with ID `p1`, name `preview_port` and arguments `"{}"`.
 The app sends `"4173"` back with ID `p1` so the model can match request
 and result.
@@ -99,8 +99,10 @@ Pass `tools: [lookup]` to `complete`. For a tools outcome, pass
 `turn.message.calls` to `projects`. The result is a string array.
 `parseCalls` throws on duplicate JSON keys, duplicate call IDs, unknown
 tools or parser errors. Keep parsers free of side effects. Authorize each
-project before running any tool. The [offline example](../examples/tools.ts)
+project before running any tool. The [offline example](../test/consumer/tools.ts)
 uses the same helpers with a tool that takes no arguments.
+The [order lookup example](../examples/orders.ts) shows how to restrict
+a model to the requested record and keep the original status visible.
 
 ## Decide what can run
 

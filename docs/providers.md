@@ -106,5 +106,5 @@ Select trusted endpoints in application code. A user-supplied URL or
 [catalog entry](catalog.md) could send credentials and prompts to the
 wrong host. Use HTTPS for remote providers. Ai rejects redirects. If
 you supply a custom `fetch`, enforce the same redirect policy and honor
-the request's abort signal. The [offline example](../examples/tools.ts)
+the request's abort signal. The [offline example](../test/consumer/tools.ts)
 uses this option to replace the network entirely.

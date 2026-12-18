@@ -1,0 +1,112 @@
+# Verify an Ai build
+
+Run from a checkout with the pinned Bun version and Node 24+.
+Use `bun install --frozen-lockfile --ignore-scripts` and `npm run build`
+before running individual scripts.
+
+## Exercise the package
+
+`npm run verify` installs the local tarball in a temporary project. The
+[HTTP check](../test/integration/http.ts) runs 128 turns in groups of 32
+on both Node and Bun. It interleaves HTTP 429 retries, HTTP 401 key renewals,
+cancellation after text, and successful replies split inside a UTF-8 character.
+It checks request identity, token counts, output, attempt counts and that
+the server sees every cancelled response close. CI needs loopback access
+and no provider accounts.
+
+## Measure performance
+
+- `npm run bench` runs [stream.ts](stream.ts) on Node and Bun. After the
+  first turn and 100 warm-up pairs, it alternates request order over
+  1,000 pairs. Both clients send equivalent JSON over loopback. Raw fetch
+  drains the response as text. Ai decodes the events, assembles a reply
+  and reports usage. The difference between the two medians estimates
+  the overhead of that extra work. Import time excludes process startup.
+- `npm run stress` runs [turns.ts](../test/stress/turns.ts) on Node.
+  It warms up for 1,000 turns and samples 10,000 more, resetting the
+  transcript every 100 turns. For a longer run use `npm run stress -- 50000`.
+  Compare the heap after garbage collection, process RSS, active timers
+  and TCP socket handles. The client and server share a process. Pooled
+  sockets can remain open while idle.
+
+Run on an idle machine with the same runtime and power settings when
+comparing revisions. Investigate a median difference above 1 ms or
+continued growth across repeated samples. The stress check fails if more
+than two extra timers or socket handles remain. Timings and memory are
+observations, so normal machine variation cannot block PRs.
+
+### Initial measurements
+
+On Linux x64, a sample run of the short-turn benchmark produced these
+times in milliseconds. Use these as a reference for the measurement scale.
+Rerun on the same host for comparisons.
+
+| Runtime | Import | First turn | Fetch median | Ai median | Ai p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Node 24.24.0 | 4.49 | 13.21 | 0.138 | 0.169 | 0.294 |
+| Node 26.15.0 | 4.33 | 13.04 | 0.128 | 0.160 | 0.304 |
+| Bun 1.4.5 | 2.17 | 5.21 | 0.023 | 0.040 | 0.066 |
+
+On Node 24, 50,000 measured turns increased the sampled heap from 14.39
+to 14.94 MiB. RSS grew from 167.32 to 245.67 MiB in the first 10,000
+turns and reached 246.56 MiB at 50,000. The final sample had zero timers
+and two socket handles, matching the warm baseline.
+
+## Compare releases
+
+Use trusted source trees and tarballs. The following commands build a
+local archive and download the published version to separate directories.
+They do not publish or update package pins.
+
+```sh
+work=$(mktemp -d)
+mkdir "$work/released" "$work/proposed"
+npm pack @arocomputer/ai@0.1.0 --ignore-scripts --pack-destination "$work/released"
+npm pack --pack-destination "$work/proposed"
+sh test/integration/api.sh "$work/released/"*.tgz "$work/proposed/"*.tgz
+sh test/integration/apps.sh "$work/proposed/"*.tgz ../ask ../diffuse
+```
+
+[api.sh](../test/integration/api.sh) checks runtime exports, assignability
+of the public functions and the input types used by 0.1.0. Extend its
+type list when adopting a new baseline. Type compatibility alone cannot
+prove identical behavior.
+
+[apps.sh](../test/integration/apps.sh) reads the local `origin/main`
+reference of each trusted repository. Fetch those refs first. The script
+extracts both into temporary directories, installs locked dependencies
+and substitutes the supplied archive. It runs Ask’s provider and agent
+loop tests on Node and Bun, rebuilds Diffuse’s embedded worker, and runs
+the Go Responses worker tests. It requires Go, Bun, Node and Git. Initial
+dependency installation can use the network. Repeat with the released
+archive to separate existing failures from regressions.
+
+## Check model accounting
+
+[provider.ts](provider.ts) sends one coding question and checks the
+assembled text and usage against a separate reading of the SSE frames.
+It expects one JSON value per data line and fails if usage is missing.
+It checks the counts reported by the server, including cached tokens.
+It cannot verify a provider invoice.
+
+With a local server supporting the corresponding routes, set `MODEL` and
+`AI_PORT` (default 11434). Use a locally installed model for offline work.
+
+```sh
+node bench/provider.ts chat
+node bench/provider.ts responses
+node bench/provider.ts messages
+```
+
+Hosted checks are manual, can incur charges and require `--live`. Set
+the selected provider’s key and model in your environment outside the
+repository. Run only the selected command.
+
+| Provider | Key variable | Command |
+| --- | --- | --- |
+| OpenAI | `OPENAI_API_KEY` | `node bench/provider.ts openai --live` |
+| Anthropic | `ANTHROPIC_API_KEY` | `node bench/provider.ts anthropic --live` |
+| Gemini | `GEMINI_API_KEY` | `node bench/provider.ts google --live` |
+| OpenCode Go | `OPENCODE_API_KEY` | `node bench/provider.ts opencode-go --live` |
+
+Never add provider keys to CI, test data or shell commands saved in history.

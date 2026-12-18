@@ -16,7 +16,7 @@ git clone https://github.com/arocomputer/ai.git
 cd ai
 bun install --frozen-lockfile --ignore-scripts
 bun run build
-bun examples/tools.ts
+bun test/consumer/tools.ts
 ```
 
 You should see one line.
@@ -25,13 +25,13 @@ You should see one line.
 Preview port 4173
 ```
 
-Open [tools.ts](../examples/tools.ts). The `fetch` function supplies a
+Open [tools.ts](../test/consumer/tools.ts). The `fetch` function supplies a
 scripted provider response. On the first turn the model asks for
 `preview_port`. The app checks the request and returns the string `"4173"`.
 On the next turn the scripted provider echoes that result.
 
 Change `output: "4173"` to `output: "4174"` in your local copy and rerun
-`bun examples/tools.ts`. The answer changes to `Preview port 4174` because
+`bun test/consumer/tools.ts`. The answer changes to `Preview port 4174` because
 the app supplies the port. See [how to answer a tool call](tools.md) to
 use this pattern with a live model.
 

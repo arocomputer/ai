@@ -13,13 +13,20 @@ npm run verify
 The first command installs development dependencies. The remaining commands
 work offline. Each build replaces the generated `dist/` directory.
 Verification packs the library, installs that tarball into a
-temporary consumer, checks example types and runs the offline examples under
-Node and Bun. With Go and Rust installed, run `npm run bridge` to compile and
+temporary consumer, checks example types and exercises scripts and a
+loopback HTTP server under Node and Bun. With Go and Rust installed, run `npm run bridge` to compile and
 run both callers. CI runs that check on Linux.
 
 [AGENTS.md](AGENTS.md) maps the source tree. Keep runtime dependencies at zero
 and preserve both public entry points. Keep application policy, credential
 storage and tool execution in the caller.
+
+## Check an upgrade
+
+Run `npm run bench` for short turns or `npm run stress` for retained
+memory. [Verification](bench/README.md) covers how to compare two
+tarballs, exercise Ask and Diffuse without editing either checkout, and
+check reported usage. Keep paid calls outside CI.
 
 ## Protocol changes
 

@@ -6,7 +6,7 @@
     },
     "examples": {
       "description": "The examples, including the bridge",
-      "paths": ["examples/**"]
+      "paths": ["examples/**", "test/consumer/**"]
     }
   }
 }
