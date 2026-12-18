@@ -208,7 +208,7 @@ export function unsupported(model: Model, needs: Requirements) {
       throw new RangeError("invalid token requirement")
   if (needs.input && model.input !== undefined && model.input < needs.input)
     reasons.push("input limit " + model.input + " below " + needs.input)
-  const combined = needs.input === undefined ? 0 : needs.input + (needs.output ?? 0)
+  const combined = (needs.input ?? 0) + (needs.output ?? 0)
   if (!Number.isSafeInteger(combined)) throw new RangeError("invalid combined context")
   const context = Math.max(combined, needs.context ?? 0) || undefined
   for (const key of ["context", "output"] as const) {

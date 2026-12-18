@@ -177,5 +177,47 @@
     "protocol":"responses",
     "events":[{"type":"response.completed","response":{"status":"completed","output":[{"type":"function_call","call_id":"a","name":"lookup","arguments":"{}","status":"completed"}],"error":{"code":"server_error","message":"failed"}}}],
     "expected":"error"
+  },
+  {
+    "name":"missing first tool in an announced batch",
+    "protocol":"responses",
+    "events":[{"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","call_id":"0","name":"lookup","arguments":""}},{"type":"response.output_item.added","output_index":1,"item":{"type":"function_call","call_id":"1","name":"lookup","arguments":""}},{"type":"response.output_item.done","output_index":1,"item":{"type":"function_call","call_id":"1","name":"lookup","arguments":"{}"}},{"type":"response.completed","response":{"status":"completed"}}],
+    "expected":"error"
+  },
+  {
+    "name":"changed identity after announcement",
+    "protocol":"responses",
+    "events":[{"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","call_id":"0","name":"lookup","arguments":""}},{"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","call_id":"1","name":"lookup","arguments":"{}"}},{"type":"response.completed","response":{"status":"completed"}}],
+    "expected":"error"
+  },
+  {
+    "name":"complete announced tool",
+    "protocol":"responses",
+    "events":[{"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","call_id":"0","name":"lookup","arguments":""}},{"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","call_id":"0","name":"lookup","arguments":"{}"}},{"type":"response.completed","response":{"status":"completed"}}],
+    "expected":"tools"
+  },
+  {
+    "name":"tool arguments disagree with the completed item",
+    "protocol":"responses",
+    "events":[{"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","call_id":"0","name":"lookup","arguments":""}},{"type":"response.function_call_arguments.done","output_index":0,"arguments":"{\"id\":1}"},{"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","call_id":"0","name":"lookup","arguments":"{}"}},{"type":"response.completed","response":{"status":"completed"}}],
+    "expected":"error"
+  },
+  {
+    "name":"truncated announced tool",
+    "protocol":"responses",
+    "events":[{"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","call_id":"0","name":"lookup","arguments":""}},{"type":"response.incomplete","response":{"status":"incomplete"}}],
+    "expected":"truncated"
+  },
+  {
+    "name":"tool call paired with a text stop",
+    "protocol":"chat",
+    "events":[{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"a","function":{"name":"lookup","arguments":"{}"}}]},"finish_reason":"stop"}]}],
+    "expected":"error"
+  },
+  {
+    "name":"initial input overwritten by JSON fragments",
+    "protocol":"anthropic",
+    "events":[{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"a","name":"lookup","input":{"id":1}}},{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\"id\":2}"}},{"type":"content_block_stop","index":0},{"type":"message_delta","delta":{"stop_reason":"tool_use"}},{"type":"message_stop"}],
+    "expected":"error"
   }
 ]

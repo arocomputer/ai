@@ -1,8 +1,18 @@
-// One explicit provider request. Compare Ai's accounting with the original usage frames.
-import { connect, ProviderError, type Connection, type Protocol } from "@arocomputer/ai"
+// Opt-in provider checks compare each turn with its original usage frames.
+import {
+  connect,
+  ProviderError,
+  type Connection,
+  type Message,
+  type Protocol,
+  type Response,
+} from "@arocomputer/ai"
 import assert from "node:assert/strict"
 
-const [target, flag] = process.argv.slice(2)
+const [target, ...flags] = process.argv.slice(2)
+if (flags.some((flag) => flag !== "--live" && flag !== "--suite" && flag !== "--named"))
+  throw new Error("Unknown flag")
+const named = flags.includes("--named")
 const model = process.env.MODEL
 if (!model) throw new Error("Set MODEL to a model available on the selected provider")
 
@@ -17,14 +27,21 @@ function destination(): Pick<Connection, "provider" | "apiKey" | "baseURL"> & { 
       apiKey: "",
     }
   }
-  if (flag !== "--live") throw new Error("Hosted requests require an explicit provider and --live")
+  if (!flags.includes("--live")) throw new Error("Hosted requests require an explicit provider and --live")
   const keys = {
     openai: process.env.OPENAI_API_KEY,
     google: process.env.GEMINI_API_KEY,
+    openrouter: process.env.OPENROUTER_API_KEY,
     anthropic: process.env.ANTHROPIC_API_KEY,
     "opencode-go": process.env.OPENCODE_API_KEY,
   }
-  if (target !== "openai" && target !== "google" && target !== "anthropic" && target !== "opencode-go")
+  if (
+    target !== "openai" &&
+    target !== "google" &&
+    target !== "anthropic" &&
+    target !== "opencode-go" &&
+    target !== "openrouter"
+  )
     throw new Error("Unknown provider")
   const apiKey = keys[target]
   if (!apiKey) throw new Error("Missing provider key")
@@ -79,7 +96,7 @@ const ai = connect({
   ...settings,
   model,
   userAgent: "arocomputer-ai-check/1.0",
-  timeout: 30000,
+  timeout: 60000,
   async fetch(url, init) {
     const res = await fetch(url, init)
     if (res.ok)
@@ -90,28 +107,111 @@ const ai = connect({
     return res
   },
 })
+const session = settings.provider === "opencode-go" ? crypto.randomUUID() : undefined
+const base = { session, maxOutput: 256 }
+let step = "stream"
+let started = performance.now()
+
+async function verify(reply: Response) {
+  assert.ok(reply.usageKnown && wire)
+  assert.deepEqual(reply.usage, counts(await wire, settings.protocol))
+  wire = undefined
+  console.log(target, step, Math.round(performance.now() - started) + "ms", reply.usage)
+}
+
+async function exchange() {
+  const messages: Message[] = [
+    {
+      role: "user",
+      text: named
+        ? "Call preview to look up the preview port. Wait for the result, then call docs. Reply with both port numbers."
+        : "Call both preview and docs to look up their ports. Reply with both numbers.",
+    },
+  ]
+  const ports = new Map([
+    ["preview", "4173"],
+    ["docs", "5782"],
+  ])
+  const tools = [...ports.keys()].map((name) => ({
+    name,
+    description: "Get the " + name + " port",
+    parameters: { type: "object", properties: {}, additionalProperties: false },
+  }))
+  while (ports.size) {
+    step = "tools"
+    started = performance.now()
+    const remaining = tools.filter((t) => ports.has(t.name))
+    const turn = await ai.complete({
+      ...base,
+      messages,
+      tools: remaining,
+      instructions: named ? "Call only " + remaining[0].name + " exactly once this turn." : undefined,
+      toolChoice: named ? { name: remaining[0].name } : "required",
+    })
+    assert.equal(turn.outcome, "tools")
+    assert.ok(turn.message.calls.length > 0)
+    await verify(turn)
+    messages.push(turn.message)
+    for (const { id, name, arguments: args } of turn.message.calls) {
+      const output = ports.get(name)
+      assert.ok(output)
+      assert.deepEqual(JSON.parse(args), {})
+      messages.push({ role: "tool", id, name, output })
+      ports.delete(name)
+    }
+  }
+  step = "follow-up"
+  started = performance.now()
+  const answer = await ai.complete({ ...base, tools, messages, toolChoice: "none" })
+  assert.equal(answer.outcome, "text")
+  assert.match(answer.message.text, /\b4173\b/)
+  assert.match(answer.message.text, /\b5782\b/)
+  await verify(answer)
+}
+
+async function structured() {
+  step = "structured"
+  started = performance.now()
+  const { response } = await ai.structured({
+    ...base,
+    messages: [{ role: "user", text: 'Return only JSON for port 4173, with one integer field "port".' }],
+    schema: {
+      type: "object",
+      properties: { port: { type: "integer" } },
+      required: ["port"],
+      additionalProperties: false,
+    },
+    parse(value) {
+      assert.deepEqual(value, { port: 4173 })
+      return value
+    },
+  })
+  await verify(response)
+}
+
 try {
   let text = ""
   const reply = await ai.complete({
+    ...base,
     messages: [
       {
         role: "user",
         text: "In one sentence explain why JSON.stringify({port:undefined}) returns an empty object.",
       },
     ],
-    session: settings.provider === "opencode-go" ? crypto.randomUUID() : undefined,
-    maxOutput: 256,
     onText: (chunk) => (text += chunk),
-    signal: AbortSignal.timeout(35000),
   })
   assert.equal(reply.outcome, "text")
   assert.ok(text && text === reply.message.text)
-  assert.ok(reply.usageKnown && wire)
-  assert.deepEqual(reply.usage, counts(await wire, settings.protocol))
-  console.log(target, "stream and usage match", reply.usage)
+  await verify(reply)
+  if (flags.includes("--suite") || named) {
+    await exchange()
+    await structured()
+  }
 } catch (error) {
   console.error(
     target,
+    step,
     "check failed",
     error instanceof ProviderError
       ? [error.status, error.code]

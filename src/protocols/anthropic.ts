@@ -1,5 +1,6 @@
 // Anthropic Messages replays signed thinking blocks and groups tool results into user turns.
 import { interrupted, send, type Stream } from "../transport/sse.ts"
+import { isObject } from "../transport/json.ts"
 import { result, invalid } from "./result.ts"
 import {
   ProviderError,
@@ -34,6 +35,15 @@ export function anthropic(endpoint: Endpoint): Provider {
           description: t.description,
           input_schema: t.parameters,
         }))
+      const choice = req.toolChoice
+      if (choice && req.tools.length) {
+        if (budget && (choice === "required" || typeof choice === "object"))
+          throw new TypeError("Messages cannot force tool use with extended thinking")
+        body.tool_choice =
+          typeof choice === "object"
+            ? { type: "tool", name: choice.name, disable_parallel_tool_use: true }
+            : { type: choice === "required" ? "any" : choice }
+      }
       return send(
         endpoint,
         "/messages",
@@ -123,6 +133,8 @@ async function decode(events: Stream, onText?: (delta: string) => void): Promise
           onText?.(d.text)
         } else if (d.type === "input_json_delta") {
           if (b.type !== "tool_use" || typeof d.partial_json !== "string") invalid("invalid tool delta")
+          if (b.input !== undefined && (!isObject(b.input) || Object.keys(b.input).length))
+            invalid("conflicting initial and streamed tool input")
           json[data.index] += d.partial_json
         } else if (d.type === "thinking_delta") b.thinking = (b.thinking ?? "") + d.thinking
         else if (d.type === "signature_delta") b.signature = (b.signature ?? "") + d.signature

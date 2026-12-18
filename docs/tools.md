@@ -14,7 +14,8 @@ and result.
 
 ## Offer one tool
 
-Save this as `tools.mts` in [your project](install.md). Choose a model with
+This example uses named tool choice from the current source build.
+Save it as `tools.mts` in [your project](install.md). Choose a model with
 [tool support](catalog.md#check-a-model) and set the
 [OpenAI environment variables](first.md#stream-a-live-reply). The example
 makes up to two billable requests.
@@ -37,7 +38,7 @@ const tools = [{
   parameters: { type: "object", properties: {}, additionalProperties: false },
 }]
 const signal = AbortSignal.timeout(30_000)
-const first = await ai.complete({ messages, tools, signal })
+const first = await ai.complete({ messages, tools, toolChoice: { name: "preview_port" }, signal })
 if (first.outcome !== "tools" || first.message.calls.length !== 1)
   throw new Error("Expected exactly one tool call")
 
@@ -52,7 +53,7 @@ messages.push(first.message, {
   output: String(preview.port),
 })
 
-const next = await ai.complete({ messages, tools, signal })
+const next = await ai.complete({ messages, tools, toolChoice: "none", signal })
 if (next.outcome !== "text") throw new Error("Expected a final answer")
 console.log(next.message.text)
 ```
@@ -63,6 +64,30 @@ Replace `preview.port` with the port your app gets from its preview manager.
 The example accepts one tool call followed by a text answer. If the model
 answers immediately or requests another call, the example stops with an
 error. Both requests share a 30-second deadline.
+
+## Choose a tool
+
+Set `toolChoice` for each turn of `complete` or `stream` in the current
+source build. For a reviewer that must read a file or submit a report, use
+`"required"`. When it is time to present the answer, switch to `"none"`.
+
+| Choice | Allowed on a completed turn |
+| --- | --- |
+| `"auto"` | Text or calls to any offered tool |
+| `"required"` | One or more calls to offered tools |
+| `{ name: "preview_port" }` | Exactly one call to that tool |
+| `"none"` | No calls |
+
+Omit the field to keep the provider default and check tool names yourself.
+With an explicit choice, Ai rejects a completed reply that violates the
+choice with `invalid_turn`. A refusal, pause or truncation keeps its own
+outcome and exposes no calls. Always check the outcome before running a tool.
+
+Give every tool a unique name. Required and named choices need matching
+definitions. When you enable manual extended thinking, the Messages API
+allows only automatic or disabled tool use. For a named choice within a
+Responses namespace, Ai offers just the selected function and requires a call. A server may reject a choice it doesn't support.
+Ai never retries with a weaker choice.
 
 ## Parse a typed batch
 
@@ -115,6 +140,12 @@ If you accept multiple calls, validate them all before performing any
 action. Ask for approval where needed. Append the original assistant
 message once and a result for each call with its matching ID and name.
 Bound the number of turns and the time the exchange can take.
+
+Each request includes the history you pass in. For long sessions, keep large
+compiler logs in your app and return a short diagnostic with the relevant
+file and line. When you summarize older turns, keep each remaining call
+together with its result. Track `requestBytes` in `onDiagnostics` to see
+how much history you send.
 
 Only act on completed calls. A partial stream can fail or end in a
 [truncated response](usage.md#read-the-outcome).

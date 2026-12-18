@@ -18,10 +18,10 @@ Review workflow changes carefully.
 
 ## Live settings
 
-The [default branch](rulesets/main.json) and [tag](rulesets/tags.json)
-policies describe the GitHub repository rulesets. Editing JSON has no effect on
-the server. From a trusted checkout, an administrator can check both policies
-without changing them.
+Ai owns the [default branch policy](rulesets/main.json) and inherits the
+[release tag policy](rulesets/tags.json) from Aro. Editing JSON has no
+effect on GitHub. From a trusted checkout, an administrator can compare
+both policies with their live rulesets without changing them.
 
 ```sh
 sh .github/rulesets/check.sh

@@ -43,6 +43,7 @@ every turn. All other fields below are optional.
 | `messages` | Ordered [conversation](usage.md) of user, assistant and tool messages |
 | `instructions` | Instructions for this request, empty by default |
 | `tools` | List of tool names, descriptions and parameter schemas, empty by default |
+| `toolChoice` | [Allow, require or disable tools](tools.md#choose-a-tool) or select one by name |
 | `onText` | Synchronous callback for each provisional text fragment |
 | `onRetry` | Synchronous callback with `attempt`, `status`, `code` and `delayMs` |
 | `onDiagnostics` | Synchronous callback for [attempt metrics](limits.md#measure-latency) |
@@ -85,7 +86,7 @@ usage. Total input includes cache reads and writes. Use these counts to
 `await ai.structured(input)` returns `{ value, response }`. Supply
 `messages`, `schema` and a synchronous `parse(value)` that throws on
 invalid input. The parser's return type determines the type of `value`.
-The method accepts the other `complete` options except `tools` and
+The method accepts the other `complete` options except `tools`, `toolChoice` and
 `strictSchema`. Set `mode` to `"native"` (default) or `"prompt"`.
 See how to [validate JSON](structured.md) with a port number parser.
 

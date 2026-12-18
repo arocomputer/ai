@@ -5,7 +5,7 @@ repo=repos/arocomputer/ai
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-gh api "$repo/rulesets?includes_parents=false" > "$tmp/index"
+gh api "$repo/rulesets?includes_parents=true" > "$tmp/index"
 for file in .github/rulesets/*.json; do
     name=$(jq -er '.name' "$file")
     id=$(jq -er --arg name "$name" '[.[] | select(.name == $name)] | if length == 1 then .[0].id else error("Missing or ambiguous ruleset: " + $name) end' "$tmp/index")
