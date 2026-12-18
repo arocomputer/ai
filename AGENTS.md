@@ -13,7 +13,9 @@ Use the Bun version in [.bun-version](.bun-version). Run commands from the root.
 | `bun install --frozen-lockfile --ignore-scripts` | Install the pinned development tools |
 | `npm run check` | TypeScript contracts |
 | `npm test` | Offline tests under Node and Bun |
-| `npm run verify` | Packed files, declarations, public imports and examples in a separate consumer |
+| `npm run verify` | Packed files, declarations, example types and loopback HTTP in a separate consumer |
+| `npm run bench` | Short-turn latency and throughput against loopback fetch |
+| `npm run stress` | Retained memory and handles over 10,000 turns on Node |
 | `npm run bridge` | Go and Rust callers using the Node bridge |
 | `npm run lint` | Actions, shell scripts and ruleset JSON with actionlint, ShellCheck and jq |
 | `sh .github/rulesets/check.sh` | Compare live GitHub rulesets with the repository using authenticated `gh` and jq |
@@ -21,7 +23,8 @@ Use the Bun version in [.bun-version](.bun-version). Run commands from the root.
 Run check, test and verify before review. Run bridge for example, package
 or bridge changes and lint for infrastructure changes. Report skipped checks
 and missing tools. Keep provider accounts, live calls and operator credentials
-out of tests.
+out of tests. Run hosted checks only by explicit request outside CI.
+See [verification](bench/README.md) for commands and scope.
 
 ## Where things live
 
@@ -34,7 +37,9 @@ out of tests.
 | Trusted endpoints and account connections | `src/providers/` |
 | HTTP, SSE, JSON, deadlines and byte limits | `src/transport/` |
 | Public guide and identity | [Docs](docs/README.md), [brand assets](.github/brand) |
-| Examples and portable behavior | [Examples](examples/README.md), [fixtures](test/fixtures/README.md) |
+| Application examples | [Examples](examples/README.md) |
+| Protocol fixtures and packed examples | [Fixtures](test/fixtures/README.md), [consumer](test/consumer/README.md) |
+| HTTP, upgrades and performance | `test/integration/`, `test/stress/`, `bench/` |
 | Package checks and CI | `.github/ci/`, `.github/workflows/ci.yml` |
 | Repository settings and releases | [Operations](.github/operations.md), [changelog](CHANGELOG.md) |
 

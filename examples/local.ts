@@ -1,12 +1,14 @@
-// Send one prompt to a local Chat Completions server.
+// Use an installed text model on a loopback Chat Completions server.
 import { connect } from "@arocomputer/ai"
 
-const model = process.env.MODEL
-if (!model) throw new Error("Set MODEL to an installed model ID")
-const client = connect({ provider: "custom", baseURL: "http://127.0.0.1:11434/v1", model, apiKey: "" })
-const result = await client.complete({
-  messages: [{ role: "user", text: "Explain a Git merge base in one sentence." }],
-  signal: AbortSignal.timeout(60_000),
+const { MODEL, AI_PORT = "11434" } = process.env
+if (!MODEL) throw new Error("Set MODEL to an installed model ID")
+if (!/^\d+$/.test(AI_PORT) || +AI_PORT < 1 || +AI_PORT > 65535) throw new Error("Invalid AI_PORT")
+
+export const ai = connect({
+  provider: "custom",
+  baseURL: "http://127.0.0.1:" + AI_PORT + "/v1",
+  model: MODEL,
+  apiKey: "",
+  timeout: 60_000,
 })
-if (result.incomplete) throw new Error(result.incomplete)
-console.log(result.message.text)

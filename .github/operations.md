@@ -78,3 +78,25 @@ For a missed update, run **Sync docs** in [the site repository](https://github.c
    Never republish just because the first lookup failed.
 6. If the owner requested a Git tag or GitHub release, point `vX.Y.Z` at the
    verified commit and use its changelog section. Never move an existing tag.
+
+## Check a package before release
+
+[Compare the two tarballs](../bench/README.md#compare-releases) before
+adopting a new version in Ask or Diffuse. Use the candidate artifact
+after an approved candidate build. Preserve its checksums through owner
+review. For a registry copy, compare `npm view @arocomputer/ai@VERSION dist.integrity`
+with `sha512-` followed by the base64 output of
+`openssl dgst -sha512 -binary FILE.tgz | openssl base64 -A`.
+The integrity value identifies bytes. To check for a build attestation,
+inspect `npm view @arocomputer/ai@VERSION dist.attestations` and run
+`npm audit signatures` in a clean project with that registry version installed.
+
+The current candidate workflow cannot publish. If adopting
+[npm trusted publishing](https://docs.npmjs.com/trusted-publishers/),
+bind the exact repository, workflow filename and protected release
+environment in npm. Require owner approval of the artifact before
+granting a separate GitHub-hosted publishing job `id-token: write`.
+Use a supported npm CLI, verify the reviewed digest and publish the
+same archive with scripts disabled. Keep the candidate job read-only
+and verify provenance after publication. This would require a separate
+workflow and owner configuration.

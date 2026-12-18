@@ -17,8 +17,16 @@ permission checks, persistence and interface.
   that distinguish missing usage or prices from a free turn.
 - [Portable fixtures](test/fixtures/README.md) for complete and truncated turns
   on all three protocols. The TypeScript implementation runs them today.
-- [Go and Rust examples](examples/README.md#rust-and-go) using Node over
+- [Go and Rust examples](test/consumer/README.md#rust-and-go) using Node over
   standard input and output. These demonstrate the process boundary only.
+
+## Verification on main
+
+[Package checks](bench/README.md) exercise both public imports, HTTP
+cancellation, retries and credential renewal. Compare the next tarball
+with the registry release and run both application loops before changing
+their pins. Application checks use temporary copies. The release remains
+a separate owner decision.
 
 ## Next priorities
 

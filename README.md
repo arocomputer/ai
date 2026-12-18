@@ -88,8 +88,14 @@ add the pieces your app needs.
 | A model that supports your tools and budget | [Check capabilities and costs](docs/catalog.md) |
 | A deadline, a retry policy and time to first text | [Handle slow or failed requests](docs/limits.md) |
 
-Read the [client reference](docs/reference.md) or explore the
-[working examples](examples/README.md), including [Go and Rust callers](examples/README.md#rust-and-go).
+## Examples
+
+[Compare model costs](examples/README.md#compare-model-costs) without an
+API key. With a local model, [chat with memory](examples/chat.ts),
+[look up an order](examples/orders.ts) or [route support tickets](examples/triage.ts).
+
+See the [client reference](docs/reference.md) and the
+[Go and Rust callers](test/consumer/README.md#rust-and-go).
 
 ## Project
 

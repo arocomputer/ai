@@ -10,7 +10,7 @@ It runs on Bun and Node.js 24+ with no runtime dependencies.
 | --- | --- |
 | No API key | [Run the offline example](first.md#run-the-example) with Bun. |
 | An existing project | [Install Ai](install.md) and [stream a reply](first.md#stream-a-live-reply). |
-| A model running locally | [Connect to your server](providers.md#local-servers). |
+| A model running locally | [Chat with memory](../examples/README.md#chat-with-memory) or [look up an order](../examples/README.md#look-up-an-order). |
 | A subscription | [Check which accounts your app can use](accounts.md). |
 | A working client | [Ask a follow-up](usage.md), [call a tool](tools.md) or [validate JSON](structured.md). |
 | A failed request | [Find the cause](errors.md) using the outcome or error code. |
@@ -24,7 +24,7 @@ A developer asks your app, “Which port is my preview running on?”
 
 If the question includes the server’s startup log, the model can read the
 port from it. Without the log, the model needs a way to look up the port.
-In the [offline example](../examples/tools.ts), your app provides a tool
+In the [offline example](../test/consumer/tools.ts), your app provides a tool
 called `preview_port`.
 
 | Who | What happens |

@@ -13,7 +13,7 @@ import (
 func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "node", "examples/bridge/turn.ts")
+	cmd := exec.CommandContext(ctx, "node", "test/consumer/bridge/turn.ts")
 	cmd.Env = []string{}
 	if len(os.Args) == 2 && os.Args[1] == "--live" {
 		cmd.Args = append(cmd.Args, "--live")

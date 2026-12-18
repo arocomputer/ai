@@ -8,6 +8,10 @@
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
+    "paths": {
+      "@arocomputer/ai": ["./src/index.ts"],
+      "@arocomputer/ai/chatgpt": ["./src/providers/chatgpt.ts"]
+    },
     "types": [
       "node"
     ],
@@ -15,6 +19,8 @@
   },
   "include": [
     "src",
-    "test"
+    "test",
+    "bench",
+    "examples"
   ]
 }

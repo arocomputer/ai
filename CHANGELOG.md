@@ -13,6 +13,7 @@ Streaming, model discovery and more ways to connect
 
 ### Improved
 
+- [Compare model costs, chat locally, look up orders and route tickets](examples/README.md). The scripted examples now live in [the package checks](test/consumer/README.md).
 - Follow a preview server example from a [first request](docs/first.md) through tool calls and structured answers.
 - [Choose a guide](docs/overview.md#choose-a-starting-point) for your setup, from an offline example to a local server.
 - Use the new Ai wordmark. The package name stays `@arocomputer/ai`.

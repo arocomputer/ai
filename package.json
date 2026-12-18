@@ -18,9 +18,11 @@
     "prebuild": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
     "build": "tsc -p build.json",
     "check": "tsc",
-    "lint": "actionlint && shellcheck .github/*/*.sh && jq -e . .github/rulesets/*.json > /dev/null",
+    "lint": "actionlint && shellcheck .github/*/*.sh test/integration/*.sh && jq -e . .github/rulesets/*.json > /dev/null",
     "test": "node --test 'test/*.test.ts' && bun test ./test/",
     "verify": "npm run build && sh .github/ci/package.sh",
+    "bench": "npm run build && node bench/stream.ts && bun bench/stream.ts",
+    "stress": "npm run build && node --expose-gc test/stress/turns.ts",
     "bridge": "npm run build && sh .github/ci/bridge.sh",
     "prepack": "npm run build"
   },

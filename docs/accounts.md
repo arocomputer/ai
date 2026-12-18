@@ -46,8 +46,8 @@ const reply = await ai.complete({
 if (reply.outcome === "text") console.log(reply.message.text)
 ```
 
-Run [plans.ts](../examples/plans.ts) to check usage alone. Each window
-reports its status, percent used and reset time. The meter is a snapshot.
+Run [plans.ts](../examples/plans.ts) to see how much usage and time
+remain in each window. It exits with code 2 if any window is rate-limited. The meter is a snapshot.
 If the workspace enables balance spending, requests can still incur costs.
 Review the workspace’s privacy settings and [terms](https://opencode.ai/legal/terms-of-service/)
 before sending code. Never redistribute a key or resell account access.
