@@ -11,6 +11,7 @@ Use the Bun version in [.bun-version](.bun-version). Run commands from the root.
 | Command | What it checks |
 | --- | --- |
 | `bun install --frozen-lockfile --ignore-scripts` | Install the pinned development tools |
+| `bunx husky` | Install the pre-commit hook, once per clone |
 | `npm run check` | TypeScript contracts |
 | `npm test` | Offline tests under Node and Bun |
 | `npm run verify` | Packed files, declarations, example types and loopback HTTP in a separate consumer |
