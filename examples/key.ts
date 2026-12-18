@@ -34,7 +34,10 @@ function savedKey(text: string, provider: string): string {
     throw new Error("Invalid auth.json")
   }
   const account = accounts && Object.hasOwn(accounts, provider) ? accounts[provider] : undefined
-  if (account?.type !== "api" || typeof account.key !== "string")
-    throw new Error("Missing saved API key for " + provider)
-  return account.key
+  if (account && typeof account === "object") {
+    const fields = Object.keys(account).length
+    if (fields === 1 && typeof account.api_key === "string") return account.api_key
+    if (fields === 2 && account.type === "api" && typeof account.key === "string") return account.key
+  }
+  throw new Error("Missing saved API key for " + provider)
 }

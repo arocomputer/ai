@@ -63,7 +63,11 @@ from a trusted Ai checkout after building it.
 node examples/plans.ts --auth-file "$HOME/.diffuse/auth.json"
 ```
 
-The example requests only the `opencode-go` entry. You can reuse the
+The example reads only the `opencode-go` entry, formatted as
+`{"opencode-go":{"api_key":"…"}}`. It also accepts Diffuse’s older
+`{"type":"api","key":"…"}` entries. Accounts with additional fields such
+as a custom base URL are refused to avoid sending a key to the wrong host.
+ You can reuse the
 [key supplier](../examples/key.ts) in your application by calling
 `keyFile(path, provider)` with the matching provider ID. A missing entry
 stops the request, even if another account is available. The process can
