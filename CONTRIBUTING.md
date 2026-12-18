@@ -5,6 +5,7 @@ From a clean checkout run
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts
+bunx husky    # once per clone: the pre-commit hook
 npm run check
 npm test
 npm run verify
