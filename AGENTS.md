@@ -66,7 +66,7 @@ directly. The separate `@arocomputer/ai/chatgpt` entry point maps to
   `test/fixtures/`. Document public contracts and non-obvious constraints.
   Update affected examples and docs with the code.
 - Pin Actions by full commit SHA. Keep PR jobs read-only. Preserve the
-  `ai-ci` check and its failure behavior. Coordinate any required check
+  `ci` check and its failure behavior. Coordinate any required check
   change with the live GitHub ruleset.
 
 ## Releases
