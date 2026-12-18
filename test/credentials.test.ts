@@ -63,3 +63,20 @@ test("missing Go credentials stop the request before any prompt leaves the clien
   )
   assert.equal(requests, 0)
 })
+
+test("an account file yields only the named provider and can never be sent as a raw key", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "ai-accounts-"))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const path = join(dir, "auth.json")
+  const accounts = {
+    opencode: { type: "api", key: "other" },
+    "opencode-go": { type: "api", key: "selected" },
+  }
+  await writeFile(path, JSON.stringify(accounts), { mode: 0o600 })
+  const read = keyFile(path, "opencode-go")
+  assert.equal(await read(), "selected")
+  await assert.rejects(keyFile(path)(), /single API key/)
+  await assert.rejects(keyFile(path, "openai")(), /Missing saved API key/)
+  await writeFile(path, '{"opencode":{"key":"private",}')
+  await assert.rejects(read(), { message: "Invalid auth.json" })
+})

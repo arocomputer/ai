@@ -1,9 +1,9 @@
-// Supply a single private key from a trusted absolute path on Linux or macOS.
+// Supply one provider’s credential from a trusted absolute path on Linux or macOS.
 import { constants } from "node:fs"
 import { open } from "node:fs/promises"
 import { isAbsolute } from "node:path"
 
-export function keyFile(path: string) {
+export function keyFile(path: string, provider?: string) {
   if (!isAbsolute(path) || !process.geteuid || !constants.O_NOFOLLOW)
     throw new Error("Expected an absolute key path on a POSIX system")
   const uid = process.geteuid()
@@ -13,12 +13,28 @@ export function keyFile(path: string) {
       const info = await file.stat()
       if (!info.isFile() || info.uid !== uid || info.nlink !== 1 || (info.mode & 0o077) !== 0)
         throw new Error("Use a private file owned by you (0600, no links)")
-      if (info.size > 8192) throw new Error("Key file too large")
-      const value = (await file.readFile("utf8")).replace(/\r?\n$/, "")
-      if (!/^[!-~]+$/.test(value)) throw new Error("Expected a single API key")
+      const limit = provider === undefined ? 8192 : 1 << 20
+      if (info.size > limit) throw new Error("Key file too large")
+      const text = await file.readFile("utf8")
+      const value = provider === undefined ? text.replace(/\r?\n$/, "") : savedKey(text, provider)
+      if (value.length > 8192 || !/^[!-~]+$/.test(value) || value.startsWith("{") || value.startsWith("["))
+        throw new Error("Expected a single API key")
       return value
     } finally {
       await file.close()
     }
   }
+}
+
+function savedKey(text: string, provider: string): string {
+  let accounts
+  try {
+    accounts = JSON.parse(text)
+  } catch {
+    throw new Error("Invalid auth.json")
+  }
+  const account = accounts && Object.hasOwn(accounts, provider) ? accounts[provider] : undefined
+  if (account?.type !== "api" || typeof account.key !== "string")
+    throw new Error("Missing saved API key for " + provider)
+  return account.key
 }
