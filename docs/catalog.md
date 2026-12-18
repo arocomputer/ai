@@ -4,6 +4,61 @@ Use [models.dev](https://models.dev) to check whether a model supports
 tool calls. After a request, [estimate its cost](#estimate-a-turn) from
 the token counts. Your app decides when to download and cache the catalog.
 
+## Discover served models
+
+To list models on a trusted OpenAI-compatible server, use the same API
+root you would pass to [connect](providers.md#custom-endpoints). With a
+[local llama.cpp server](providers.md#local-servers) running, save this
+as `discover.mts` and run `node discover.mts` or `bun discover.mts`.
+
+```ts
+import { discover } from "@arocomputer/ai"
+
+const server = await discover({ baseURL: "http://127.0.0.1:8080/v1", key: "" })
+for (const model of server.models) {
+  console.log(model.id, model.context ?? "context unknown")
+}
+```
+
+This opt-in call sends a GET to `/models` under the selected root.
+Use `key` for the server’s bearer credential. Redirects are rejected.
+An async key supplier can renew once after a 401. Set `signal` for
+cancellation or a shorter deadline. The default response limit is 4 MiB.
+
+The list describes what the server advertises. Ai reads token limits from
+`limit` when present. For llama.cpp it also recognizes the active
+`meta.n_ctx` when no context limit is supplied. The training window can
+be much larger than the window available to the application. Keep the API root and
+credentials under application control. Ai preserves extra fields under
+`reported` as untrusted data and leaves absent limits unknown. It never
+contacts models.dev or tests a model during discovery. To check behavior,
+[run a probe](evaluate.md).
+
+## Plan a token budget
+
+Count the whole request with the provider’s tokenizer, including tool
+schemas, instructions and message framing. Pass those counts and the
+limits from a catalog model, a discovered model or your deployment.
+
+```ts
+import { tokenBudget } from "@arocomputer/ai"
+
+const limits = { context: 8192, output: 2048 }
+const request = { input: 6000, output: 1024, reserve: 512 }
+const budget = tokenBudget(limits, request)
+console.log(budget.fits, budget.input, budget.output)
+```
+
+This prints `true 656 656`. The turn leaves 656 tokens for additional
+input **or** output. Increasing either uses that same space.
+`reserve` keeps space available for later work. Ai never trims messages
+or changes a turn’s output limit for you.
+
+If a known limit is exceeded, `fits` is false and `exceeded` lists the
+limits. With no known violation, an unknown context window or unknown
+input count leaves `fits` undefined. A true result covers only the limits
+you supplied. A server can still reject the request.
+
 ## Check a model
 
 Save this as `model.mts` in [your project](install.md) and set `MODEL` to

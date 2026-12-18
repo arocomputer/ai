@@ -17,11 +17,12 @@ Use the Bun version in [.bun-version](.bun-version). Run commands from the root.
 | `npm run verify` | Packed files, declarations, example types and loopback HTTP in a separate consumer |
 | `npm run bench` | Short-turn latency and throughput against loopback fetch |
 | `npm run stress` | Retained memory and handles over 10,000 turns on Node |
+| `npm run go` | Vet and race-test the native Go client against portable fixtures |
 | `npm run bridge` | Go and Rust callers using the Node bridge |
 | `npm run lint` | Actions, shell scripts and ruleset JSON with actionlint, ShellCheck and jq |
 | `sh .github/rulesets/check.sh` | Compare live GitHub rulesets with the repository using authenticated `gh` and jq |
 
-Run check, test and verify before review. Run bridge for example, package
+Run check, test and verify before review. Run `npm run go` for Go or shared fixture changes. Run bridge for example, package
 or bridge changes and lint for infrastructure changes. Report skipped checks
 and missing tools. Keep provider accounts, live calls and operator credentials
 out of tests. Run hosted checks only by explicit request outside CI.
@@ -31,6 +32,7 @@ See [verification](bench/README.md) for commands and scope.
 
 | Task | Start here |
 | --- | --- |
+| Native Go client | `go/` and `test/fixtures/` |
 | Public exports and shared types | `src/index.ts`, `src/turn.ts` |
 | Client setup, streaming, retries and typed tools | `src/client/` |
 | models.dev discovery and cost estimates | `src/models/catalog.ts`, `src/models/cost.ts` |

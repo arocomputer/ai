@@ -5,6 +5,7 @@ import { destination, endpoints, type ProviderName } from "../providers/endpoint
 import { deadline, duration } from "../transport/deadline.ts"
 import type { Endpoint, Protocol, Provider, Response, Turn } from "../turn.ts"
 import { parseUnique } from "./parse.ts"
+import { probe, type ProbeOptions } from "./probe.ts"
 import { withRetries } from "./retry.ts"
 import { streamTurn } from "./stream.ts"
 
@@ -73,6 +74,7 @@ export function connect(settings: Connection) {
 
   return {
     complete,
+    probe: (options: ProbeOptions) => probe(complete, options),
     stream: (input: Omit<Turn, "onText">) => streamTurn(complete, input),
     /** Parse and validate one final JSON answer. The caller's parser must throw on invalid values. */
     async structured<T>(

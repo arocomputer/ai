@@ -134,3 +134,26 @@ To run the extended checks on a hosted provider, append `--suite` or
 requested features. The checks stop at the first failed step.
 
 Never add provider keys to CI, test data or shell commands saved in history.
+
+## Evaluate local models
+
+Start a loopback server with a locally installed model. A local gateway can
+still forward requests elsewhere, so verify its upstream settings first.
+Run from the checkout with the pinned tools.
+
+```sh
+MODEL=local npm run --silent evaluate -- llama.cpp > results.json
+MODEL=other AI_PORT=1234 REPEATS=5 PROTOCOL=chat npm run --silent evaluate -- custom > other.json
+```
+
+The CLI accepts only `llama.cpp` (default port 8080) and `custom` (port
+required). It sends no key. Choose `chat`, `responses` or `anthropic`.
+Each of 1–10 repetitions (default 3) runs the [seven probes](../docs/evaluate.md)
+in order with a 90-second turn timeout and no retries. Set `CONTEXT_WORDS`
+to compare retrieval at different lengths (default 512, maximum 16,384). Allow up to nine model turns per repetition.
+
+Standard output is JSON. Progress goes to stderr. Any failed or inconclusive
+check sets a nonzero exit status. Retain the JSON in either case. Compare
+failures separately from errors and record server version, template, model
+revision and quantization alongside the run. The process peak RSS includes
+the runtime and excludes the model server. See [sample results](results.md).

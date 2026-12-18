@@ -15,8 +15,9 @@ model access or particular programming language is required.
 5. Repeat without the final event. The turn must fail even though the tool call
    looks complete. No call may be executed.
 
-See [the TypeScript runner](../contract.test.ts). A future client should run
-these files directly and add fixtures for each newly supported behavior.
+The [TypeScript runner](../contract.test.ts) and [native Go client](../../go/README.md)
+read these files directly for the protocols they implement. Add a portable
+fixture for each newly supported behavior.
 
 ## Failure and replay cases
 

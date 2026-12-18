@@ -37,6 +37,14 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run verify
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        if: runner.os == 'Linux'
+        with:
+          go-version-file: go/go.mod
+          cache: false
+      - name: Check the native Go client
+        if: runner.os == 'Linux'
+        run: npm run go
       - name: Run the Rust and Go examples
         if: runner.os == 'Linux'
         run: npm run bridge

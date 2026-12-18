@@ -48,15 +48,13 @@ wire examples and expected outcomes. A Go module and Rust crate should expose
 idiomatic APIs with the same behavior. Each can have its own version and release
 schedule. Keep them in this repository while one maintainer owns the work.
 
-**Go first if a native client is needed.** A Go application already owns a
-review loop and uses a separate runtime for Responses. Prototype that single
-protocol with `context.Context` cancellation and an injected HTTP client.
-Compare the [OpenAI Go SDK](https://github.com/openai/openai-go) and the
-[Anthropic Go SDK](https://github.com/anthropics/anthropic-sdk-go) against the
-fixtures before writing another event parser. Measure cold startup, peak
-memory and cancellation latency for one review and a multi-turn session.
-Proceed when removing the runtime dependency solves a deployment problem or
-brings a measured improvement without losing replay or error fidelity.
+**Go pilot.** The [native module](go/README.md) streams Responses with
+context cancellation and a caller-supplied HTTP client. It reads the same
+portable fixtures as TypeScript. Before adopting it in a review harness,
+compare end-to-end reviews for replay fidelity, errors, startup, peak memory
+and cancellation. Check the [OpenAI Go SDK](https://github.com/openai/openai-go)
+and [Anthropic Go SDK](https://github.com/anthropics/anthropic-sdk-go)
+against those cases before extending protocol coverage.
 
 **Rust when there is a Rust consumer.** Validate the same fixtures through an
 async client and evaluate [async-openai](https://github.com/64bit/async-openai)

@@ -23,6 +23,8 @@
     "verify": "npm run build && sh .github/ci/package.sh",
     "bench": "npm run build && node bench/stream.ts && bun bench/stream.ts",
     "stress": "npm run build && node --expose-gc test/stress/turns.ts",
+    "evaluate": "npm run build --silent && node bench/evaluate.ts",
+    "go": "cd go && go vet ./... && go test -race ./...",
     "bridge": "npm run build && sh .github/ci/bridge.sh",
     "prepack": "npm run build",
     "prepare": "husky"

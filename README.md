@@ -86,6 +86,7 @@ add the pieces your app needs.
 | The actual port when the log is missing | [Give the model a tool](docs/tools.md) |
 | A validated port number for your UI | [Parse a structured answer](docs/structured.md) |
 | A model that supports your tools and budget | [Check capabilities and costs](docs/catalog.md) |
+| Evidence from your own server | [Probe a model](docs/evaluate.md) |
 | A deadline, a retry policy and time to first text | [Handle slow or failed requests](docs/limits.md) |
 
 ## Examples
@@ -94,8 +95,8 @@ add the pieces your app needs.
 API key. With a local model, [chat with memory](examples/chat.ts),
 [look up an order](examples/orders.ts) or [route support tickets](examples/triage.ts).
 
-See the [client reference](docs/reference.md) and the
-[Go and Rust callers](test/consumer/README.md#rust-and-go).
+See the [TypeScript reference](docs/reference.md), [native Go client](go/README.md)
+and [Go and Rust bridge examples](test/consumer/README.md#rust-and-go).
 
 ## Project
 

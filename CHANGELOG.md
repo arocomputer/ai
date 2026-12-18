@@ -6,6 +6,9 @@ Streaming, model discovery and more ways to connect
 
 ### New
 
+- [Probe a model](docs/evaluate.md) for streaming, instruction following, structured replies, tool choice, replay, recovery and context recall.
+- [Discover served models and plan a token budget](docs/catalog.md) alongside models.dev metadata.
+- [Use the native Go client](go/README.md) for streaming Responses, without a Node process.
 - [Run llama.cpp locally](docs/providers.md#local-servers) with the `llama.cpp` preset. Choose Chat Completions, Responses or Messages and override the API root for your server.
 - [Choose tools](docs/tools.md#choose-a-tool) per turn. Require a call, select a named function or disable calls.
 - [Stream a reply](docs/stream.md) with an async iterator. Set deadlines and retry limits directly on the client.
