@@ -18,6 +18,7 @@ Streaming, model discovery and more ways to connect
 
 ### Improved
 
+- [Check OpenCode Go usage](docs/accounts.md#reuse-a-saved-key) with the same credential function you use for turns. Missing or malformed Go keys fail locally.
 - Measure request sizes without allocating a second UTF-8 copy of the conversation.
 - [Compare model costs, chat locally, look up orders and route tickets](examples/README.md). The scripted examples now live in [the package checks](test/consumer/README.md).
 - Follow a preview server example from a [first request](docs/first.md) through tool calls and structured answers.

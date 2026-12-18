@@ -90,7 +90,12 @@ The script prints a suggestion and never changes a ticket.
 
 - [plans.ts](plans.ts) reads OpenCode Go usage with `OPENCODE_API_KEY`.
   Run `bun examples/plans.ts` to see remaining percentages and reset times.
-  It exits with code 2 if any window is rate-limited.
+  Alternatively, run `node examples/plans.ts --key-file /absolute/path` on
+  Linux or macOS. Use a private file (mode `0600`) containing only the key.
+  An explicit file takes precedence over the environment. [key.ts](key.ts)
+  supplies the key on demand and rereads it once on a 401. Pass the same
+  function to `connect` to use it for Go turns. The example exits with code
+  2 if any window is rate-limited.
 - [openrouter.ts](openrouter.ts) starts an interactive PKCE exchange.
   Set `MODEL` to an OpenRouter model ID and run
   `bun examples/openrouter.ts "What is a merge base?"` for one billable

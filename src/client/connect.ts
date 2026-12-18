@@ -1,6 +1,7 @@
 import { anthropic } from "../protocols/anthropic.ts"
 import { chat } from "../protocols/chat.ts"
 import { responsesProvider } from "../protocols/responses.ts"
+import { goKey } from "../providers/opencode.ts"
 import { destination, endpoints, type ProviderName } from "../providers/endpoints.ts"
 import { deadline, duration } from "../transport/deadline.ts"
 import type { Endpoint, Protocol, Provider, Response, Turn } from "../turn.ts"
@@ -40,7 +41,7 @@ export function connect(settings: Connection) {
     throw new Error("OpenCode Go requires your application's userAgent")
   const endpoint = {
     baseURL,
-    key: apiKey,
+    key: provider === "opencode-go" ? goKey(apiKey) : apiKey,
     fetch: settings.fetch,
     limits: settings.limits,
     userAgent,
