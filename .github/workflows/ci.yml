@@ -96,9 +96,14 @@ jobs:
           bun-version-file: .bun-version
       - name: Check npm dependencies for known vulnerabilities
         run: bun audit
+      # go.mod's go line is the oldest Go the client supports, and people build
+      # it with their own Go. Scan with the newest patch of that release, so
+      # this finds problems in the client and its dependencies, not in an old
+      # toolchain's standard library.
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version-file: go/go.mod
+          go-version: 1.26.x
+          check-latest: true
           cache: false
       - name: Check the Go client for known vulnerabilities
         working-directory: go
