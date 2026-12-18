@@ -70,11 +70,20 @@ test("an account file yields only the named provider and can never be sent as a 
   const path = join(dir, "auth.json")
   const accounts = {
     opencode: { type: "api", key: "other" },
-    "opencode-go": { type: "api", key: "selected" },
+    "opencode-go": { api_key: "selected" },
   }
   await writeFile(path, JSON.stringify(accounts), { mode: 0o600 })
   const read = keyFile(path, "opencode-go")
   assert.equal(await read(), "selected")
+  assert.equal(await keyFile(path, "opencode")(), "other")
+  for (const entry of [
+    { api_key: "private", base_url: "https://example.invalid" },
+    { api_key: "private", type: "api", key: "other" },
+    { type: "oauth", key: "private" },
+  ]) {
+    await writeFile(path, JSON.stringify({ "opencode-go": entry }))
+    await assert.rejects(read(), /Missing saved API key/)
+  }
   await assert.rejects(keyFile(path)(), /single API key/)
   await assert.rejects(keyFile(path, "openai")(), /Missing saved API key/)
   await writeFile(path, '{"opencode":{"key":"private",}')

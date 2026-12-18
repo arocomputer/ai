@@ -6,6 +6,7 @@ Streaming, model discovery and more ways to connect
 
 ### New
 
+- [Check provider access in Go](go/README.md#check-a-provider-key) without making a model call.
 - [Probe a model](docs/evaluate.md) for streaming, instruction following, structured replies, tool choice, replay, recovery and context recall.
 - [Discover served models and plan a token budget](docs/catalog.md) alongside models.dev metadata.
 - [Use the native Go client](go/README.md) for streaming Responses, without a Node process.
@@ -18,6 +19,7 @@ Streaming, model discovery and more ways to connect
 
 ### Improved
 
+- Read saved `api_key` entries in the plan example and reject endpoint overrides.
 - [Check OpenCode Go usage](docs/accounts.md#reuse-a-saved-key) with the same credential function you use for turns. Missing or malformed Go keys fail locally. The plan example can select the Go key from a private multi-provider `auth.json` file.
 - Measure request sizes without allocating a second UTF-8 copy of the conversation.
 - [Compare model costs, chat locally, look up orders and route tickets](examples/README.md). The scripted examples now live in [the package checks](test/consumer/README.md).

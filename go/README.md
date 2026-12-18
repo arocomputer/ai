@@ -76,3 +76,21 @@ with `auto`, `required` or `none`.
 
 Run `npm run go` from the repository root or `go vet ./... && go test -race ./...`
 here to check the [portable fixtures](../test/fixtures/README.md) offline.
+
+## Check a provider key
+
+Call `credentials.Verify(ctx, provider, key)` from
+`github.com/arocomputer/ai/go/credentials` before saving a key. It uses
+HTTPS GET requests to fixed addresses, refuses redirects and stops after
+15 seconds or your earlier context deadline. It never sends a prompt.
+
+For `openai`, `anthropic`, `google`, `deepseek`, `xai` and `mistral`, the
+model list must first deny an anonymous request, then return models for the
+key. Restricted keys may lack model listing access. For `openrouter` the
+check requests key usage. For `opencode-go` it checks the rolling, weekly
+and monthly usage windows. A spent limit returns an error.
+
+Use `errors.Is(err, credentials.ErrRejected)` to offer another attempt on 401.
+Treat `credentials.ErrUnsupported` as unverified, including for a public list.
+Success only confirms the checked operation. It cannot guarantee model access,
+billing or tool support. The caller owns storage and retries.
