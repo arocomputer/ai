@@ -10,9 +10,10 @@ Aro's [tag policy](https://github.com/arocomputer/.github/blob/main/rulesets/tag
 It permits creation, so verify the target commit first.
 
 [CI](workflows/ci.yml) runs on every PR and push to main. The required
-`ai-ci` job depends on both runtime matrix entries, workflow and shell lint,
-and the security job: a full-history secret scan and known-vulnerability
-checks of the npm dependencies (`bun audit`) and the Go client (`govulncheck`). It fails if a dependency fails, skips or is
+`ci` job depends on `unit` on Linux and macOS, the Go and Rust examples
+(`e2e`), workflow and shell `lint`, and `audit`: a full-history secret scan and
+known-vulnerability checks of the npm dependencies (`bun audit`) and the Go
+client (`govulncheck`). It fails if a dependency fails, skips or is
 cancelled. Keep it free of path filters. GitHub binds the check to the GitHub
 Actions app. That binding alone cannot identify a particular workflow file.
 Review workflow changes carefully.
@@ -45,10 +46,10 @@ Other workflows and Bun development dependencies have separate groups.
 
 ## Publishing guides
 
-[Publish docs](workflows/docs.yml) asks the site to sync when a push to
+The [docs](workflows/docs.yml) workflow asks the site to sync when a push to
 `main` changes `docs/` or `CHANGELOG.md`. The `Automations` environment
 allows only `main` and supplies the bot's `BOT_TOKEN` for the dispatch.
-For a missed update, run **Sync docs** in [the site repository](https://github.com/arocomputer/www/actions/workflows/sync.yml).
+For a missed update, run **sync** in [the site repository](https://github.com/arocomputer/www/actions/workflows/sync.yml).
 
 ## Releases
 
@@ -90,7 +91,7 @@ The integrity value identifies bytes. To check the build attestations, run
 `gh attestation verify FILE.tgz -R arocomputer/ai`, or `npm audit signatures`
 in a clean project with that registry version installed.
 
-Only the release job can reach npm. Its trust is set in two places, both by
+Only the publish job can reach npm. Its trust is set in two places, both by
 the owner: npm's trusted publisher for `@arocomputer/ai` names
 `arocomputer/ai`, `release.yml` and the `Release` environment, and that GitHub
 environment requires the owner's review and allows only `v*` tags.
