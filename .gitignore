@@ -3,8 +3,7 @@ node_modules/
 *.tgz
 .env*
 
-.agents/*
-!.agents/skills/
+.claude/
 .codex/
 .opencode/
 .pi/
