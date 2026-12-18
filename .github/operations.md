@@ -6,12 +6,13 @@ Open a branch from current `main`. Resolve review conversations and update the
 branch before squash merging. There is no minimum approval count so a single
 maintainer can merge their own reviewed PR. Direct pushes, force pushes and
 deleting the default branch are blocked. No actor has a configured bypass.
-The [tag policy](rulesets/tags.json) prevents updating or deleting `v*` tags.
+Aro's [tag policy](https://github.com/arocomputer/.github/blob/main/rulesets/tags.json) prevents updating or deleting `v*` and `go/v*` tags.
 It permits creation, so verify the target commit first.
 
 [CI](workflows/ci.yml) runs on every PR and push to main. The required
 `ai-ci` job depends on both runtime matrix entries, workflow and shell lint,
-and a full-history secret scan. It fails if a dependency fails, skips or is
+and the security job: a full-history secret scan and known-vulnerability
+checks of the npm dependencies (`bun audit`) and the Go client (`govulncheck`). It fails if a dependency fails, skips or is
 cancelled. Keep it free of path filters. GitHub binds the check to the GitHub
 Actions app. That binding alone cannot identify a particular workflow file.
 Review workflow changes carefully.
@@ -19,9 +20,9 @@ Review workflow changes carefully.
 ## Live settings
 
 Ai owns the [default branch policy](rulesets/main.json) and inherits the
-[release tag policy](rulesets/tags.json) from Aro. Editing JSON has no
-effect on GitHub. From a trusted checkout, an administrator can compare
-both policies with their live rulesets without changing them.
+[release tag policy](https://github.com/arocomputer/.github/blob/main/rulesets/tags.json) from Aro, kept with Aro's other rulesets. Editing
+JSON has no effect on GitHub. From a trusted checkout, an administrator can
+compare the policy with its live ruleset without changing it.
 
 ```sh
 sh .github/rulesets/check.sh

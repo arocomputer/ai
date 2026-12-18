@@ -127,7 +127,9 @@ jobs:
 
   release:
     needs: check
-    environment: Release
+    environment:
+      name: Release
+      url: https://github.com/${{ github.repository }}/releases/tag/${{ github.ref_name }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
