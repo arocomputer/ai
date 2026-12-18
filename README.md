@@ -101,4 +101,5 @@ and [Go and Rust bridge examples](test/consumer/README.md#rust-and-go).
 ## Project
 
 [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) ·
-[Brand assets](.github/brand) · [License](LICENSE) · [Notices](NOTICE)
+[Brand assets](.github/brand) · [License](LICENSE) · [Notices](NOTICE) ·
+[Trademarks](TRADEMARKS.md)
