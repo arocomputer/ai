@@ -25,7 +25,8 @@ endpoint for the selected protocol.
 ```ts
 import { connect, openCodeGoUsage } from "@arocomputer/ai"
 
-const apiKey = process.env.OPENCODE_API_KEY!
+const apiKey = process.env.OPENCODE_API_KEY
+if (!apiKey) throw new Error("Set OPENCODE_API_KEY or supply a credential function")
 const ai = connect({
   provider: "opencode-go",
   userAgent: "preview-reviewer/1.0",
@@ -46,8 +47,29 @@ const reply = await ai.complete({
 if (reply.outcome === "text") console.log(reply.message.text)
 ```
 
-Run [plans.ts](../examples/plans.ts) to see how much usage and time
-remain in each window. It exits with code 2 if any window is rate-limited. The meter is a snapshot.
+## Reuse a saved key
+
+Supply the same [credential function](providers.md#renew-a-credential)
+to `connect` and `openCodeGoUsage`. Ai calls it with `false` for the first
+attempt and once with `true` after a 401. Your application decides where
+to read the key and how to rotate it. An empty or malformed Go key fails
+before Ai sends the prompt.
+
+The [plan example](../examples/plans.ts) reads `OPENCODE_API_KEY` by default.
+To use a file saved by `diffuse auth login` for the Go preset, run this
+from a trusted Ai checkout after building it.
+
+```sh
+node examples/plans.ts --key-file "$HOME/.diffuse/auth-opencode-go.key"
+```
+
+Adjust the path if you set `DIFFUSE_HOME`. Only give the example a trusted
+absolute path. The [file reader](../examples/key.ts) checks ownership and
+permissions on macOS and Linux. The file is unencrypted. Ai itself never
+searches your home directory or imports another application's credentials.
+
+The example sends the key only to the Go usage endpoint. It exits with
+code 2 if any window is rate-limited. The meter is a snapshot.
 If the workspace enables balance spending, requests can still incur costs.
 Review the workspace’s privacy settings and [terms](https://opencode.ai/legal/terms-of-service/)
 before sending code. Never redistribute a key or resell account access.

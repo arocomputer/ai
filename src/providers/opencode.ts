@@ -1,13 +1,39 @@
+import { ProviderError, type Key } from "../turn.ts"
+import { waitFor } from "../transport/deadline.ts"
 import { isObject, readJSON, type FetchOptions } from "../transport/json.ts"
 
 export type GoMeter = { status: "ok" | "rate-limited"; percent: number; resetsAt: string }
 
-/** Read the subscriber's three OpenCode Go usage windows without making a model request. */
-export async function openCodeGoUsage(apiKey: string, options: FetchOptions = {}) {
-  if (!apiKey.trim()) throw new Error("Missing OpenCode Go key")
-  const data = await readJSON("https://opencode.ai/inference/go/v1/usage", options, {
-    headers: { authorization: "Bearer " + apiKey },
-  })
+/** Reject missing or malformed credentials before sending the user's prompt. */
+export function goKey(key: Key): Key {
+  function validate(value: string) {
+    if (typeof value !== "string" || !value.trim()) throw new Error("Missing OpenCode Go key")
+    if (/[^!-~]/.test(value)) throw new Error("Invalid OpenCode Go key")
+    return value
+  }
+  return typeof key === "function" ? async (renew) => validate(await key(renew)) : validate(key)
+}
+
+/** Read the subscriber's three usage windows, renewing a supplied key once on HTTP 401. */
+export async function openCodeGoUsage(apiKey: Key, options: FetchOptions = {}) {
+  const signal = options.signal ?? AbortSignal.timeout(30_000)
+  const key = goKey(apiKey)
+  async function read(renew: boolean): Promise<unknown> {
+    signal.throwIfAborted()
+    const token = typeof key === "string" ? key : await waitFor(key(renew), signal)
+    try {
+      return await readJSON(
+        "https://opencode.ai/inference/go/v1/usage",
+        { ...options, signal },
+        { headers: { authorization: "Bearer " + token } },
+      )
+    } catch (error) {
+      if (!renew && typeof key === "function" && error instanceof ProviderError && error.status === 401)
+        return read(true)
+      throw error
+    }
+  }
+  const data = await read(false)
   const usage = isObject(data) && isObject(data.usage) ? data.usage : {}
   function meter(name: string): GoMeter {
     const m = usage[name]
