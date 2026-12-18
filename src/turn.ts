@@ -16,6 +16,8 @@ export type Protocol = "responses" | "chat" | "anthropic"
 /** A function the model may call, with a JSON Schema for its arguments. */
 export type ToolSpec = { name: string; description: string; parameters: object }
 
+export type ToolChoice = "auto" | "required" | "none" | { name: string }
+
 /** Token counts. `cached` is the part of `input` served from the provider's cache. */
 export type Usage = { input: number; output: number; cached: number; cacheWrite?: number }
 
@@ -51,6 +53,7 @@ export type Request = {
   instructions: string
   messages: Message[]
   tools: ToolSpec[]
+  toolChoice?: ToolChoice
   effort?: string
   /** Request a schema. Use structured() to validate the final answer locally. */
   schema?: object
@@ -98,6 +101,33 @@ export class ProviderError extends Error {
     this.status = status
     this.code = code
     this.retryAfter = retryAfter
+  }
+}
+
+/** Snapshot the requested policy before an asynchronous credential lookup or fetch. */
+export function toolPolicy({ toolChoice, tools }: Request) {
+  if (toolChoice === undefined) return
+  const offered = new Set(tools.map((tool) => tool.name))
+  const name = typeof toolChoice === "object" && toolChoice ? toolChoice.name : undefined
+  if (offered.size !== tools.length) throw new TypeError("Duplicate tool name")
+  if (toolChoice === "required" && !offered.size) throw new TypeError("Required tool choice needs tools")
+  if (
+    toolChoice !== "required" &&
+    toolChoice !== "auto" &&
+    toolChoice !== "none" &&
+    (typeof name !== "string" || !name.trim() || !offered.has(name))
+  )
+    throw new TypeError("Invalid tool choice or unknown tool")
+  return (reply: Response) => {
+    if (reply.incomplete) return
+    const calls = reply.message.calls
+    if (
+      (toolChoice === "required" && !calls.length) ||
+      (toolChoice === "none" && calls.length) ||
+      (name !== undefined && (calls.length !== 1 || calls[0].name !== name)) ||
+      calls.some((call) => !offered.has(call.name))
+    )
+      throw new ProviderError("provider ignored tool choice", 200, "invalid_turn")
   }
 }
 

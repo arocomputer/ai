@@ -28,8 +28,10 @@ keep that text marked as partial.
 
 Incomplete turns expose no calls. A duplicate call ID, malformed JSON
 or missing tool identity can reject the whole batch with `invalid_turn`.
-In the current source build, missing Messages blocks, malformed text
-fragments and conflicting Responses completion data also reject the turn.
+Ai also rejects a completed Responses batch with an unfinished announced
+call, conflicting Messages input, or a Chat Completions call paired with
+`stop` instead of `tool_calls`. Check whether the server honored your
+[tool choice](tools.md#choose-a-tool).
 Check the server's streaming protocol and [tool support](catalog.md).
 Never reconstruct a tool call from partial text.
 

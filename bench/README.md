@@ -11,8 +11,13 @@ before running individual scripts.
 on both Node and Bun. It interleaves HTTP 429 retries, HTTP 401 key renewals,
 cancellation after text, and successful replies split inside a UTF-8 character.
 It checks request identity, token counts, output, attempt counts and that
-the server sees every cancelled response close. CI needs loopback access
-and no provider accounts.
+the server sees every cancelled response close.
+
+The [tool replay check](../test/integration/tools.ts) adds 96 synthetic
+compiler results in batches of four. It checks that every result reaches
+the server in order, compares reported request bytes with the HTTP body
+and repeats the final request at its exact byte limit and one byte below.
+Both checks use loopback without provider accounts.
 
 ## Measure performance
 
@@ -98,6 +103,15 @@ node bench/provider.ts responses
 node bench/provider.ts messages
 ```
 
+Add `--suite` to check streaming, two synthetic port lookups, a follow-up
+using both results and a structured JSON answer. The model may request
+the tools together or one at a time. The check makes four or five requests
+and reports elapsed milliseconds and usage for each. Use `--named` in
+place of `--suite` to require each function by name in a separate turn.
+Servers can support required calls while rejecting named selection.
+A successful structured answer checks the returned value without proving
+that the server enforced the schema during generation.
+
 Hosted checks are manual, can incur charges and require `--live`. Set
 the selected provider’s key and model in your environment outside the
 repository. Run only the selected command.
@@ -107,6 +121,11 @@ repository. Run only the selected command.
 | OpenAI | `OPENAI_API_KEY` | `node bench/provider.ts openai --live` |
 | Anthropic | `ANTHROPIC_API_KEY` | `node bench/provider.ts anthropic --live` |
 | Gemini | `GEMINI_API_KEY` | `node bench/provider.ts google --live` |
+| OpenRouter | `OPENROUTER_API_KEY` | `node bench/provider.ts openrouter --live` |
 | OpenCode Go | `OPENCODE_API_KEY` | `node bench/provider.ts opencode-go --live` |
+
+To run the extended checks on a hosted provider, append `--suite` or
+`--named` to its command and keep `--live`. Use a model that supports the
+requested features. The checks stop at the first failed step.
 
 Never add provider keys to CI, test data or shell commands saved in history.

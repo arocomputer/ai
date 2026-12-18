@@ -53,6 +53,7 @@ Preview port 4173'
   test "$("$runtime" test/consumer/retry.ts)" = "Ready 2"
   test "$(echo hello | "$runtime" test/consumer/bridge/turn.ts)" = "Offline echo hello"
   "$runtime" test/integration/http.ts
+  "$runtime" test/integration/tools.ts
   echo "Verified $archive with $runtime"
 done
 

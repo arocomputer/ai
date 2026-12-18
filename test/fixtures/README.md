@@ -26,6 +26,12 @@ against the returned outcome. An `error` rejects the turn. For `cancelled`,
 cancel synchronously on the first text delta and expect cancellation. Only
 `tools` may expose calls. Compare usage and its availability when specified.
 
+[The fragmentation test](../fragmentation.test.ts) uses 1,200 reproducible
+seeds per protocol to vary line endings, chunk boundaries and the location
+of truncated or invalid UTF-8 data. A valid stream must keep the same text, tool arguments and usage.
+A cut stream must reject the turn. Add a portable case here when a seed
+reveals a new failure.
+
 For [replay.json](replay.json), prepend `prefix` to the matching successful
 turn. For Messages, increment all original content block indices and insert
 the prefix immediately after message_start. Append the returned assistant

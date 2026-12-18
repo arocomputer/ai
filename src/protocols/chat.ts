@@ -31,6 +31,14 @@ export function chat(endpoint: Endpoint): Provider {
           type: "function",
           function: { name: t.name, description: t.description, parameters: t.parameters },
         }))
+      const choice = req.toolChoice
+      if (choice && req.tools.length) {
+        if (typeof choice === "string") body.tool_choice = choice
+        else {
+          body.tool_choice = { type: "function", function: { name: choice.name } }
+          body.parallel_tool_calls = false
+        }
+      }
       if (req.schema)
         body.response_format = {
           type: "json_schema",
@@ -163,6 +171,7 @@ async function decode(
   const calls: Call[] = parts.filter(Boolean)
   if (calls.length !== parts.length) invalid("missing tool index")
   if (finish === "tool_calls" && !calls.length) invalid("missing tool calls")
+  if (finish === "stop" && calls.length && !refusal) invalid("tool calls with a text stop")
   return result({
     text,
     calls,

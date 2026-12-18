@@ -2,6 +2,7 @@
 import { deadline, duration, waitFor, waitForResponse } from "./deadline.ts"
 import {
   ProviderError,
+  toolPolicy,
   type Diagnostics,
   type Endpoint,
   type Limits,
@@ -29,6 +30,7 @@ export async function send(
   decode: (stream: Stream, onText: Request["onText"]) => Promise<Response>,
 ): Promise<Response> {
   req.signal?.throwIfAborted()
+  const checkTools = toolPolicy(req)
   const first = duration(endpoint.firstByteTimeout)
   const idle = duration(endpoint.idleTimeout)
   const clock = first || idle ? deadline(req.signal) : undefined
@@ -61,7 +63,7 @@ export async function send(
   }
   try {
     const payload = JSON.stringify(body)
-    const size = new TextEncoder().encode(payload).byteLength
+    const size = Buffer.byteLength(payload)
     if (size > limits.request) exceeded("request")
     for (let attempt = 0; ; attempt++) {
       signal?.throwIfAborted()
@@ -107,6 +109,7 @@ export async function send(
       }
       const reply = await decode(events(chunks, limits.event), onText)
       signal?.throwIfAborted()
+      checkTools?.(reply)
       if (reply.usageKnown) outputTokens = reply.usage.output
       stats.outcome = reply.outcome
       if (stats.requestId) reply.requestId = stats.requestId

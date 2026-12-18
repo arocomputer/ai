@@ -26,7 +26,16 @@ export function responses(endpoint: Endpoint, reasoning = false, namespace?: str
       if (reasoning) body.include = ["reasoning.encrypted_content"]
       if (req.effort) body.reasoning = { effort: req.effort }
       if (req.tools.length) {
-        const functions = req.tools.map((t) => ({
+        const choice = req.toolChoice
+        let tools = req.tools
+        if (choice && typeof choice === "object") {
+          body.parallel_tool_calls = false
+          if (namespace) {
+            tools = tools.filter((t) => t.name === choice.name)
+            body.tool_choice = "required"
+          } else body.tool_choice = { type: "function", name: choice.name }
+        } else if (choice) body.tool_choice = choice
+        const functions = tools.map((t) => ({
           type: "function",
           name: t.name,
           description: t.description,
@@ -92,6 +101,8 @@ async function decode(
   namespace?: string,
 ): Promise<Response> {
   const streamed: any[] = []
+  const pending = new Map<number, { item: Record<string, unknown>; args?: string; done?: boolean }>()
+  const finished = new Set<number>()
   let refusal = false
   for await (const { event, data } of events) {
     switch (data.type ?? event) {
@@ -103,7 +114,49 @@ async function decode(
       case "response.refusal.done":
         refusal = true
         break
-      case "response.output_item.done":
+      case "response.output_item.added": {
+        if (data.item?.type !== "function_call") break
+        const index = data.output_index
+        if (!Number.isSafeInteger(index) || index < 0 || pending.has(index) || finished.has(index))
+          invalid("invalid tool announcement")
+        const args = data.item.arguments
+        if (args !== undefined && typeof args !== "string") invalid("invalid initial tool arguments")
+        pending.set(index, { item: data.item, args: args || undefined })
+        break
+      }
+      case "response.function_call_arguments.delta":
+      case "response.function_call_arguments.done": {
+        const call = pending.get(data.output_index)
+        if (!call || call.done || (call.item.id && data.item_id && call.item.id !== data.item_id))
+          invalid("unexpected tool arguments")
+        if ((data.type ?? event) === "response.function_call_arguments.delta") {
+          if (typeof data.delta !== "string") invalid("invalid tool delta")
+          call.args = (call.args ?? "") + data.delta
+        } else {
+          if (typeof data.arguments !== "string" || (call.args !== undefined && data.arguments !== call.args))
+            invalid("conflicting tool arguments")
+          call.args = data.arguments
+          call.done = true
+        }
+        break
+      }
+      case "response.output_item.done": {
+        const index = data.output_index
+        if (index !== undefined) {
+          if (!Number.isSafeInteger(index) || index < 0 || finished.has(index))
+            invalid("invalid output index")
+          finished.add(index)
+        }
+        const call = pending.get(index)
+        if (call) {
+          if (
+            data.item?.type !== "function_call" ||
+            ["id", "call_id", "name", "namespace"].some((key) => call.item[key] !== data.item[key]) ||
+            (call.args !== undefined && call.args !== data.item.arguments)
+          )
+            invalid("conflicting announced tool call")
+          pending.delete(index)
+        }
         if (typeof data.item?.type !== "string") invalid("invalid response item")
         if (
           data.item.type === "message" &&
@@ -113,6 +166,7 @@ async function decode(
           refusal = true
         streamed.push(data.item)
         break
+      }
       case "response.completed":
       case "response.incomplete": {
         const r = data.response
@@ -125,6 +179,7 @@ async function decode(
           invalid("unexpected response status")
         if (r.output !== undefined && !Array.isArray(r.output)) invalid("invalid response output")
         const partial = (data.type ?? event) === "response.incomplete" || r.status === "incomplete"
+        if (!partial && pending.size) invalid("unfinished tool call")
         if (r.error != null || (!partial && r.incomplete_details?.reason != null))
           invalid("conflicting response status")
         const items: any[] = []

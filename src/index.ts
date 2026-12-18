@@ -30,6 +30,7 @@ export type {
   Request,
   Response,
   RetryEvent,
+  ToolChoice,
   ToolSpec,
   Turn,
   Usage,

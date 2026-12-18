@@ -36,6 +36,7 @@ const messages: Message[] = [{ role: "user", text: "What is the status of order 
 const first = await ai.complete({
   messages,
   tools: [lookup],
+  toolChoice: { name: lookup.name },
   maxOutput: 128,
   instructions: "Call lookup_order for this order. Never guess a status.",
 })

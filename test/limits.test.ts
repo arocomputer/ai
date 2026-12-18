@@ -211,3 +211,53 @@ test("malformed Retry-After numbers cannot override backoff as dates", async () 
   })
   await assert.rejects(server.complete(input), { status: 503, retryAfter: undefined })
 })
+
+test("cancelling one wait for a shared renewal leaves the other turn intact", async () => {
+  const both = Promise.withResolvers<void>()
+  const renewed = Promise.withResolvers<string>()
+  const stop = new AbortController()
+  let waiting = 0
+  let sends = 0
+  const client = responses({
+    ...endpoint,
+    key: async (refresh) => {
+      if (!refresh) return "expired"
+      if (++waiting === 2) both.resolve()
+      return renewed.promise
+    },
+    fetch: async (_, init) => {
+      sends++
+      const key = new Headers(init.headers).get("authorization")
+      if (key === "Bearer expired") return new Response("", { status: 401 })
+      assert.equal(key, "Bearer renewed")
+      return stream(completed)
+    },
+  })
+  const one = client.complete({ ...input, signal: stop.signal })
+  const two = client.complete(input)
+  await both.promise
+  stop.abort()
+  await assert.rejects(one, { name: "AbortError" })
+  renewed.resolve("renewed")
+  assert.equal((await two).outcome, "text")
+  assert.equal(sends, 3)
+})
+
+test("a failed renewal never sends a second request with the rejected key", async () => {
+  let sends = 0
+  const client = withRetries(
+    responses({
+      ...endpoint,
+      key: async (refresh) => {
+        if (refresh) throw new Error("sign in again")
+        return "expired"
+      },
+      fetch: async () => {
+        sends++
+        return new Response("", { status: 401 })
+      },
+    }),
+  )
+  await assert.rejects(client.complete(input), /sign in again/)
+  assert.equal(sends, 1)
+})

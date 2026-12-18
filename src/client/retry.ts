@@ -67,6 +67,7 @@ export function withRetries(
 function transient(e: ProviderError): boolean {
   if (e.code.endsWith("_limit") && e.status === 0) return false
   if (e.code.startsWith("subscription_sharing_")) return e.code.endsWith("_unavailable")
+  if (["insufficient_quota", "billing_hard_limit_reached"].includes(e.code)) return false
   if (e.status === 200) return /overloaded|server_error|rate_limit|timeout/i.test(e.code)
   return e.status === 0 || e.status === 408 || e.status === 429 || e.status >= 500
 }
@@ -90,10 +91,12 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 export function overflowed(err: unknown): boolean {
   if (!(err instanceof ProviderError)) return false
   if (err.code === "context_length_exceeded") return true
+  if (err.status !== 400) return false
+  const message = err.message
   return (
-    err.status === 400 &&
-    /context (length|window)|too long|maximum context|too many tokens|exceeds? the (model|context)/i.test(
-      err.message,
-    )
+    /\bmaximum context length\b|\bcontext (?:length|window) (?:is )?exceeded\b/i.test(message) ||
+    /\bexceeds? (?:the )?(?:model['’]s )?(?:maximum )?context (?:length|window)\b/i.test(message) ||
+    /\b(?:input|prompt|conversation|messages?) (?:is |are )?too long\b/i.test(message) ||
+    /\btoo many tokens (?:in|for) (?:the )?(?:prompt|input|conversation)\b/i.test(message)
   )
 }

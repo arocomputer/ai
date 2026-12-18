@@ -72,7 +72,7 @@ export function connect(settings: Connection) {
     stream: (input: Omit<Turn, "onText">) => streamTurn(complete, input),
     /** Parse and validate one final JSON answer. The caller's parser must throw on invalid values. */
     async structured<T>(
-      input: Omit<Turn, "schema" | "tools" | "strictSchema"> & {
+      input: Omit<Turn, "schema" | "tools" | "toolChoice" | "strictSchema"> & {
         schema: object
         mode?: "native" | "prompt"
         parse: (value: unknown) => T

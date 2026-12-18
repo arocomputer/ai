@@ -61,7 +61,7 @@ printf 'My project is called Juniper.\nWhat is my project called?\n' | bun examp
 the requested ID against a sample customer's records before returning a
 result to the model. It displays the actual record and asks the model for
 a follow-up question from a list appropriate for shipment or pickup.
-Choose a model that supports tools and JSON Schema.
+Choose a model that supports named tool calls and JSON Schema.
 
 ```sh
 bun examples/orders.ts A102

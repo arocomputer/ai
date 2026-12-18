@@ -67,7 +67,8 @@ console.log(choices.map(model => model.id))
 
 `input` is your estimate, including conversation history and tools. Ai checks
 any separate input limit, the output limit and room for both in the context
-window. Set `context` for a larger minimum window. You can also filter by
+window. Even an output-only requirement must fit the context window.
+Set `context` for a larger minimum window. You can also filter by
 `protocol`, `structured` and `reasoning`. Results exclude unsupported routes
 and models known to lack text output. Models requiring a resource-specific
 URL may be absent. Availability and billing depend on your provider.

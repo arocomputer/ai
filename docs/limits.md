@@ -99,7 +99,8 @@ By default, `withRetries` allows four attempts, a 60-second retry budget and a
 `Retry-After` delay or date, Ai waits that long or stops if the wait
 exceeds the remaining budget. Use whole seconds or an HTTP date.
 With a missing or malformed header, the wait starts at one second and
-doubles up to 30 seconds.
+doubles up to 30 seconds. Errors with code `insufficient_quota` or
+`billing_hard_limit_reached` stop immediately, even on HTTP 429.
 
 Once `onText` receives any text, Ai won’t replay the request.
 [Credential renewal after a 401](providers.md#renew-a-credential) happens
