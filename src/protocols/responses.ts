@@ -12,6 +12,18 @@ import {
 
 /** Supply a tool namespace for ChatGPT plan access. */
 export function responses(endpoint: Endpoint, reasoning = false, namespace?: string): Provider {
+  return responsesProvider(endpoint, { reasoning, namespace })
+}
+
+/** Use isolateNamedTool when the server rejects the standard Responses function selector. */
+export function responsesProvider(
+  endpoint: Endpoint,
+  {
+    reasoning,
+    namespace,
+    isolateNamedTool,
+  }: { reasoning: boolean; namespace?: string; isolateNamedTool?: boolean },
+): Provider {
   return {
     async complete(req) {
       const body: Record<string, unknown> = {
@@ -30,7 +42,8 @@ export function responses(endpoint: Endpoint, reasoning = false, namespace?: str
         let tools = req.tools
         if (choice && typeof choice === "object") {
           body.parallel_tool_calls = false
-          if (namespace) {
+          // llama.cpp parses named choices as Chat Completions objects even on /responses.
+          if (namespace || isolateNamedTool) {
             tools = tools.filter((t) => t.name === choice.name)
             body.tool_choice = "required"
           } else body.tool_choice = { type: "function", name: choice.name }

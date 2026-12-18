@@ -85,9 +85,12 @@ outcome and exposes no calls. Always check the outcome before running a tool.
 
 Give every tool a unique name. Required and named choices need matching
 definitions. When you enable manual extended thinking, the Messages API
-allows only automatic or disabled tool use. For a named choice within a
-Responses namespace, Ai offers just the selected function and requires a call. A server may reject a choice it doesn't support.
-Ai never retries with a weaker choice.
+allows only automatic or disabled tool use.
+
+For a named choice on the Responses API, Ai offers only the selected
+function and requires a call when you use a namespace or the `llama.cpp`
+preset. A server may reject a choice it doesn’t support. Ai never retries
+with a weaker choice.
 
 ## Parse a typed batch
 

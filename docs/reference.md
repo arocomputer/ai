@@ -14,9 +14,9 @@ and [turn types](../src/turn.ts) for the TypeScript definitions.
 | --- | --- |
 | `provider` | [Provider preset](providers.md) or `custom` |
 | `model` | Required provider model ID |
-| `apiKey` | String or async function receiving a renewal flag |
+| `apiKey` | String or async function receiving a renewal flag. Use `""` for an unauthenticated server. |
 | `baseURL` | Trusted API root, required for custom servers, Azure and Bedrock |
-| `protocol` | `responses`, `chat` or `anthropic` override for custom, OpenAI, Anthropic and OpenCode Go routes |
+| `protocol` | `responses`, `chat` or `anthropic` override for custom, llama.cpp, OpenAI, Anthropic and OpenCode Go routes |
 | `namespace` | Tool namespace for Responses, required for `chatgpt` |
 | `limits` | Optional [byte limits](limits.md#bound-the-data) |
 | `fetch` | Optional transport taking a URL and `RequestInit` and returning a promise of a web Response |

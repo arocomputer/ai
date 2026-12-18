@@ -27,7 +27,7 @@ for app in ask diffuse; do
       bun test test/providers/ test/agent/loop.test.ts
     else
       ./x worker
-      go test -count=1 -v ./src/agents/diffuse -run TestResponsesWorker > ../worker.log || {
+      go test -count=1 -v ./src/harness -run TestResponsesWorker > ../worker.log || {
         cat ../worker.log
         exit 1
       }

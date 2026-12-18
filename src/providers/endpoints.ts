@@ -13,6 +13,7 @@ const defaults = {
   google: [endpoints.google, "chat"],
   openrouter: ["https://openrouter.ai/api/v1", "chat"],
   "opencode-go": ["https://opencode.ai/inference/go/openai/v1", "chat"],
+  "llama.cpp": ["http://127.0.0.1:8080/v1", "chat"],
   ollama: ["http://127.0.0.1:11434/v1", "chat"],
   "ollama-cloud": ["https://ollama.com/v1", "chat"],
   azure: ["", "responses"],
@@ -22,7 +23,6 @@ const defaults = {
 
 export type ProviderName = keyof typeof defaults
 
-/** Resolve the trusted preset before requesting a key. Only custom and legacy routes accept arbitrary hosts. */
 export function destination(provider: ProviderName, url?: string, override?: Protocol) {
   if (!Object.hasOwn(defaults, provider)) throw new Error("Unknown provider")
   const [root, protocol] = defaults[provider]
@@ -32,7 +32,12 @@ export function destination(provider: ProviderName, url?: string, override?: Pro
       throw new Error("OpenCode Go requires its public endpoint for this protocol")
     return { baseURL, protocol: override ?? protocol }
   }
-  if (provider === "custom" || provider === "openai" || provider === "anthropic") {
+  if (
+    provider === "custom" ||
+    provider === "llama.cpp" ||
+    provider === "openai" ||
+    provider === "anthropic"
+  ) {
     if (!url && !root) throw new Error("A custom provider requires a base URL")
     return { baseURL: url ?? root, protocol: override ?? protocol }
   }

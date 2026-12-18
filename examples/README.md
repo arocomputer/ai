@@ -34,8 +34,10 @@ and plan credits can change the actual bill.
 
 The next three examples use [local.ts](local.ts) to connect to a Chat
 Completions server on `127.0.0.1`. Start your server, choose an installed
-model and set its port. Ollama defaults to 11434. For llama.cpp, use the
-port and model alias you started it with.
+model and set its port. For [llama.cpp](../docs/providers.md#local-servers)
+with the guide’s server command, use `MODEL=local` and `AI_PORT=8080`.
+These examples use the generic Chat Completions route. For Ollama, use
+the name of a locally installed model and its default port.
 
 ```sh
 export MODEL=your-installed-model

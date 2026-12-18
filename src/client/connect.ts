@@ -1,6 +1,6 @@
 import { anthropic } from "../protocols/anthropic.ts"
 import { chat } from "../protocols/chat.ts"
-import { responses } from "../protocols/responses.ts"
+import { responsesProvider } from "../protocols/responses.ts"
 import { destination, endpoints, type ProviderName } from "../providers/endpoints.ts"
 import { deadline, duration } from "../transport/deadline.ts"
 import type { Endpoint, Protocol, Provider, Response, Turn } from "../turn.ts"
@@ -51,7 +51,11 @@ export function connect(settings: Connection) {
       ? anthropic(endpoint)
       : protocol === "chat"
         ? chat(endpoint)
-        : responses(endpoint, baseURL === endpoints.openai, namespace)
+        : responsesProvider(endpoint, {
+            reasoning: baseURL === endpoints.openai,
+            namespace,
+            isolateNamedTool: provider === "llama.cpp",
+          })
   const runner = retries ? withRetries(client, undefined, { maxAttempts: retries + 1 }) : client
   async function complete(input: Turn): Promise<Response> {
     if (provider === "opencode-go" && !input.session?.trim())
