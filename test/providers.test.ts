@@ -42,6 +42,34 @@ test("compatible providers use their documented destinations and formats", async
   }
 })
 
+test("llama.cpp defaults to anonymous loopback Chat Completions", async () => {
+  const client = connect({
+    provider: "llama.cpp",
+    model: "local",
+    apiKey: "",
+    fetch: async (url, init) => {
+      assert.equal(url, "http://127.0.0.1:8080/v1/chat/completions")
+      assert.equal(new Headers(init.headers).has("authorization"), false)
+      assert.equal(init.redirect, "error")
+      return stream(answer)
+    },
+  })
+  assert.equal((await client.complete(turn)).message.text, "ok")
+})
+
+test("custom and llama.cpp reject remote HTTP before looking up a key", async () => {
+  for (const provider of ["custom", "llama.cpp"] as const) {
+    const client = connect({
+      provider,
+      baseURL: "http://example.invalid:8080/v1",
+      model: "local",
+      apiKey: async () => assert.fail("key lookup"),
+      fetch: async () => assert.fail("network request"),
+    })
+    await assert.rejects(client.complete(turn), /trusted HTTPS/)
+  }
+})
+
 test("OpenCode Go requires application and conversation identity before credentials", async () => {
   let calls = 0
   const settings = {

@@ -55,6 +55,32 @@ for (const { protocol, events } of fixtures) {
   })
 }
 
+test("llama.cpp Responses requires only the selected tool and rejects a different call", async () => {
+  let returned = "finish"
+  const ai = connect({
+    provider: "llama.cpp",
+    protocol: "responses",
+    baseURL: "https://example.invalid/inference/v1/",
+    model: "fixture",
+    apiKey: "test",
+    fetch: async (url, init) => {
+      assert.equal(url, "https://example.invalid/inference/v1/responses")
+      assert.equal(new Headers(init.headers).get("authorization"), "Bearer test")
+      const body = JSON.parse(String(init.body))
+      assert.equal(body.tool_choice, "required")
+      assert.equal(body.parallel_tool_calls, false)
+      assert.deepEqual(body.tools, [{ type: "function", ...tools[1] }])
+      const item = { type: "function_call", name: returned, call_id: "a", arguments: "{}" }
+      return stream({ type: "response.completed", response: { output: [item] } })
+    },
+  })
+  const request = { ...input, toolChoice: { name: "finish" } }
+  const reply = await ai.complete(request)
+  assert.deepEqual(reply.message.calls.map((call) => call.name), ["finish"])
+  returned = "lookup"
+  await assert.rejects(ai.complete(request), { code: "invalid_turn" })
+})
+
 test("a named choice in a namespace requires the sole selected function", async () => {
   const ai = connect({
     provider: "chatgpt",

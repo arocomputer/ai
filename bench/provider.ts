@@ -10,23 +10,25 @@ import {
 import assert from "node:assert/strict"
 
 const [target, ...flags] = process.argv.slice(2)
-if (flags.some((flag) => flag !== "--live" && flag !== "--suite" && flag !== "--named"))
+if (flags.some((flag) => !["--llama", "--live", "--suite", "--named"].includes(flag)))
   throw new Error("Unknown flag")
 const named = flags.includes("--named")
 const model = process.env.MODEL
 if (!model) throw new Error("Set MODEL to a model available on the selected provider")
 
 function destination(): Pick<Connection, "provider" | "apiKey" | "baseURL"> & { protocol: Protocol } {
+  const llama = flags.includes("--llama")
   if (target === "chat" || target === "responses" || target === "messages") {
-    const port = process.env.AI_PORT ?? "11434"
+    const port = process.env.AI_PORT ?? (llama ? "8080" : "11434")
     if (!/^\d+$/.test(port) || +port < 1 || +port > 65535) throw new Error("Invalid AI_PORT")
     return {
-      provider: "custom",
+      provider: llama ? "llama.cpp" : "custom",
       protocol: target === "messages" ? "anthropic" : target,
       baseURL: "http://127.0.0.1:" + port + "/v1",
       apiKey: "",
     }
   }
+  if (llama) throw new Error("--llama requires chat, responses or messages")
   if (!flags.includes("--live")) throw new Error("Hosted requests require an explicit provider and --live")
   const keys = {
     openai: process.env.OPENAI_API_KEY,
@@ -149,7 +151,8 @@ async function exchange() {
       toolChoice: named ? { name: remaining[0].name } : "required",
     })
     assert.equal(turn.outcome, "tools")
-    assert.ok(turn.message.calls.length > 0)
+    if (named) assert.deepEqual(turn.message.calls.map((call) => call.name), [remaining[0].name])
+    else assert.ok(turn.message.calls.length > 0)
     await verify(turn)
     messages.push(turn.message)
     for (const { id, name, arguments: args } of turn.message.calls) {

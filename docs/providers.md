@@ -11,6 +11,7 @@ You can reuse the client across conversations.
 | `google` | Chat Completions | [Gemini API key](https://ai.google.dev/gemini-api/docs/openai) |
 | `openrouter` | Chat Completions | API key or [user sign-in](accounts.md#sign-in-with-openrouter) |
 | `opencode-go` | Chat Completions | [Go key, user agent and session](accounts.md#use-opencode-go) |
+| `llama.cpp` | Chat Completions | [Local server](#local-servers) at `127.0.0.1:8080`, model alias and `apiKey: ""` unless authentication is enabled |
 | `ollama` | Chat Completions | Local server at `127.0.0.1:11434`, usually `apiKey: ""` |
 | `ollama-cloud` | Chat Completions | [Ollama Cloud key](accounts.md#use-ollama-cloud) |
 | `azure` | Responses | Resource URL, deployment name and Azure API key |
@@ -49,33 +50,70 @@ an API key. Claude subscription tokens are unsupported.
 
 ## Local servers
 
-Start a local server that supports streaming Chat Completions. Set `MODEL`
-to a model it serves. Save this as `local.mts` and adjust `baseURL` to match
-your server, leaving off `/chat/completions`. Use an empty key only if your
-server accepts unauthenticated requests.
+To use [llama.cpp](https://github.com/ggml-org/llama.cpp/tree/master/tools/server),
+start `llama-server` with a GGUF file on your machine. Give the model an
+alias so your app can refer to it by name.
+
+```sh
+llama-server -m /path/to/model.gguf --alias local --host 127.0.0.1 --port 8080
+```
+
+With the current source build, save this as `local.mts`. The preset uses
+`http://127.0.0.1:8080/v1` and streaming Chat Completions by default.
+An empty key sends no authorization header.
+
+```ts
+import { connect } from "@arocomputer/ai"
+
+const ai = connect({ provider: "llama.cpp", model: "local", apiKey: "" })
+
+const reply = await ai.complete({
+  messages: [{ role: "user", text: "Explain what a preview server does in one sentence." }],
+  signal: AbortSignal.timeout(60_000),
+})
+if (reply.outcome !== "text") throw new Error(reply.stopReason ?? reply.outcome)
+console.log(reply.message.text)
+```
+
+Run `bun local.mts` or `node local.mts`. If you changed the port, pass
+`baseURL: "http://127.0.0.1:9000/v1"` with your port. If you enabled
+authentication, pass the server key as `apiKey`.
+
+For tool calls, choose a model and chat template that support them.
+On llama.cpp builds with a Responses endpoint, set `protocol: "responses"`
+to use it. The preset handles [named tool choices](tools.md#choose-a-tool)
+on builds that reject the standard Responses selection format.
+
+## Custom endpoints
+
+Use `custom` for another compatible server or gateway. Set `model` to an
+ID it serves. For example, to use the same script with a Chat Completions
+server on port 1234, replace the client setup with this code.
 
 ```ts
 import { connect } from "@arocomputer/ai"
 
 const ai = connect({
   provider: "custom",
-  baseURL: "http://127.0.0.1:11434/v1",
-  model: process.env.MODEL!,
+  baseURL: "http://127.0.0.1:1234/v1",
+  protocol: "chat",
+  model: "your-model-id",
   apiKey: "",
 })
-
-const reply = await ai.complete({
-  messages: [{ role: "user", text: "Explain what a preview server does." }],
-  signal: AbortSignal.timeout(30_000),
-})
-if (reply.outcome !== "text") throw new Error(reply.stopReason ?? reply.outcome)
-console.log(reply.message.text)
 ```
 
-Run `bun local.mts` or `node local.mts`. You should see a short explanation
-of what a preview server does. If the server returns a 404, check the API
-root and protocol. The default for `custom` is `"chat"`. Use `"responses"`
-or `"anthropic"` for servers that implement those protocols.
+Supply the API root including any prefix such as `/v1`. Ai appends the
+route once. If you see a 404, check which route your server exposes.
+
+| Protocol | Route added to `baseURL` |
+| --- | --- |
+| `chat` (default) | `/chat/completions` |
+| `responses` | `/responses` |
+| `anthropic` | `/messages` |
+
+Both `custom` and `llama.cpp` accept these protocols. Ai uses the one
+you select and never probes other endpoints. For a remote gateway,
+use a trusted HTTPS root and supply its own key.
 
 ## Azure and Bedrock
 

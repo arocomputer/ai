@@ -6,6 +6,7 @@ Streaming, model discovery and more ways to connect
 
 ### New
 
+- [Run llama.cpp locally](docs/providers.md#local-servers) with the `llama.cpp` preset. Choose Chat Completions, Responses or Messages and override the API root for your server.
 - [Choose tools](docs/tools.md#choose-a-tool) per turn. Require a call, select a named function or disable calls.
 - [Stream a reply](docs/stream.md) with an async iterator. Set deadlines and retry limits directly on the client.
 - [Parse tool calls](docs/tools.md#parse-a-typed-batch) with typed validators before deciding what can run.

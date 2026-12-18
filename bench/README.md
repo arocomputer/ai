@@ -103,6 +103,11 @@ node bench/provider.ts responses
 node bench/provider.ts messages
 ```
 
+These commands use the generic `custom` provider. For [llama.cpp](../docs/providers.md#local-servers),
+add `--llama` to select its preset on any of the three routes. It defaults
+to port 8080 unless you set `AI_PORT`. Check named selection on Responses
+with `MODEL=local node bench/provider.ts responses --llama --named`.
+
 Add `--suite` to check streaming, two synthetic port lookups, a follow-up
 using both results and a structured JSON answer. The model may request
 the tools together or one at a time. The check makes four or five requests
