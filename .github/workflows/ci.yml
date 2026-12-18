@@ -48,6 +48,14 @@ jobs:
       - name: Run the Rust and Go examples
         if: runner.os == 'Linux'
         run: npm run bridge
+      # Checks and builds must not leave files behind that a commit forgot.
+      - name: Require a clean checkout
+        run: |
+          changes=$(git status --porcelain)
+          if [ -n "$changes" ]; then
+            printf '%s\n' "$changes"
+            exit 1
+          fi
 
   lint:
     runs-on: ubuntu-24.04
@@ -83,6 +91,20 @@ jobs:
           printf '[extend]\nuseDefault = true\n' > "$RUNNER_TEMP/gitleaks.toml"
           "$RUNNER_TEMP/gitleaks" git . --log-opts=--all --redact --ignore-gitleaks-allow \
             --config "$RUNNER_TEMP/gitleaks.toml"
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: .bun-version
+      - name: Check npm dependencies for known vulnerabilities
+        run: bun audit
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go/go.mod
+          cache: false
+      - name: Check the Go client for known vulnerabilities
+        working-directory: go
+        run: |
+          GOBIN="$RUNNER_TEMP/bin" go install golang.org/x/vuln/cmd/govulncheck@v1.9.0
+          "$RUNNER_TEMP/bin/govulncheck" ./...
 
   gate:
     name: ai-ci
