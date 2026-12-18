@@ -51,52 +51,45 @@ For a missed update, run **Sync docs** in [the site repository](https://github.c
 
 ## Releases
 
-1. Ask the owner which version to prepare. Use the exact approved number in
-   `package.json` and move the pending notes under a dated `## vX.Y.Z · YYYY-MM-DD`
-   heading in [CHANGELOG.md](../CHANGELOG.md), keeping `## Unreleased` above it.
-   Open a release PR and let the owner merge it.
-2. Wait for the push CI run on the merged main commit. For an authorized
-   candidate, open **Actions → Release candidate → Run workflow** on `main`.
-   Supply the approved npm version without a leading `v` and the full commit SHA.
-   The [workflow](workflows/candidate.yml) checks main, CI, release notes and
-   npm availability, then runs the tests and verifies the actual tarball.
-   It cannot publish, tag or create a GitHub release.
-3. Download the candidate artifact from that run within seven days. In the
-   extracted directory run `sha256sum -c SHA256SUMS`, compare `COMMIT` with
-   the reviewed SHA and check `notes.md` against that version's changelog
-   section. Inspect the tarball with `npm publish --dry-run
-   --ignore-scripts ./arocomputer-ai-X.Y.Z.tgz`. Replace X.Y.Z with the approved
-   version. Stop if the version, SHA or digest differs.
-4. Only with owner authorization for that version and distribution tag,
-   publish the same file with `npm publish --ignore-scripts --access public
-   --tag TAG ./arocomputer-ai-X.Y.Z.tgz`. Complete npm approval in the browser.
-   Keep tokens and one-time codes out of chat, logs and repository files.
-5. Check the distribution tag and integrity with `npm view`. In an empty
-   directory run `npm pack @arocomputer/ai@X.Y.Z --ignore-scripts` and
-   compare the downloaded archive with the candidate using `cmp`. Confirm a
-   clean install imports both entry points. Registry propagation may take time.
-   Never republish just because the first lookup failed.
-6. If the owner requested a Git tag or GitHub release, point `vX.Y.Z` at the
-   verified commit and use its changelog section. Never move an existing tag.
+A release is one workflow, [Release](workflows/release.yml), run in two passes
+like every Aro repository's (see
+[arocomputer/actions](https://github.com/arocomputer/actions/tree/main/release)).
+
+1. Ask the owner which version to release. From an up-to-date `main`, run
+   `.github/release/release.sh vX.Y.Z`. It opens a pull request that moves the
+   Unreleased notes under a dated `## vX.Y.Z · YYYY-MM-DD` heading in
+   [CHANGELOG.md](../CHANGELOG.md) and sets `package.json` to the version. The
+   owner reviews and merges it.
+2. Once CI passes on the merged commit, run the same command again on `main`.
+   It asks Actions to release that exact commit. The tag job checks that main
+   hasn't moved, CI passed, the changelog has notes and the tags are new, then
+   tags it `vX.Y.Z` and `go/vX.Y.Z` as `thearobot`, from the `Automations`
+   environment. Add `--dry-run` to check and build without tagging.
+3. The tag starts the workflow again. **check** reruns the checks, confirms
+   `package.json` matches the tag and builds the tarball with `npm run verify`,
+   which tests it as a consumer would. **release** runs in the `Release`
+   environment, which waits for the owner's approval. It attests the tarball,
+   publishes the GitHub release with it and the changelog notes, then publishes
+   the same file to npm by trusted publishing, under `next` for a pre-release
+   (`vX.Y.Z-rc.1`). No npm token is stored, npm adds provenance, and the job
+   checks that npm serves the same bytes. **install** then installs the
+   version from npm on Linux and macOS and imports both entry points.
+
+A failed run is safe to rerun: publishing stops if npm already serves the same
+bytes. Never move or delete a release tag; fix forward with a new version.
 
 ## Check a package before release
 
 [Compare the two tarballs](../bench/README.md#compare-releases) before
-adopting a new version in Ask or Diffuse. Use the candidate artifact
-after an approved candidate build. Preserve its checksums through owner
-review. For a registry copy, compare `npm view @arocomputer/ai@VERSION dist.integrity`
+adopting a new version in Ask or Diffuse. The release's tarball is on its GitHub
+release. For a registry copy, compare `npm view @arocomputer/ai@VERSION dist.integrity`
 with `sha512-` followed by the base64 output of
 `openssl dgst -sha512 -binary FILE.tgz | openssl base64 -A`.
-The integrity value identifies bytes. To check for a build attestation,
-inspect `npm view @arocomputer/ai@VERSION dist.attestations` and run
-`npm audit signatures` in a clean project with that registry version installed.
+The integrity value identifies bytes. To check the build attestations, run
+`gh attestation verify FILE.tgz -R arocomputer/ai`, or `npm audit signatures`
+in a clean project with that registry version installed.
 
-The current candidate workflow cannot publish. If adopting
-[npm trusted publishing](https://docs.npmjs.com/trusted-publishers/),
-bind the exact repository, workflow filename and protected release
-environment in npm. Require owner approval of the artifact before
-granting a separate GitHub-hosted publishing job `id-token: write`.
-Use a supported npm CLI, verify the reviewed digest and publish the
-same archive with scripts disabled. Keep the candidate job read-only
-and verify provenance after publication. This would require a separate
-workflow and owner configuration.
+Only the release job can reach npm. Its trust is set in two places, both by
+the owner: npm's trusted publisher for `@arocomputer/ai` names
+`arocomputer/ai`, `release.yml` and the `Release` environment, and that GitHub
+environment requires the owner's review and allows only `v*` tags.
