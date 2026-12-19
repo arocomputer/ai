@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
-import { connect, type Protocol, type Request } from "../ts/index.ts"
+import { connect, overflowed, ProviderError, type Protocol, type Request } from "../ts/index.ts"
 import { stream } from "./stream.ts"
 
 const { request, expected } = JSON.parse(
@@ -119,5 +119,109 @@ for (const { protocol, prefix, field, suffix } of replays) {
       messages: [...input.messages, first.message, { role: "tool", id: "a", name: "lookup", output: "ok" }],
     })
     assert.deepEqual(sent.slice(1), suffix)
+  })
+}
+
+type Sent = { url: string; headers: Record<string, string>; body: unknown }
+type RequestCase = Partial<Sent> & { name: string; connection: object; turn: object; rejected?: boolean }
+const terminal: Record<string, object[]> = {
+  responses: [{ type: "response.completed", response: { status: "completed" } }],
+  chat: [{ choices: [{ delta: { content: "ok" }, finish_reason: "stop" }] }],
+  messages: [{ type: "message_delta", delta: { stop_reason: "end_turn" } }, { type: "message_stop" }],
+}
+const requests: RequestCase[] = JSON.parse(
+  readFileSync(new URL("../fixtures/requests.json", import.meta.url), "utf8"),
+)
+for (const { name, connection, turn, rejected, ...expected } of requests) {
+  test("request / " + name, async () => {
+    let sent: Sent | undefined
+    const attempt = async () => {
+      const client = connect({
+        ...(connection as Parameters<typeof connect>[0]),
+        fetch: async (url, init) => {
+          const headers: Record<string, string> = {}
+          new Headers(init.headers).forEach((value, key) => (headers[key] = value))
+          sent = { url, headers, body: JSON.parse(String(init.body)) }
+          return stream(...terminal[url.slice(url.lastIndexOf("/") + 1).replace("completions", "chat")])
+        },
+      })
+      await client.complete(turn as Parameters<typeof client.complete>[0])
+    }
+    if (rejected) {
+      await assert.rejects(attempt())
+      return assert.equal(sent, undefined)
+    }
+    // Only the request is compared. A forced tool choice rejects this text reply.
+    await attempt().catch(() => {})
+    assert.deepEqual(sent, expected)
+  })
+}
+
+type ErrorCase = {
+  name: string
+  protocol?: Protocol
+  status?: number
+  headers?: Record<string, string>
+  body?: string
+  chunks?: string[]
+  hex?: string
+  expected: {
+    status: number
+    code: string
+    message: string
+    retryAfter?: number
+    retried: boolean
+    overflowed: boolean
+  }
+}
+const failures: ErrorCase[] = JSON.parse(
+  readFileSync(new URL("../fixtures/errors.json", import.meta.url), "utf8"),
+)
+for (const fixture of failures) {
+  test("error / " + fixture.name, async () => {
+    const settings = {
+      provider: "custom" as const,
+      baseURL: "https://example.invalid/v1",
+      model: "fixture",
+      apiKey: "k",
+      protocol: fixture.protocol,
+      fetch: async () =>
+        fixture.status
+          ? new Response(fixture.body, { status: fixture.status, headers: fixture.headers })
+          : new Response(fixture.hex ? Buffer.from(fixture.hex, "hex") : fixture.chunks!.join("")),
+    }
+    const input = { messages: [{ role: "user" as const, text: "Look it up" }] }
+    const error = await connect(settings)
+      .complete(input)
+      .then(
+        () => assert.fail("expected a failure"),
+        (e: unknown) => e,
+      )
+    assert.ok(error instanceof ProviderError)
+    const { retried, overflowed: overflow, ...shape } = fixture.expected
+    assert.deepEqual(
+      {
+        status: error.status,
+        code: error.code,
+        message: error.message,
+        ...(error.retryAfter === undefined ? {} : { retryAfter: error.retryAfter }),
+      },
+      shape,
+    )
+    assert.equal(overflowed(error), overflow)
+    // A transient failure reaches onRetry, where cancelling skips the backoff.
+    const stop = new AbortController()
+    let waited = false
+    await assert.rejects(
+      connect({ ...settings, retries: 1 }).complete({
+        ...input,
+        signal: stop.signal,
+        onRetry() {
+          waited = true
+          stop.abort()
+        },
+      }),
+    )
+    assert.equal(waited, retried)
   })
 }
