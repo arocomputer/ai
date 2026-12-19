@@ -25,6 +25,12 @@ synthetic provider events. They work without credentials or an internet connecti
 
 Use `bun run verify` to repeat these examples against a freshly packed tarball.
 
+## Go
+
+[The Go consumer](go/main.go) imports the native client from a separate
+module and runs one offline tool turn. `bun run go` builds and runs it after
+the Go tests and expects `tools port preview 12`.
+
 ## Rust
 
 [The Rust caller](bridge/main.rs) sends a prompt to the same TypeScript program

@@ -7,6 +7,15 @@ else
   echo "pre-commit: Gitleaks isn't installed, so staged changes weren't scanned for secrets." >&2
 fi
 
+# Stop unformatted Go, as CI's go job would.
+if command -v gofmt > /dev/null; then
+  unformatted=$(git diff --cached --name-only --diff-filter=ACMR -z -- '*.go' | xargs -0 -r gofmt -l)
+  if [ -n "$unformatted" ]; then
+    printf '%s\npre-commit: run gofmt -w on these files.\n' "$unformatted" >&2
+    exit 1
+  fi
+fi
+
 # Stop leftover merge conflict markers in staged files.
 markers=$(git diff --cached --name-only --diff-filter=ACMR -z | xargs -0 -r git grep --cached -nE '^(<{7}|>{7})( |$)' -- || true)
 if [ -n "$markers" ]; then

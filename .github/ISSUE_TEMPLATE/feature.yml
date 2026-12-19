@@ -24,7 +24,16 @@ body:
     id: area
     attributes:
       label: Area
-      description: The part this is about, if you know. It labels the issue.
+      description: The client and part this is about, if you know. It labels the issue.
+      multiple: true
       options:
-        - protocols
+        - ts client
+        - ts protocols
+        - ts models
+        - ts accounts
+        - go client
+        - go protocols
+        - go models
+        - go accounts
+        - fixtures
         - examples

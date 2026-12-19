@@ -190,8 +190,9 @@ A stream that completes but breaks the turn contract has code `invalid_turn`.
 `ai.Overflowed(err)` reports a conversation too long for the model. A
 cancelled context returns the context's error.
 
-Run `bun run go` from the repository root, or `go vet ./... && go test -count=1 -race ./...`
-here, to check the [portable fixtures](../fixtures/README.md) offline.
+Run `sh .github/ci/go.sh` from the repository root to check the
+[portable fixtures](../fixtures/README.md) offline. It needs only Go. See
+[contributing](../CONTRIBUTING.md#work-on-the-go-client) for fuzzing and benchmarks.
 
 ## Check a provider key
 
