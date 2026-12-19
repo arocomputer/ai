@@ -94,6 +94,8 @@ jobs:
           echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $archive" | sha256sum -c -
           tar -C "$RUNNER_TEMP" -xzf "$archive" actionlint
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      # The type-aware rules need Node's types.
+      - run: bun install --frozen-lockfile --ignore-scripts
       - run: bun run lint
 
   audit:
