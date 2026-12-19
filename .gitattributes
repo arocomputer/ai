@@ -1,0 +1,2 @@
+# Go sources and fixtures are checked byte for byte, so Windows checkouts keep LF.
+* text=auto eol=lf

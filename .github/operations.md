@@ -10,7 +10,8 @@ Aro's [tag policy](https://github.com/arocomputer/.github/blob/main/rulesets/tag
 It permits creation, so verify the target commit first.
 
 [CI](workflows/ci.yml) runs on every PR and push to main. The required
-`ci` job depends on `unit` on Linux and macOS, the Rust example
+`ci` job depends on `unit` on Linux and macOS, the Go client (`go`) on
+Linux, macOS and Windows, the Rust example
 (`e2e`), workflow and shell `lint`, and `audit`: a full-history secret scan and
 known-vulnerability checks of the npm dependencies (`bun audit`) and the Go
 client (`govulncheck`). It fails if a dependency fails, skips or is
