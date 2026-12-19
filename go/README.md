@@ -176,7 +176,8 @@ means the paste can be corrected and the attempt is still active. Store the
 `Account`, whose JSON matches the TypeScript package. Call `chatgpt.Refresh`
 under your own lock before `ExpiresAt` and save the result before using it,
 because the refresh token rotates. `chatgpt.Models` lists what the account
-may use and `chatgpt.Revoke` signs out. Pass the access token to
+may use and `chatgpt.Revoke` signs out. Give these calls a context from
+`chatgpt.WithHTTPClient` to replace Go's default client. Pass the access token to
 `ai.Connect` with `Provider: "chatgpt"` and your own `Namespace`.
 
 ## Handle a failure
