@@ -6,12 +6,12 @@ run without a key or model server. Try [chat](#chat-with-memory),
 to build an app with a local model.
 
 From the repository root, build the current source once. These examples
-use APIs newer than npm 0.1.0. Use Bun or replace `bun` with Node.js 24+
+use APIs newer than the published 0.1.0. Use Bun or replace `bun` with Node.js 24+
 when running a script.
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts
-npm run build
+bun run build
 ```
 
 ## Compare model costs

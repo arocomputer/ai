@@ -68,7 +68,7 @@ like every Aro repository's (see
    tags it `vX.Y.Z` and `go/vX.Y.Z` as `thearobot`, from the `Automations`
    environment. Add `--dry-run` to check and build without tagging.
 3. The tag starts the workflow again. **check** reruns the checks, confirms
-   `package.json` matches the tag and builds the tarball with `npm run verify`,
+   `package.json` matches the tag and builds the tarball with `bun run verify`,
    which tests it as a consumer would. **release** runs in the `Release`
    environment, which waits for the owner's approval. It attests the tarball,
    publishes the GitHub release with it and the changelog notes, then publishes

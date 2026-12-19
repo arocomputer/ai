@@ -5,7 +5,7 @@ once. The examples import the same public entry points available to consumers.
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts
-npm run build
+bun run build
 node test/consumer/tools.ts
 ```
 
@@ -23,7 +23,7 @@ synthetic provider events. They work without credentials or an internet connecti
 | [`node test/consumer/retry.ts`](retry.ts) | Recover from a single HTTP 503 within a deadline | `Ready 2` |
 | [`echo hello \| node test/consumer/bridge/turn.ts`](bridge/turn.ts) | Pass a prompt on stdin and return a complete answer on stdout | `Offline echo hello` |
 
-Use `npm run verify` to repeat these examples against a freshly packed tarball.
+Use `bun run verify` to repeat these examples against a freshly packed tarball.
 
 ## Rust and Go
 
@@ -38,7 +38,7 @@ rustc --edition=2021 test/consumer/bridge/main.rs -o "$out/ai"
 "$out/ai"
 ```
 
-Both print `Offline echo What is a merge base?`. Run `npm run bridge` to build
+Both print `Offline echo What is a merge base?`. Run `bun run bridge` to build
 and check both in a temporary directory. Each invocation starts a Node process.
 Use this for a short CLI task where one final text answer is enough. Errors go
 to stderr and a nonzero exit status means the caller should discard stdout.

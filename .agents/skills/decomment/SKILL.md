@@ -96,6 +96,6 @@ comment and report the constraint as unenforced.
 
 ## 5. Verify and report
 
-Run `npm run check`, `npm test` and `npm pack --dry-run`. Report how many comments you deleted and restored, reruns,
+Run `bun run check`, `bun run test` and `npm pack --dry-run`. Report how many comments you deleted and restored, reruns,
 sketches, fixes, enforcement offered and done, constraints left unenforced,
 and other open work.

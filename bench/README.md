@@ -1,12 +1,12 @@
 # Verify an Ai build
 
 Run from a checkout with the pinned Bun version and Node 24+.
-Use `bun install --frozen-lockfile --ignore-scripts` and `npm run build`
+Use `bun install --frozen-lockfile --ignore-scripts` and `bun run build`
 before running individual scripts.
 
 ## Exercise the package
 
-`npm run verify` installs the local tarball in a temporary project. The
+`bun run verify` installs the local tarball in a temporary project. The
 [HTTP check](../test/integration/http.ts) runs 128 turns in groups of 32
 on both Node and Bun. It interleaves HTTP 429 retries, HTTP 401 key renewals,
 cancellation after text, and successful replies split inside a UTF-8 character.
@@ -21,15 +21,15 @@ Both checks use loopback without provider accounts.
 
 ## Measure performance
 
-- `npm run bench` runs [stream.ts](stream.ts) on Node and Bun. After the
+- `bun run bench` runs [stream.ts](stream.ts) on Node and Bun. After the
   first turn and 100 warm-up pairs, it alternates request order over
   1,000 pairs. Both clients send equivalent JSON over loopback. Raw fetch
   drains the response as text. Ai decodes the events, assembles a reply
   and reports usage. The difference between the two medians estimates
   the overhead of that extra work. Import time excludes process startup.
-- `npm run stress` runs [turns.ts](../test/stress/turns.ts) on Node.
+- `bun run stress` runs [turns.ts](../test/stress/turns.ts) on Node.
   It warms up for 1,000 turns and samples 10,000 more, resetting the
-  transcript every 100 turns. For a longer run use `npm run stress -- 50000`.
+  transcript every 100 turns. For a longer run use `bun run stress 50000`.
   Compare the heap after garbage collection, process RSS, active timers
   and TCP socket handles. The client and server share a process. Pooled
   sockets can remain open while idle.
@@ -142,8 +142,8 @@ still forward requests elsewhere, so verify its upstream settings first.
 Run from the checkout with the pinned tools.
 
 ```sh
-MODEL=local npm run --silent evaluate -- llama.cpp > results.json
-MODEL=other AI_PORT=1234 REPEATS=5 PROTOCOL=chat npm run --silent evaluate -- custom > other.json
+MODEL=local bun run --silent evaluate llama.cpp > results.json
+MODEL=other AI_PORT=1234 REPEATS=5 PROTOCOL=chat bun run --silent evaluate custom > other.json
 ```
 
 The CLI accepts only `llama.cpp` (default port 8080) and `custom` (port

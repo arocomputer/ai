@@ -6,7 +6,8 @@ declarations. Use it where you can keep provider credentials private.
 ## Add the package
 
 Run one of these commands in your project. If you're starting in an empty
-directory, run `npm init -y` first to create a `package.json`.
+directory, run `bun init -y` or `npm init -y` first to create a
+`package.json`.
 
 ```sh
 bun add @arocomputer/ai
@@ -23,9 +24,10 @@ even in a CommonJS project.
 
 Streaming iterators, the additional provider presets, typed tools and
 catalog discovery are unreleased. To try them in a separate project,
-run `npm pack` in the [example checkout](first.md#run-the-example).
+run `bun pm pack` in the [example checkout](first.md#run-the-example).
 Install the resulting archive in your project with
-`npm install /path/to/arocomputer-ai-0.1.0.tgz`, using its actual path.
+`bun add /path/to/arocomputer-ai-0.1.0.tgz`, using its actual path.
+`npm install` takes the same file.
 The workspace still uses the last published version number.
 
 ## Check the import

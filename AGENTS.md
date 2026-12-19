@@ -12,17 +12,17 @@ Use the Bun version in [.bun-version](.bun-version). Run commands from the root.
 | --- | --- |
 | `bun install --frozen-lockfile --ignore-scripts` | Install the pinned development tools |
 | `bunx husky` | Install the pre-commit hook, once per clone |
-| `npm run check` | TypeScript contracts |
-| `npm test` | Offline tests under Node and Bun |
-| `npm run verify` | Packed files, declarations, example types and loopback HTTP in a separate consumer |
-| `npm run bench` | Short-turn latency and throughput against loopback fetch |
-| `npm run stress` | Retained memory and handles over 10,000 turns on Node |
-| `npm run go` | Vet and race-test the native Go client against portable fixtures |
-| `npm run bridge` | Go and Rust callers using the Node bridge |
-| `npm run lint` | TypeScript with `bun lint` (rules in `bunfig.toml`); actions, shell scripts and ruleset JSON with actionlint, ShellCheck and jq |
+| `bun run check` | TypeScript contracts |
+| `bun run test` | Offline tests under Node and Bun |
+| `bun run verify` | Packed files, declarations, example types and loopback HTTP in a separate consumer |
+| `bun run bench` | Short-turn latency and throughput against loopback fetch |
+| `bun run stress` | Retained memory and handles over 10,000 turns on Node |
+| `bun run go` | Vet and race-test the native Go client against portable fixtures |
+| `bun run bridge` | Go and Rust callers using the Node bridge |
+| `bun run lint` | TypeScript with `bun lint` (rules in `bunfig.toml`); actions, shell scripts and ruleset JSON with actionlint, ShellCheck and jq |
 | `sh .github/rulesets/check.sh` | Compare live GitHub rulesets with the repository using authenticated `gh` and jq |
 
-Run check, test and verify before review. Run `npm run go` for Go or shared fixture changes. Run bridge for example, package
+Run check, test and verify before review. Run `bun run go` for Go or shared fixture changes. Run bridge for example, package
 or bridge changes and lint for infrastructure changes. Report skipped checks
 and missing tools. Keep provider accounts, live calls and operator credentials
 out of tests. Run hosted checks only by explicit request outside CI.
