@@ -11,17 +11,18 @@
   <a href="docs/README.md">Docs</a> ·
   <a href="examples/README.md">Examples</a> ·
   <a href="https://www.npmjs.com/package/@arocomputer/ai">npm</a> ·
+  <a href="go/README.md">Go</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-Ai is a TypeScript toolkit for building AI-powered software. Stream a reply,
-let a model request data from your app through tools, or turn an answer
-into a value your code can use.
+Ai is a toolkit for building AI-powered software, in TypeScript and Go.
+Stream a reply, let a model request data from your app through tools, or turn
+an answer into a value your code can use.
 
 Use the same interface with OpenAI, Anthropic and compatible local servers.
 Your app keeps the conversation and decides which tools can run.
 
-**Bun and Node.js 24+** · **Zero runtime dependencies** · **Apache 2.0**
+**Bun, Node.js 24+ and Go 1.26+** · **Zero runtime dependencies** · **Apache 2.0**
 
 ## Get started
 
@@ -29,7 +30,9 @@ Your app keeps the conversation and decides which tools can run.
 bun add @arocomputer/ai
 ```
 
-Prefer npm? Run `npm install @arocomputer/ai`. To try Ai without a key,
+Prefer npm? Run `npm install @arocomputer/ai`. Writing Go? Run
+`go get aro.computer/ai` and follow the [Go guide](go/README.md); this page
+continues in TypeScript. To try Ai without a key,
 [run the offline example](docs/first.md#run-the-example).
 
 ## Stream a reply
