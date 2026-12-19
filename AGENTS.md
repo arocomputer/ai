@@ -32,7 +32,7 @@ See [verification](bench/README.md) for commands and scope.
 
 | Task | Start here |
 | --- | --- |
-| Native Go client | `go/` and `fixtures/` |
+| Native Go client, one file per `ts/` module | `go/`, `go/chatgpt/` and `fixtures/` |
 | Public exports and shared types | `ts/index.ts`, `ts/turn.ts` |
 | Client setup, streaming, retries and typed tools | `ts/client/` |
 | models.dev discovery and cost estimates | `ts/models/catalog.ts`, `ts/models/cost.ts` |
@@ -65,6 +65,8 @@ directly. The separate `@arocomputer/ai/chatgpt` entry point maps to
 - Add focused regressions using synthetic inputs. Put portable cases in
   `fixtures/`. Document public contracts and non-obvious constraints.
   Update affected examples and docs with the code.
+- TypeScript is the reference. Change behavior in both `ts/` and `go/`
+  with a fixture both clients run. Keep the Go module on the standard library.
 - Pin Actions by full commit SHA. Keep PR jobs read-only. Preserve the
   `ci` check and its failure behavior. Coordinate any required check
   change with the live GitHub ruleset.

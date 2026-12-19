@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 )
 
 // Provider JSON is untyped until checked. These helpers keep JavaScript's
@@ -191,7 +192,7 @@ func readDocument(client *http.Client, request *http.Request, limit int) ([]byte
 		return nil, ctx.Err()
 	case len(data) > limit:
 		return nil, &Error{Message: "Document byte limit exceeded", Code: "response_limit"}
-	case err != nil || !json.Valid(data):
+	case err != nil || !utf8.Valid(data) || !json.Valid(data):
 		return nil, &Error{Message: "Invalid document JSON", Status: res.StatusCode, Code: "invalid_json"}
 	}
 	return data, nil
