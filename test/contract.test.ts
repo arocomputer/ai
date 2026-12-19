@@ -227,7 +227,6 @@ for (const fixture of failures) {
       shape,
     )
     assert.equal(overflowed(error), overflow)
-    // A transient failure reaches onRetry, where cancelling skips the backoff.
     const stop = new AbortController()
     let waited = false
     await assert.rejects(

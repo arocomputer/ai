@@ -72,9 +72,11 @@ Set `Protocol` to `ai.ProtocolResponses`, `ai.ProtocolChat` or
 Set `APIKey`, or `KeyFunc` to supply a token per request. `KeyFunc` is asked
 to renew once after an HTTP 401. Leave both empty for an anonymous local server.
 
-Remote credentials need HTTPS. Named providers accept only their public
-address. Redirects are never followed. `HTTPClient` replaces the default
-client. There is no default timeout, so bound each turn with the context,
+Remote credentials need HTTPS. Plain HTTP works for `localhost` or a
+loopback address, or without a key. Most named providers accept only their
+public address. `custom`, `llama.cpp`, `openai` and `anthropic` send the key
+to the `BaseURL` you set, so set one only for a server you trust with it. Redirects are never followed. `HTTPClient` replaces the default
+client, and its transport must honor request cancellation. There is no default timeout, so bound each turn with the context,
 `Timeout`, `FirstByteTimeout` or `IdleTimeout`. `Retries` is off by default
 and never replays a turn once text has reached `OnText`.
 
@@ -123,8 +125,9 @@ and a structured answer. `go test -run Example` runs them offline.
 
 ## Choose a model
 
-These follow the [catalog guide](../docs/catalog.md). None of them sends a
-credential or picks a model for you.
+These follow the [catalog guide](../docs/catalog.md). None of them picks a
+model for you. Only `ai.Discover` sends a credential, and only the one you
+pass it.
 
 - `ai.LoadCatalog(ctx, nil)` fetches models.dev. `ai.ParseCatalog(data)`
   validates a stored snapshot. A `Catalog` marshals back to its document.
@@ -160,7 +163,13 @@ if err != nil {
 }
 defer attempt.Close()
 fmt.Println("Open", attempt.URL)
-account, err := attempt.Finish(ctx, <-attempt.Callback)
+var address string
+select {
+case address = <-attempt.Callback:
+case <-ctx.Done():
+    return ctx.Err()
+}
+account, err := attempt.Finish(ctx, address)
 ```
 
 `Finish` also accepts an address the user pasted. A `*chatgpt.CallbackError`
@@ -174,13 +183,14 @@ may use and `chatgpt.Revoke` signs out. Pass the access token to
 ## Handle a failure
 
 A provider or transport failure is an `*ai.Error` with `Status`, `Code`,
-`Message` and an optional `RetryAfter`. Local transport failures use status 0
+`Message` and an optional `RetryAfter`. `Message` can quote the provider,
+which can echo request content, so log `Status` and `Code` instead. Local transport failures use status 0
 and codes such as `stream_interrupted`, `response_limit` and `idle_timeout`.
 A stream that completes but breaks the turn contract has code `invalid_turn`.
 `ai.Overflowed(err)` reports a conversation too long for the model. A
 cancelled context returns the context's error.
 
-Run `bun run go` from the repository root, or `go vet ./... && go test -race ./...`
+Run `bun run go` from the repository root, or `go vet ./... && go test -count=1 -race ./...`
 here, to check the [portable fixtures](../fixtures/README.md) offline.
 
 ## Check a provider key

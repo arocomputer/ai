@@ -58,7 +58,12 @@ type Tool struct {
 
 // ToolChoice constrains tool use for one turn. The zero value leaves the
 // choice to the server. Use Auto, Required, None or Named.
-type ToolChoice struct{ Mode, Name string }
+type ToolChoice struct {
+	// Mode is "auto", "required", "none" or "named".
+	Mode string
+	// Name is the tool a named choice requires.
+	Name string
+}
 
 var (
 	Auto     = ToolChoice{Mode: "auto"}
@@ -67,18 +72,40 @@ var (
 )
 
 // Named requires exactly one call to the named tool.
-func Named(name string) ToolChoice { return ToolChoice{Name: name} }
+func Named(name string) ToolChoice { return ToolChoice{Mode: "named", Name: name} }
 
-// UnmarshalJSON accepts "auto", "required", "none" or {"name": "..."}.
-func (c *ToolChoice) UnmarshalJSON(data []byte) error {
-	if json.Unmarshal(data, &c.Mode) == nil {
-		return nil
+// MarshalJSON writes the TypeScript form: "auto", "required", "none" or
+// {"name": "..."}. The zero value is null.
+func (c ToolChoice) MarshalJSON() ([]byte, error) {
+	switch {
+	case c == ToolChoice{}:
+		return []byte("null"), nil
+	case c.Mode == "named":
+		return json.Marshal(map[string]string{"name": c.Name})
 	}
-	var named struct{ Name *string }
-	if err := json.Unmarshal(data, &named); err != nil || named.Name == nil {
+	return json.Marshal(c.Mode)
+}
+
+// UnmarshalJSON reads the form MarshalJSON writes. An empty name stays a
+// named choice, which a turn then rejects.
+func (c *ToolChoice) UnmarshalJSON(data []byte) error {
+	switch value, _ := parseValue(data); v := value.(type) {
+	case nil:
+		*c = ToolChoice{}
+	case string:
+		if v != "auto" && v != "required" && v != "none" {
+			return errors.New("ai: invalid tool choice")
+		}
+		*c = ToolChoice{Mode: v}
+	case obj:
+		name, ok := v["name"].(string)
+		if !ok {
+			return errors.New("ai: invalid tool choice")
+		}
+		*c = Named(name)
+	default:
 		return errors.New("ai: invalid tool choice")
 	}
-	c.Name = *named.Name
 	return nil
 }
 
@@ -145,9 +172,9 @@ type Turn struct {
 	// Session is a stable conversation ID that gateways use to route and cache.
 	Session string
 	// OnText receives provisional text. Only the returned Response has tool calls.
-	OnText        func(delta string)
-	OnRetry       func(RetryEvent)
-	OnDiagnostics func(Diagnostics)
+	OnText        func(delta string) `json:"-"`
+	OnRetry       func(RetryEvent)   `json:"-"`
+	OnDiagnostics func(Diagnostics)  `json:"-"`
 }
 
 // Request is a Turn bound to a model, as a Provider receives it.
@@ -189,7 +216,8 @@ type Endpoint struct {
 	IdleTimeout      time.Duration
 	Limits           Limits
 	// HTTPClient replaces the default client, for budgets or offline tests.
-	// Redirects are never followed.
+	// Redirects are never followed. Its transport must honor request
+	// cancellation, as net/http's does, or deadlines can't stop it.
 	HTTPClient *http.Client
 }
 
@@ -210,7 +238,7 @@ func toolPolicy(req Request) (func(Response) error, error) {
 	if choice.Mode == "required" && len(offered) == 0 {
 		return nil, errors.New("ai: required tool choice needs tools")
 	}
-	named := choice.Mode == ""
+	named := choice.Mode == "named"
 	if named && (blank(choice.Name) || !offered[choice.Name]) ||
 		!named && (choice.Name != "" || choice.Mode != "required" && choice.Mode != "auto" && choice.Mode != "none") {
 		return nil, errors.New("ai: invalid tool choice or unknown tool")

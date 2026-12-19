@@ -233,31 +233,48 @@ func (a *Attempt) Finish(ctx context.Context, address string) (Account, error) {
 	if err != nil {
 		return Account{}, err
 	}
-	subject, email, err := checkIDToken(ctx, a.origin, granted.IDToken, client, a.nonce)
+	subject, email, err := checkIDToken(ctx, a.origin, value(granted.IDToken), client, a.nonce)
 	if err != nil {
 		return Account{}, err
 	}
 	if a.previous != nil && a.previous.Subject != subject {
 		return Account{}, errors.New("that is a different ChatGPT account; sign out first to switch accounts")
 	}
-	scope := ""
-	if granted.Scope != nil {
-		scope = *granted.Scope
-	}
 	account := Account{
-		ClientID: client, Subject: subject, Email: email, IDToken: granted.IDToken,
-		AccessToken: granted.AccessToken, RefreshToken: granted.RefreshToken,
-		ExpiresAt: granted.expiry(), Scopes: strings.Fields(scope),
+		ClientID: client, Subject: subject, Email: email, IDToken: value(granted.IDToken),
+		AccessToken: value(granted.AccessToken), RefreshToken: value(granted.RefreshToken),
+		ExpiresAt: granted.expiry(), Scopes: strings.Fields(value(granted.Scope)),
 	}
 	return account, checkGrant(account)
 }
 
+// tokens is a token endpoint answer. A nil field was absent, which differs
+// from an empty one: an empty refresh token replaces the stored one.
 type tokens struct {
-	AccessToken  string   `json:"access_token"`
-	RefreshToken string   `json:"refresh_token"`
-	IDToken      string   `json:"id_token"`
-	ExpiresIn    *float64 `json:"expires_in"`
-	Scope        *string  `json:"scope"`
+	AccessToken, RefreshToken, IDToken, Scope *string
+	ExpiresIn                                 *float64
+}
+
+// fields decodes a JSON object with its keys matched exactly, as JWT and
+// OAuth names are case-sensitive.
+func fields(data []byte) map[string]any {
+	var object map[string]any
+	_ = json.Unmarshal(data, &object)
+	return object
+}
+
+func text(v any) *string {
+	if s, ok := v.(string); ok {
+		return &s
+	}
+	return nil
+}
+
+func value(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 // expiry is when the access token lapses, an hour from now unless OpenAI says otherwise.
@@ -313,11 +330,8 @@ func exchange(ctx context.Context, origin string, form url.Values) (tokens, erro
 		return tokens{}, err
 	}
 	if !ok(status) {
-		var refusal struct {
-			Error       string `json:"error"`
-			Description string `json:"error_description"`
-		}
-		_ = json.Unmarshal(data, &refusal)
+		answer := fields(data)
+		refusal := struct{ Error, Description string }{value(text(answer["error"])), value(text(answer["error_description"]))}
 		action := "sign-in"
 		if form.Get("grant_type") == "refresh_token" {
 			action = "renewal"
@@ -330,9 +344,16 @@ func exchange(ctx context.Context, origin string, form url.Values) (tokens, erro
 		}
 		return tokens{}, &Error{Message: "OpenAI refused the " + action + ": " + reason, Code: refusal.Error}
 	}
-	var granted tokens
-	if json.Unmarshal(data, &granted) != nil {
+	answer := fields(data)
+	if answer == nil {
 		return tokens{}, errors.New("OpenAI's answer wasn't valid JSON")
+	}
+	granted := tokens{
+		AccessToken: text(answer["access_token"]), RefreshToken: text(answer["refresh_token"]),
+		IDToken: text(answer["id_token"]), Scope: text(answer["scope"]),
+	}
+	if seconds, ok := answer["expires_in"].(float64); ok {
+		granted.ExpiresIn = &seconds
 	}
 	return granted, nil
 }
@@ -346,54 +367,55 @@ func checkIDToken(ctx context.Context, origin, jwt, client, nonce string) (subje
 		return "", "", errors.New("OpenAI's answer had no ID token")
 	}
 	failed := errors.New("the ID token didn't check out; try signing in again")
-	var header struct{ Alg, Kid string }
-	var claims struct {
-		Iss, Nonce string
-		Sub, Email any
-		Aud        any
-		Exp        float64
-	}
 	head, errHead := base64.RawURLEncoding.DecodeString(parts[0])
 	payload, errPayload := base64.RawURLEncoding.DecodeString(parts[1])
 	signature, errSignature := base64.RawURLEncoding.DecodeString(parts[2])
-	if errHead != nil || errPayload != nil || errSignature != nil || json.Unmarshal(head, &header) != nil || json.Unmarshal(payload, &claims) != nil {
+	if errHead != nil || errPayload != nil || errSignature != nil {
 		return "", "", failed
 	}
-	if header.Alg != "RS256" {
+	header, claims := fields(head), fields(payload)
+	if header == nil || claims == nil {
+		return "", "", failed
+	}
+	if header["alg"] != "RS256" {
 		return "", "", errors.New("the ID token isn't signed as expected")
 	}
 	status, data, err := do(ctx, 30*time.Second, http.MethodGet, origin+"/.well-known/jwks.json", nil, "")
 	if err != nil {
 		return "", "", err
 	}
-	var published struct {
-		Keys []struct{ Kid, Kty, N, E string }
-	}
-	if !ok(status) || json.Unmarshal(data, &published) != nil {
+	published, listed := fields(data)["keys"].([]any)
+	if !ok(status) || !listed {
 		return "", "", errors.New("OpenAI's signing keys couldn't be read")
 	}
-	at := slices.IndexFunc(published.Keys, func(k struct{ Kid, Kty, N, E string }) bool { return k.Kid == header.Kid })
-	if at < 0 {
+	var jwk map[string]any
+	for _, key := range published {
+		if candidate, _ := key.(map[string]any); candidate != nil && candidate["kid"] == header["kid"] {
+			jwk = candidate
+			break
+		}
+	}
+	if jwk == nil {
 		return "", "", errors.New("the ID token is signed with a key OpenAI doesn't publish")
 	}
-	jwk := published.Keys[at]
-	modulus, errN := base64.RawURLEncoding.DecodeString(jwk.N)
-	exponent, errE := base64.RawURLEncoding.DecodeString(jwk.E)
-	if jwk.Kty != "RSA" || errN != nil || errE != nil || len(exponent) == 0 || len(exponent) > 4 {
+	modulus, errN := base64.RawURLEncoding.DecodeString(value(text(jwk["n"])))
+	exponent, errE := base64.RawURLEncoding.DecodeString(value(text(jwk["e"])))
+	if jwk["kty"] != "RSA" || errN != nil || errE != nil || len(exponent) == 0 || len(exponent) > 4 {
 		return "", "", failed
 	}
 	key := &rsa.PublicKey{N: new(big.Int).SetBytes(modulus), E: int(new(big.Int).SetBytes(exponent).Int64())}
 	digest := sha256.Sum256([]byte(parts[0] + "." + parts[1]))
-	audience, _ := claims.Aud.([]any)
-	if claims.Aud != nil && audience == nil {
-		audience = []any{claims.Aud}
+	audience, _ := claims["aud"].([]any)
+	if audience == nil {
+		audience = []any{claims["aud"]}
 	}
-	subject, isText := claims.Sub.(string)
-	if rsa.VerifyPKCS1v15(key, crypto.SHA256, digest[:], signature) != nil || claims.Iss != issuer || !slices.Contains(audience, any(client)) ||
-		claims.Nonce != nonce || !(claims.Exp*1000 > float64(time.Now().UnixMilli())) || !isText {
+	expires, _ := claims["exp"].(float64)
+	subject, isText := claims["sub"].(string)
+	if rsa.VerifyPKCS1v15(key, crypto.SHA256, digest[:], signature) != nil || claims["iss"] != issuer || !slices.Contains(audience, any(client)) ||
+		claims["nonce"] != nonce || !(expires*1000 > float64(time.Now().UnixMilli())) || !isText {
 		return "", "", failed
 	}
-	email, _ = claims.Email.(string)
+	email = value(text(claims["email"]))
 	return subject, email, nil
 }
 
@@ -423,12 +445,12 @@ func Refresh(ctx context.Context, account Account, testOrigin string) (Account, 
 		return Account{}, err
 	}
 	next := account
-	next.AccessToken, next.ExpiresAt = granted.AccessToken, granted.expiry()
-	if granted.RefreshToken != "" {
-		next.RefreshToken = granted.RefreshToken
+	next.AccessToken, next.ExpiresAt = value(granted.AccessToken), granted.expiry()
+	if granted.RefreshToken != nil {
+		next.RefreshToken = *granted.RefreshToken
 	}
-	if granted.IDToken != "" {
-		next.IDToken = granted.IDToken
+	if granted.IDToken != nil {
+		next.IDToken = *granted.IDToken
 	}
 	if granted.Scope != nil {
 		next.Scopes = strings.Fields(*granted.Scope)
@@ -437,7 +459,8 @@ func Refresh(ctx context.Context, account Account, testOrigin string) (Account, 
 }
 
 // Revoke revokes the rotating refresh token, retrying server errors twice.
-// It reports whether OpenAI confirmed. Forget the local tokens either way.
+// It reports whether OpenAI confirmed. The caller should discard its stored
+// tokens either way.
 func Revoke(ctx context.Context, account Account, testOrigin string) bool {
 	origin, err := authority(testOrigin)
 	if err != nil {

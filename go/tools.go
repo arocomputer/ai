@@ -39,6 +39,9 @@ type ParsedCall struct {
 func ParseCalls(calls []Call, tools []TypedTool) ([]ParsedCall, error) {
 	byName := make(map[string]TypedTool, len(tools))
 	for _, tool := range tools {
+		if tool.Parse == nil {
+			return nil, errors.New("ai: tool " + tool.Name + " has no decoder")
+		}
 		byName[tool.Name] = tool
 	}
 	if len(byName) != len(tools) {

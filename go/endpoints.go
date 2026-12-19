@@ -38,8 +38,9 @@ var (
 )
 
 // destination resolves where a provider's requests go. Only custom,
-// llama.cpp, openai and anthropic accept another root or protocol, so a
-// credential for a named service can't be redirected.
+// llama.cpp, openai and anthropic accept another root, and only those and
+// opencode-go another protocol, so a credential for any other named service
+// can't be redirected.
 func destination(provider, url string, override Protocol) (string, Protocol, error) {
 	preset, ok := presets[provider]
 	if !ok {

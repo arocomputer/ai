@@ -10,7 +10,7 @@ type draft struct {
 	native     *Native
 	model      any
 	stop       any
-	incomplete string // Empty when the turn completed.
+	incomplete string
 	input      any
 	output     any
 	cached     any

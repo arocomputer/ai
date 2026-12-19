@@ -24,6 +24,7 @@ type events struct {
 	buf    [32 << 10]byte
 	pos, n int
 	line   []byte
+	valid  int // bytes of line already checked as whole UTF-8 sequences
 	data   []string
 	event  string
 	size   int
@@ -34,17 +35,19 @@ type events struct {
 
 var malformedUTF8 = &Error{Message: "invalid UTF-8 in event", Status: 200}
 
-// wellFormed accepts valid UTF-8. With partial set, it also accepts a
-// sequence cut short at the end, which the next read may complete.
-func wellFormed(b []byte, partial bool) bool {
-	for len(b) > 0 {
-		r, size := utf8.DecodeRune(b)
+// wellFormed returns how many leading bytes are whole UTF-8 sequences. It
+// stops before a sequence cut short at the end, which the next read may
+// complete, and reports false for bytes that can never be valid.
+func wellFormed(b []byte) (int, bool) {
+	checked := 0
+	for checked < len(b) {
+		r, size := utf8.DecodeRune(b[checked:])
 		if r == utf8.RuneError && size == 1 {
-			return partial && !utf8.FullRune(b)
+			return checked, !utf8.FullRune(b[checked:])
 		}
-		b = b[size:]
+		checked += size
 	}
-	return true
+	return checked, true
 }
 
 // next returns the following frame, or false at a clean end of stream.
@@ -54,7 +57,8 @@ func (e *events) next() (frame, bool, error) {
 			return frame{}, false, err
 		}
 		if e.pos == e.n {
-			if !wellFormed(e.line, true) {
+			checked, ok := wellFormed(e.line[e.valid:])
+			if e.valid += checked; !ok {
 				return frame{}, false, malformedUTF8
 			}
 			n, err := e.body.Read(e.buf[:])
@@ -88,11 +92,11 @@ func (e *events) next() (frame, bool, error) {
 			e.line = append(e.line, b)
 			continue
 		}
-		if !utf8.Valid(e.line) {
+		if !utf8.Valid(e.line[e.valid:]) {
 			return frame{}, false, malformedUTF8
 		}
 		line := string(e.line)
-		e.line = e.line[:0]
+		e.line, e.valid = e.line[:0], 0
 		if !e.begun {
 			line = strings.TrimPrefix(line, "\uFEFF")
 			e.begun = true

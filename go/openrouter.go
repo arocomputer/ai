@@ -64,7 +64,9 @@ func BeginOpenRouter(options OpenRouterOptions) (*OpenRouterSignIn, error) {
 			callback.Scheme != "https" && !(callback.Scheme == "http" && callback.Hostname() == "localhost") {
 			return nil, errors.New("ai: expected a plain HTTPS or localhost callback URL")
 		}
-		callback.Path, callback.RawPath = pathOf(callback), ""
+		if callback.Path == "" {
+			callback.Path = "/"
+		}
 		signIn.callback = callback
 		query.Set("callback_url", callback.String())
 		query.Set("state", signIn.state)
@@ -114,9 +116,8 @@ func (s *OpenRouterSignIn) Finish(ctx context.Context, input string) (string, er
 	if err != nil {
 		return "", err
 	}
-	var issued struct{ Key any }
-	_ = json.Unmarshal(data, &issued)
-	if key, ok := issued.Key.(string); ok && !blank(key) {
+	issued, _ := parseValue(data)
+	if key, ok := at(issued, "key").(string); ok && !blank(key) {
 		return key, nil
 	}
 	return "", errors.New("ai: missing OpenRouter key")

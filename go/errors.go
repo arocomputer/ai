@@ -8,7 +8,8 @@ import (
 
 // Error is a provider or transport failure. Local transport failures use
 // Status 0. A failure reported inside an HTTP 200 stream uses Status 200.
-// Message is safe to log but may quote the provider.
+// Message may quote the provider's own error text, which can echo request
+// content. Log Status and Code, and treat Message as untrusted.
 type Error struct {
 	Message string
 	Status  int

@@ -64,11 +64,14 @@ func (r retrying) Complete(ctx context.Context, req Request) (Response, error) {
 		if attempt >= r.policy.MaxAttempts || delivered || !errors.As(err, &failure) || !transient(failure) || ctx.Err() != nil {
 			return Response{}, err
 		}
-		wait := min(time.Second<<(attempt-1), 30*time.Second)
+		wait := 30 * time.Second
+		if attempt <= 5 {
+			wait = time.Second << (attempt - 1)
+		}
 		if failure.RetryAfter != nil {
 			wait = *failure.RetryAfter
 		}
-		if time.Since(began) > r.policy.Slow || time.Since(start)+wait > r.policy.Budget {
+		if time.Since(began) > r.policy.Slow || wait > r.policy.Budget-time.Since(start) {
 			return Response{}, err
 		}
 		if req.OnRetry != nil {

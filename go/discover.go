@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -116,6 +117,7 @@ func Discover(ctx context.Context, endpoint Endpoint) (Discovery, error) {
 			}
 			return Discovery{}, err
 		}
+		data = bytes.TrimPrefix(data, []byte("\uFEFF"))
 		if !utf8.Valid(data) || !json.Valid(data) {
 			return Discovery{}, &Error{Message: "Invalid document JSON", Status: res.StatusCode, Code: "invalid_json"}
 		}
@@ -133,10 +135,10 @@ func readModels(data []byte) (Discovery, error) {
 	malformed := errors.New("invalid model list")
 	value, _ := parseValue(data)
 	entries, ok := at(value, "data").([]any)
-	var raw struct{ Data []json.RawMessage }
+	var raw []json.RawMessage
 	list := Discovery{Source: "server", Models: []DiscoveredModel{}}
-	if _, isObject := value.(obj); !isObject || !ok || json.Unmarshal(data, &raw) != nil ||
-		json.Unmarshal(data, &list.Reported) != nil || len(raw.Data) != len(entries) {
+	if _, isObject := value.(obj); !isObject || !ok || json.Unmarshal(member(data, "data"), &raw) != nil ||
+		json.Unmarshal(data, &list.Reported) != nil || len(raw) != len(entries) {
 		return Discovery{}, malformed
 	}
 	delete(list.Reported, "data")
@@ -147,7 +149,7 @@ func readModels(data []byte) (Discovery, error) {
 			return Discovery{}, malformed
 		}
 		ids[id] = true
-		model := DiscoveredModel{ID: id, Reported: raw.Data[i]}
+		model := DiscoveredModel{ID: id, Reported: raw[i]}
 		if reported := at(entry, "limit"); reported != undef {
 			if _, ok := reported.(obj); !ok {
 				return Discovery{}, malformed
@@ -162,7 +164,7 @@ func readModels(data []byte) (Discovery, error) {
 				}
 			}
 		}
-		// llama.cpp reports the active window as n_ctx and the training window as n_ctx_train.
+		// llama.cpp reports the window in use as n_ctx. Its n_ctx_train is not a limit.
 		if window := at(at(entry, "meta"), "n_ctx"); model.Context == nil && window != undef {
 			n, ok := safeInt(window)
 			if !ok || n < 0 {
