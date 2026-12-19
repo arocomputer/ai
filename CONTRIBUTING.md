@@ -16,7 +16,23 @@ work offline. Each build replaces the generated `dist/` directory.
 Verification packs the library, installs that tarball into a
 temporary consumer, checks example types and exercises scripts and a
 loopback HTTP server under Node and Bun. With Rust installed, run `bun run bridge` to compile and
-run the Rust caller. With Go installed, run `bun run go` to check the Go client. CI runs both on Linux.
+run the Rust caller. CI runs it on Linux.
+
+## Work on the Go client
+
+Use the Go version in [go/go.mod](go/go.mod) or newer. `bun run go` runs
+[go.sh](.github/ci/go.sh), which needs only Go and a POSIX shell: `sh .github/ci/go.sh`
+works without Node or Bun. It checks formatting and a tidy module, vets,
+runs the race tests over the shared fixtures, and builds
+[a consumer](test/consumer/go/main.go) from a separate module. CI runs it on
+Linux, macOS and Windows.
+
+TypeScript is the reference. Each Go file ports one module under `ts/`, so
+change both in the same pull request and pin the behavior in a
+[fixture](fixtures/README.md) that both clients run. Keep the module on the
+standard library. After changing a decoder, fuzz it for a minute with
+`cd go && go test -run '^$' -fuzz FuzzStream -fuzztime 60s`, and commit any
+failing input Go writes under `go/testdata/` with the fix.
 
 [AGENTS.md](AGENTS.md) maps the source tree. Keep runtime dependencies at zero
 and preserve both public entry points. Keep application policy, credential

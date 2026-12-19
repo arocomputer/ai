@@ -38,15 +38,40 @@ jobs:
       - run: bun run check
       - run: bun run test
       - run: bun run verify
+      # Checks and builds must not leave files behind that a commit forgot.
+      - name: Require a clean checkout
+        run: |
+          changes=$(git status --porcelain)
+          if [ -n "$changes" ]; then
+            printf '%s\n' "$changes"
+            exit 1
+          fi
+
+  # The native Go client: format, vet, race tests over the shared fixtures and
+  # a consumer built from a separate module. It needs neither Node nor Bun.
+  go:
+    name: go (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux, os: ubuntu-24.04 }
+          - { name: macos, os: macos-15 }
+          - { name: windows, os: windows-2025 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        if: runner.os == 'Linux'
         with:
           go-version-file: go/go.mod
           cache: false
-      - name: Check the native Go client
-        if: runner.os == 'Linux'
-        run: bun run go
-      # Checks and builds must not leave files behind that a commit forgot.
+      - run: sh .github/ci/go.sh
       - name: Require a clean checkout
         run: |
           changes=$(git status --porcelain)
@@ -135,7 +160,7 @@ jobs:
   # The one check main's ruleset requires: it passes only when every job above did.
   gate:
     name: ci
-    needs: [unit, e2e, lint, audit]
+    needs: [unit, go, e2e, lint, audit]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

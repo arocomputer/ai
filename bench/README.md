@@ -57,6 +57,23 @@ to 14.94 MiB. RSS grew from 167.32 to 245.67 MiB in the first 10,000
 turns and reached 246.56 MiB at 50,000. The final sample had zero timers
 and two socket handles, matching the warm baseline.
 
+## Check the Go client
+
+`bun run go` needs only Go. Besides the race tests over the
+[portable fixtures](../fixtures/README.md), it builds
+[a small application](../test/consumer/go/main.go) in a separate module that
+replaces the dependency with this checkout, and runs one offline tool turn.
+That catches a package that only compiles from inside its own module.
+
+- `go test -run '^$' -fuzz FuzzStream -fuzztime 60s` in `go/` feeds arbitrary
+  response bytes to all three decoders. A turn must fail with a typed error
+  or be complete. Plain `go test` replays the seeds and any saved failures.
+- `go test -run '^$' -bench Complete -count 10` measures decoding one short
+  tool turn per protocol without a network. Compare two revisions with
+  [benchstat](https://pkg.go.dev/golang.org/x/perf/cmd/benchstat). On Linux
+  x64 with Go 1.26 a turn took about 40 µs and 60 KiB across 260 to 400
+  allocations. Use that for scale only.
+
 ## Compare releases
 
 Use trusted source trees and tarballs. The following commands build a
