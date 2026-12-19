@@ -2,7 +2,25 @@
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
-import { connect, overflowed, ProviderError, type Protocol, type Request } from "../ts/index.ts"
+import {
+  connect,
+  costBreakdown,
+  discover,
+  find,
+  listModels,
+  overflowed,
+  parseCatalog,
+  ProviderError,
+  tokenBudget,
+  unsupported,
+  type Model,
+  type Protocol,
+  type Request,
+  type Requirements,
+  type TokenLimits,
+  type TokenNeed,
+  type Usage,
+} from "../ts/index.ts"
 import { stream } from "./stream.ts"
 
 const { request, expected } = JSON.parse(
@@ -247,5 +265,60 @@ for (const { name, text, accepted } of answers) {
     if (accepted) await turn
     else await assert.rejects(turn)
     assert.equal(parsed, accepted)
+  })
+}
+
+type CatalogFixture = {
+  catalog: unknown
+  find: { name: string; model?: Model; rejected?: boolean }[]
+  list: { filter: Parameters<typeof listModels>[1]; models: string[] }[]
+  unsupported: { model: string; needs: Requirements; reasons: string[] }[]
+  cost: { model: string; usage: Usage; usageKnown: boolean; cost: object | null }[]
+  budget: { limits: TokenLimits | null; need: TokenNeed; budget?: object; rejected?: boolean }[]
+  invalid: { name: string; catalog: unknown }[]
+  discover: { name: string; body: string; discovery?: object; rejected?: boolean }[]
+}
+const models: CatalogFixture = JSON.parse(
+  readFileSync(new URL("../fixtures/catalog.json", import.meta.url), "utf8"),
+)
+// JSON has no undefined, so results are compared after the same round trip.
+const plain = (value: unknown) => JSON.parse(JSON.stringify(value ?? null))
+
+test("catalog / find, list and explain unmet requirements", () => {
+  const catalog = parseCatalog(structuredClone(models.catalog))
+  for (const { name, model, rejected } of models.find) {
+    if (rejected) assert.throws(() => find(catalog, name), name)
+    else assert.deepEqual(plain(find(catalog, name)), model, name)
+  }
+  for (const { filter, models: expected } of models.list)
+    assert.deepEqual(
+      listModels(catalog, filter).map((m) => m.provider + "/" + m.id),
+      expected,
+      JSON.stringify(filter),
+    )
+  for (const { model, needs, reasons } of models.unsupported)
+    assert.deepEqual(unsupported(find(catalog, model), needs), reasons, model)
+  for (const { name, catalog: document } of models.invalid) assert.throws(() => parseCatalog(document), name)
+})
+
+test("catalog / cost and token budget", () => {
+  const catalog = parseCatalog(structuredClone(models.catalog))
+  for (const { model, usage, usageKnown, cost } of models.cost)
+    assert.deepEqual(plain(costBreakdown(find(catalog, model), { usage, usageKnown })), cost, model)
+  for (const { limits, need, budget, rejected } of models.budget) {
+    if (rejected) assert.throws(() => tokenBudget(limits ?? undefined, need))
+    else assert.deepEqual(plain(tokenBudget(limits ?? undefined, need)), budget)
+  }
+})
+
+for (const { name, body, discovery, rejected } of models.discover) {
+  test("discover / " + name, async () => {
+    const list = discover({
+      baseURL: "https://example.invalid/v1/",
+      key: "",
+      fetch: async () => new Response(body),
+    })
+    if (rejected) await assert.rejects(list, { code: "invalid_model_list" })
+    else assert.deepEqual(plain(await list), discovery)
   })
 }

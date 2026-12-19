@@ -3,8 +3,8 @@
 This module is the Go client for Ai. It uses only the Go standard library and
 needs no Node process. It speaks Responses, Chat Completions and Anthropic
 Messages with the same behavior as the [TypeScript client](../README.md). For
-account sign-in and the model catalog, use TypeScript for now. The
-application owns history, validation, authorization and tool execution.
+account sign-in, use TypeScript for now. The application owns history,
+validation, authorization and tool execution.
 
 ## Try a local model
 
@@ -120,6 +120,25 @@ Set `ToolChoice` to `ai.Auto`, `ai.Required`, `ai.None` or
 
 See the [runnable examples](example_test.go) for a tool round trip, a stream
 and a structured answer. `go test -run Example` runs them offline.
+
+## Choose a model
+
+These follow the [catalog guide](../docs/catalog.md). None of them sends a
+credential or picks a model for you.
+
+- `ai.LoadCatalog(ctx, nil)` fetches models.dev. `ai.ParseCatalog(data)`
+  validates a stored snapshot. A `Catalog` marshals back to its document.
+- `catalog.Find("provider/model")` resolves one route. `catalog.List(filter)`
+  returns the text models that meet your requirements, and
+  `model.Unsupported(needs)` explains what a model lacks.
+- `model.CostBreakdown(reply)` estimates the text-token cost in USD. It
+  reports false when usage or a rate is unknown, which is not a free turn.
+- `limits.Budget(need)` computes token headroom from counts you supply. A
+  `Model` and a discovered model both carry `TokenLimits`.
+- `ai.Discover(ctx, endpoint)` lists the models a server reports at an
+  explicit API root, with any limits it advertises.
+
+A nil pointer in these types means unknown, which is different from zero.
 
 ## Handle a failure
 

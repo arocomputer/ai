@@ -67,3 +67,18 @@ HTTP 200 and the `chunks` joined, or the bytes in `hex`.
 For each row of [answers.json](answers.json), return `text` as the whole reply
 of a structured turn. The turn succeeds only when `accepted` is true. A
 rejected row must fail before the application's parser runs.
+
+## Catalog, cost and discovery
+
+[catalog.json](catalog.json) holds a small models.dev snapshot in `catalog`
+and the expected answers. Compare results as JSON, where an unknown value is
+an absent field.
+
+- `find`: resolve `name` to `model`, or fail when `rejected`.
+- `list`: the `provider/model` names matching `filter`, in catalog order.
+- `unsupported`: the `reasons` the named model fails `needs`, in order.
+- `cost`: the breakdown for `usage`, or `null` when there is no estimate.
+- `budget`: the headroom for `need` under `limits`, or fail when `rejected`.
+- `invalid`: each `catalog` must be rejected.
+- `discover`: serve `body` as the model list of `https://example.invalid/v1/`
+  and compare `discovery`. A `rejected` row fails with code `invalid_model_list`.
