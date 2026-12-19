@@ -16,7 +16,7 @@ permission checks, persistence and interface.
 - Validated catalog fields, capability checks and flat text-token estimates
   that distinguish missing usage or prices from a free turn.
 - [Portable fixtures](fixtures/README.md) for complete and truncated turns
-  on all three protocols. The TypeScript implementation runs them today.
+  on all three protocols.
 - A [Rust example](test/consumer/README.md#rust) using Node over standard
   input and output. It demonstrates the process boundary only.
 
@@ -34,7 +34,7 @@ a separate owner decision.
 | --- | --- | --- |
 | 1 | Install the public npm package in both applications | Check the registry tarball against the reviewed build and exercise an Ask tool round trip and a Diffuse read and finish loop on the registry dependency. |
 | 2 | Verify release provenance | Evaluate trusted publishing with owner-controlled release authorization and confirm the published artifact matches the reviewed candidate. |
-| 3 | Pilot a native client | Start with one real application, one protocol and the same fixture files. Compare operational cost and failure behavior before adding a second implementation. |
+| 3 | Adopt the Go client in one application | Replace a Node or Bun worker with the native module in one real application. Compare operational cost and failure behavior before releasing a Go version. |
 
 A new protocol earns its place when an application needs a capability the
 current three cannot express. Require a real use case, replay behavior,
@@ -48,13 +48,13 @@ wire examples and expected outcomes. A Go module and Rust crate should expose
 idiomatic APIs with the same behavior. Each can have its own version and release
 schedule. Keep them in this repository while one maintainer owns the work.
 
-**Go pilot.** The [native module](go/README.md) streams Responses with
-context cancellation and a caller-supplied HTTP client. It reads the same
-portable fixtures as TypeScript. Before adopting it in a review harness,
-compare end-to-end reviews for replay fidelity, errors, startup, peak memory
-and cancellation. Check the [OpenAI Go SDK](https://github.com/openai/openai-go)
-and [Anthropic Go SDK](https://github.com/anthropics/anthropic-sdk-go)
-against those cases before extending protocol coverage.
+**Go.** The [native module](go/README.md) covers what the TypeScript package
+does: all three protocols, retries, streaming, structured answers, typed
+tools, probes, the catalog, discovery and account sign-in. It uses only the
+standard library. Both clients run the same [portable fixtures](fixtures/README.md)
+for requests, streams, errors, structured answers and the catalog. It is
+unreleased. Before adopting it in a review harness, compare end-to-end
+reviews for replay fidelity, errors, startup, peak memory and cancellation.
 
 **Rust when there is a Rust consumer.** Validate the same fixtures through an
 async client and evaluate [async-openai](https://github.com/64bit/async-openai)
@@ -63,5 +63,6 @@ errors before selecting a runtime for the public API. Keep a C ABI or WebAssembl
 distribution deferred until a host needs one.
 
 Require the portable replay, cancellation, usage and failure cases before
-calling a port compatible. Keep provider sign-in in TypeScript until another
-client can own its registration, secure storage and refresh lifecycle.
+calling a port compatible. A behavior change lands in every client with a
+fixture that pins it. Applications own registration storage, secure storage
+and the refresh lifecycle for provider sign-in in every language.

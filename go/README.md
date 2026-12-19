@@ -2,9 +2,9 @@
 
 This module is the Go client for Ai. It uses only the Go standard library and
 needs no Node process. It speaks Responses, Chat Completions and Anthropic
-Messages with the same behavior as the [TypeScript client](../README.md). For
-account sign-in, use TypeScript for now. The application owns history,
-validation, authorization and tool execution.
+Messages with the same behavior as the [TypeScript client](../README.md), and
+both run the same [portable fixtures](../fixtures/README.md). The application
+owns history, validation, authorization and tool execution.
 
 ## Try a local model
 
@@ -139,6 +139,37 @@ credential or picks a model for you.
   explicit API root, with any limits it advertises.
 
 A nil pointer in these types means unknown, which is different from zero.
+
+## Connect an account
+
+The [account guide](../docs/accounts.md) describes each plan. Your application
+stores what these return.
+
+- `ai.OpenCodeGoUsage(ctx, ai.GoAccount{APIKey: key})` reads the rolling,
+  weekly and monthly windows of an OpenCode Go subscription.
+- `ai.BeginOpenRouter(ai.OpenRouterOptions{CallbackURL: url})` starts a PKCE
+  sign-in. Open its `URL`, then pass `Finish` the address the browser
+  returned to. Leave `CallbackURL` empty to accept a pasted code.
+- The `github.com/arocomputer/ai/go/chatgpt` package signs in to a
+  [ChatGPT plan](../docs/chatgpt.md) from an eligible local app.
+
+```go
+attempt, err := chatgpt.Begin(chatgpt.Options{App: "Reader", HostID: hostID})
+if err != nil {
+    return err
+}
+defer attempt.Close()
+fmt.Println("Open", attempt.URL)
+account, err := attempt.Finish(ctx, <-attempt.Callback)
+```
+
+`Finish` also accepts an address the user pasted. A `*chatgpt.CallbackError`
+means the paste can be corrected and the attempt is still active. Store the
+`Account`, whose JSON matches the TypeScript package. Call `chatgpt.Refresh`
+under your own lock before `ExpiresAt` and save the result before using it,
+because the refresh token rotates. `chatgpt.Models` lists what the account
+may use and `chatgpt.Revoke` signs out. Pass the access token to
+`ai.Connect` with `Provider: "chatgpt"` and your own `Namespace`.
 
 ## Handle a failure
 
