@@ -76,12 +76,11 @@ directly. The separate `@arocomputer/ai/chatgpt` entry point maps to
 - **Ask the owner which exact version to release and wait for their answer.**
   If the owner already specified it for this release, use that version. Never
   choose a number, infer a bump from the changes or apply a version schedule.
-- Confirm the intended action. Preparing the release pull request and
-  requesting the release (`.github/release/release.sh`, in either step) are
-  separate steps. A version suggestion, a successful check or a merge alone
-  grants no release authority.
+- Confirm the intended action. Running the release workflow only opens the
+  release pull request; merging that pull request is the release. A version
+  suggestion or a successful check alone grants no release authority.
 - Follow the [release procedure](.github/operations.md#releases). Only run
-  `release.sh`, push a tag or approve the `Release` environment when the owner
+  the workflow, merge its pull request, push a tag or approve the `Release` environment when the owner
   authorizes it for the exact version. Never publish to npm from a machine:
   the Release workflow does it.
 

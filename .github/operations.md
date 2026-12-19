@@ -53,23 +53,20 @@ For a missed update, run **sync** in [the site repository](https://github.com/ar
 
 ## Releases
 
-A release is one workflow, [Release](workflows/release.yml), run in two passes
-like every Aro repository's (see
-[arocomputer/actions](https://github.com/arocomputer/actions/tree/main/release)).
+A release is one workflow, [Release](workflows/release.yml), like every Aro
+repository's (see [arocomputer/actions](https://github.com/arocomputer/actions/tree/main/release)).
 
-1. Ask the owner which version to release. From an up-to-date `main`, run
-   `.github/release/release.sh vX.Y.Z`. It opens a pull request that moves the
-   Unreleased notes under a dated `## vX.Y.Z · YYYY-MM-DD` heading in
-   [CHANGELOG.md](../CHANGELOG.md) and sets `package.json` to the version. The
-   owner reviews and merges it.
-2. Once CI passes on the merged commit, run the same command again on `main`.
-   It asks Actions to release that exact commit. The tag job checks that main
-   hasn't moved, CI passed, the changelog has notes and the tags are new, then
-   tags it `vX.Y.Z` and `go/vX.Y.Z` as `thearobot`, from the `Automations`
-   environment. Add `--dry-run` to check and build without tagging.
-3. The tag starts the workflow again. **check** reruns the checks, confirms
+1. Ask the owner which version to release. On GitHub, open Actions, **release**,
+   **Run workflow** and type it, or run `gh workflow run release.yml -f tag=vX.Y.Z`.
+   A pull request opens that moves the Unreleased notes in
+   [CHANGELOG.md](../CHANGELOG.md) under a dated heading and sets `package.json`
+   to the version. Run it again with the same version to include later changes.
+2. The owner reviews and merges it. That is the release: once CI passes on main,
+   `thearobot` tags the commit `vX.Y.Z` and `go/vX.Y.Z` from the `Automations`
+   environment.
+3. The tag starts the workflow again. **verify** reruns the checks, confirms
    `package.json` matches the tag and builds the tarball with `bun run verify`,
-   which tests it as a consumer would. **release** runs in the `Release`
+   which tests it as a consumer would. **publish** runs in the `Release`
    environment, which waits for the owner's approval. It attests the tarball,
    publishes the GitHub release with it and the changelog notes, then publishes
    the same file to npm by trusted publishing, under `next` for a pre-release
