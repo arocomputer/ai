@@ -1,0 +1,17 @@
+[
+  {"name":"object","text":"{\"port\":4173}","accepted":true},
+  {"name":"nested values","text":"{\"ports\":[{\"id\":1},{\"id\":2}],\"meta\":{\"id\":3}}","accepted":true},
+  {"name":"surrounding whitespace","text":" \n{\"port\":4173}\n ","accepted":true},
+  {"name":"scalar","text":"7","accepted":true},
+  {"name":"same key at another depth","text":"{\"a\":{\"a\":1}}","accepted":true},
+  {"name":"key repeated as a value","text":"{\"a\":\"a\",\"b\":[\"a\",\"a\"]}","accepted":true},
+  {"name":"JSON text inside a string","text":"{\"a\":\"{\\\"b\\\":1,\\\"b\\\":2}: {\"}","accepted":true},
+  {"name":"repeated key","text":"{\"port\":1,\"port\":4173}","accepted":false},
+  {"name":"repeated key through an escape","text":"{\"ports\":[{\"id\":1,\"\\u0069d\":2}]}","accepted":false},
+  {"name":"repeated key after a nested object","text":"{\"a\":{\"b\":1},\"c\":[],\"a\":2}","accepted":false},
+  {"name":"repeated empty key","text":"{\"\":1,\"\":2}","accepted":false},
+  {"name":"trailing text","text":"{\"port\":4173} done","accepted":false},
+  {"name":"prose","text":"The port is 4173.","accepted":false},
+  {"name":"fenced JSON","text":"```json\n{\"port\":4173}\n```","accepted":false},
+  {"name":"empty","text":"","accepted":false}
+]

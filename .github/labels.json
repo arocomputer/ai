@@ -5,7 +5,7 @@
       "paths": ["ts/protocols/**"]
     },
     "examples": {
-      "description": "The examples, including the bridge",
+      "description": "The examples, including the Rust bridge",
       "paths": ["examples/**", "test/consumer/**"]
     }
   }

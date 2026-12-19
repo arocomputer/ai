@@ -94,12 +94,32 @@ counts.
   message unchanged, then one `ai.Message{Role: "tool", ID: call.ID,
   Output: result}` per call. Send the updated history in the next turn.
   Keep `Message.Native` with the same provider.
-- For `refused`, `truncated` or `paused`, the client withholds tool calls and native
-  replay data, and `reply.Incomplete` holds the reason. Decide whether to
-  stop or start a new turn.
+- For `refused`, `truncated` or `paused`, the client withholds tool calls,
+  and `reply.Incomplete` holds the reason. Only a paused turn with no pending
+  call keeps its native replay data. Decide whether to stop or start a new turn.
 
 Set `ToolChoice` to `ai.Auto`, `ai.Required`, `ai.None` or
 `ai.Named("lookup")`. A reply that ignores the choice fails the turn.
+
+## Stream, parse and probe
+
+- `client.Stream(ctx, turn)` is an iterator over text followed by a final
+  event with the `Response`. Unread text is coalesced. Breaking out of the
+  loop cancels the request.
+- `ai.Structured(ctx, client, turn, ai.Answer[T]{Schema: schema})` sends a
+  turn without tools and returns its JSON answer as `T`. It rejects prose,
+  truncation, refusals and repeated keys. Supply `Parse` to check ranges. Set
+  `Prompt` for servers without native schema support.
+- `ai.ParseCalls(reply.Message.Calls, tools)` decodes a whole batch with
+  `ai.TypedTool` decoders before you act on any call. `ai.JSONTool[T]`
+  builds a decoder that rejects unknown fields.
+- `client.Probe(ctx, ai.ProbeOptions{Streaming: true, Tools: true})` sends
+  small synthetic turns to [check what a model handles](../docs/evaluate.md):
+  streaming, instructions, structured replies, tool choice, replay, recovery
+  and context recall.
+
+See the [runnable examples](example_test.go) for a tool round trip, a stream
+and a structured answer. `go test -run Example` runs them offline.
 
 ## Handle a failure
 

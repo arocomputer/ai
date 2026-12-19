@@ -105,8 +105,9 @@ The script prints a suggestion and never changes a ticket.
 
 See [account access](../docs/accounts.md) for billing and credential handling.
 
-## Rust and Go
+## Go and Rust
 
-The [Go and Rust callers](../test/consumer/README.md#rust-and-go) run the
-TypeScript client through a Node process. For offline protocol examples,
-see the [package checks](../test/consumer/README.md).
+Go has a [native client](../go/README.md) with runnable
+[examples](../go/example_test.go). The [Rust caller](../test/consumer/README.md#rust)
+runs the TypeScript client through a Node process. For offline protocol
+examples, see the [package checks](../test/consumer/README.md).

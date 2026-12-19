@@ -225,3 +225,27 @@ for (const fixture of failures) {
     assert.equal(waited, retried)
   })
 }
+
+const answers: { name: string; text: string; accepted: boolean }[] = JSON.parse(
+  readFileSync(new URL("../fixtures/answers.json", import.meta.url), "utf8"),
+)
+for (const { name, text, accepted } of answers) {
+  test("answer / " + name, async () => {
+    const client = connect({
+      provider: "custom",
+      baseURL: "https://example.invalid/v1",
+      model: "fixture",
+      apiKey: "",
+      fetch: async () => stream({ choices: [{ delta: { content: text }, finish_reason: "stop" }] }),
+    })
+    let parsed = false
+    const turn = client.structured({
+      messages: [{ role: "user", text: "Answer" }],
+      schema: {},
+      parse: () => (parsed = true),
+    })
+    if (accepted) await turn
+    else await assert.rejects(turn)
+    assert.equal(parsed, accepted)
+  })
+}

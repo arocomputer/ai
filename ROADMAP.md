@@ -17,8 +17,8 @@ permission checks, persistence and interface.
   that distinguish missing usage or prices from a free turn.
 - [Portable fixtures](fixtures/README.md) for complete and truncated turns
   on all three protocols. The TypeScript implementation runs them today.
-- [Go and Rust examples](test/consumer/README.md#rust-and-go) using Node over
-  standard input and output. These demonstrate the process boundary only.
+- A [Rust example](test/consumer/README.md#rust) using Node over standard
+  input and output. It demonstrates the process boundary only.
 
 ## Verification on main
 

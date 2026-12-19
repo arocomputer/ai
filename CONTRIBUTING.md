@@ -15,8 +15,8 @@ The first command installs development dependencies. The remaining commands
 work offline. Each build replaces the generated `dist/` directory.
 Verification packs the library, installs that tarball into a
 temporary consumer, checks example types and exercises scripts and a
-loopback HTTP server under Node and Bun. With Go and Rust installed, run `bun run bridge` to compile and
-run both callers. CI runs that check on Linux.
+loopback HTTP server under Node and Bun. With Rust installed, run `bun run bridge` to compile and
+run the Rust caller. With Go installed, run `bun run go` to check the Go client. CI runs both on Linux.
 
 [AGENTS.md](AGENTS.md) maps the source tree. Keep runtime dependencies at zero
 and preserve both public entry points. Keep application policy, credential

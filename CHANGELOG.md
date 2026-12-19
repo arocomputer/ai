@@ -10,6 +10,7 @@ Streaming, model discovery and more ways to connect
 - [Probe a model](docs/evaluate.md) for streaming, instruction following, structured replies, tool choice, replay, recovery and context recall.
 - [Discover served models and plan a token budget](docs/catalog.md) alongside models.dev metadata.
 - [Use the native Go client](go/README.md) for Responses, Chat Completions and Anthropic Messages, without a Node process. Connect by provider, renew keys, set deadlines and byte limits, and opt into retries, as in TypeScript.
+- [Stream with a Go iterator](go/README.md#stream-parse-and-probe), parse structured answers and typed tool batches, and probe a model from Go.
 - [Run llama.cpp locally](docs/providers.md#local-servers) with the `llama.cpp` preset. Choose Chat Completions, Responses or Messages and override the API root for your server.
 - [Choose tools](docs/tools.md#choose-a-tool) per turn. Require a call, select a named function or disable calls.
 - [Stream a reply](docs/stream.md) with an async iterator. Set deadlines and retry limits directly on the client.
@@ -19,6 +20,7 @@ Streaming, model discovery and more ways to connect
 
 ### Improved
 
+- Go applications no longer need the Node bridge example. It remains for Rust.
 - Read saved `api_key` entries in the plan example and reject endpoint overrides.
 - [Check OpenCode Go usage](docs/accounts.md#reuse-a-saved-key) with the same credential function you use for turns. Missing or malformed Go keys fail locally. The plan example can select the Go key from a private multi-provider `auth.json` file.
 - Measure request sizes without allocating a second UTF-8 copy of the conversation.
