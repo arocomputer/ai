@@ -59,7 +59,8 @@ directly. The separate `@arocomputer/ai/chatgpt` entry point maps to
 - Write the product name **Ai**. Keep the npm scope and imports lowercase.
   Each client installs by the product's plain name in its ecosystem's form:
   `@arocomputer/ai` on npm, `aro.computer/ai` in Go. The language appears
-  only in folders, tags and labels (`go/`, `go/v0.2.0`, `go: client`).
+  only in folders, tags and labels (`go/`, `go/v0.2.0`, `go: client`, and
+  `ts/`, `ts/v0.2.0`, `ts: client`). One version covers both clients.
 - Preserve both `@arocomputer/ai` and `@arocomputer/ai/chatgpt`. Keep wire
   encoding and decoding together. Keep provider-specific data out of other
   protocols. A catalog entry never authorizes sending credentials.

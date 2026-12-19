@@ -6,7 +6,7 @@ Open a branch from current `main`. Resolve review conversations and update the
 branch before squash merging. There is no minimum approval count so a single
 maintainer can merge their own reviewed PR. Direct pushes, force pushes and
 deleting the default branch are blocked. No actor has a configured bypass.
-Aro's [tag policy](https://github.com/arocomputer/.github/blob/main/rulesets/tags.json) prevents updating or deleting `v*` and `go/v*` tags.
+Aro's [tag policy](https://github.com/arocomputer/.github/blob/main/rulesets/tags.json) prevents updating or deleting release tags: `ts/v*`, `go/v*` and the earlier `v0.1.0`.
 It permits creation, so verify the target commit first.
 
 [CI](workflows/ci.yml) runs on every PR and push to main. The required
@@ -63,9 +63,9 @@ repository's (see [arocomputer/actions](https://github.com/arocomputer/actions/t
    [CHANGELOG.md](../CHANGELOG.md) under a dated heading and sets `package.json`
    to the version. Run it again with the same version to include later changes.
 2. The owner reviews and merges it. That is the release: once CI passes on main,
-   `thearobot` tags the commit `vX.Y.Z` and `go/vX.Y.Z` from the `Automations`
+   `thearobot` tags the commit `ts/vX.Y.Z` and `go/vX.Y.Z` from the `Automations`
    environment.
-3. The tag starts the workflow again. **verify** reruns the checks, confirms
+3. The `ts/` tag starts the workflow again. **verify** reruns the checks, confirms
    `package.json` matches the tag and builds the tarball with `bun run verify`,
    which tests it as a consumer would. A comment on the
    pull request then links the approval, and later says where to get the release
@@ -97,4 +97,4 @@ in a clean project with that registry version installed.
 Only the publish job can reach npm. Its trust is set in two places, both by
 the owner: npm's trusted publisher for `@arocomputer/ai` names
 `arocomputer/ai`, `release.yml` and the `Release` environment, and that GitHub
-environment requires the owner's review and allows only `v*` tags.
+environment requires the owner's review and allows only `ts/v*` tags.
