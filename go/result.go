@@ -1,124 +1,121 @@
 package ai
 
-import (
-	"bytes"
-	"encoding/json"
-	"slices"
-	"strings"
-	"unicode"
-)
+import "strings"
 
-func identity(s string) bool {
-	return strings.TrimSpace(s) != "" && strings.IndexFunc(s, unicode.IsControl) < 0
+// draft is a decoded turn before validation. Fields hold raw JSON values
+// because a provider can send any type where the contract expects one.
+type draft struct {
+	text       string
+	calls      []looseCall
+	native     *Native
+	model      any
+	stop       any
+	incomplete string // Empty when the turn completed.
+	input      any
+	output     any
+	cached     any
+	cacheWrite any
 }
 
-func jsonObject(data []byte) bool {
-	b := bytes.TrimSpace(data)
-	return len(b) > 0 && b[0] == '{' && json.Valid(b)
+type looseCall struct{ id, name, arguments any }
+
+// validateCalls checks the whole batch without rewriting the provider's argument strings.
+func validateCalls(calls []looseCall) ([]Call, error) {
+	ids := make(map[string]bool, len(calls))
+	var batch []Call
+	for _, call := range calls {
+		id, okID := call.id.(string)
+		name, okName := call.name.(string)
+		for _, value := range []string{id, name} {
+			if !okID || !okName || blank(value) || strings.ContainsFunc(value, func(r rune) bool { return r < 0x20 || r == 0x7f }) {
+				return nil, invalid("missing or invalid tool identity")
+			}
+		}
+		if ids[id] {
+			return nil, invalid("duplicate tool call ID")
+		}
+		ids[id] = true
+		arguments, ok := call.arguments.(string)
+		if !ok {
+			return nil, invalid("missing tool arguments")
+		}
+		value, ok := parseValue([]byte(arguments))
+		if !ok {
+			return nil, invalid("invalid JSON tool arguments")
+		}
+		if _, ok := value.(obj); !ok {
+			return nil, invalid("expected object tool arguments")
+		}
+		batch = append(batch, Call{ID: id, Name: name, Arguments: arguments})
+	}
+	return batch, nil
 }
 
-// collect preserves encrypted reasoning for replay and checks the whole batch before returning it.
-func collect(items []json.RawMessage, partial bool) (Message, bool, error) {
-	msg := Message{Role: "assistant"}
-	var text strings.Builder
-	refused := false
-	ids := map[string]bool{}
-	for _, raw := range items {
-		var it item
-		if json.Unmarshal(raw, &it) != nil || it.Type == "" {
-			return Message{}, false, malformed
-		}
-		if it.Status != "" && it.Status != "completed" && !(partial && it.Status == "incomplete") {
-			return Message{}, false, malformed
-		}
-		switch it.Type {
-		case "reasoning":
-			if it.Encrypted == "" {
-				continue
-			}
-		case "message":
-			if it.Content == nil {
-				return Message{}, false, malformed
-			}
-			for _, part := range it.Content {
-				switch part.Type {
-				case "refusal":
-					refused = true
-				case "output_text":
-					if part.Text == nil {
-						return Message{}, false, malformed
-					}
-					text.WriteString(*part.Text)
-				}
-			}
-		case "function_call":
-			if partial {
-				continue
-			}
-			if !identity(it.Name) || !identity(it.CallID) || ids[it.CallID] || it.Namespace != "" || it.Arguments == nil || !jsonObject([]byte(*it.Arguments)) {
-				return Message{}, false, malformed
-			}
-			ids[it.CallID] = true
-			msg.Calls = append(msg.Calls, Call{it.CallID, it.Name, *it.Arguments})
-		}
-		msg.Native = append(msg.Native, raw)
+// count reads an optional token count. Absent is allowed; anything else must
+// be a non-negative safe integer.
+func count(v any) (n int64, known bool, err error) {
+	if absent(v) {
+		return 0, false, nil
 	}
-	msg.Text = text.String()
-	return msg, refused, nil
+	n, ok := safeInt(v)
+	if !ok || n < 0 {
+		return 0, false, invalid("invalid token usage")
+	}
+	return n, true, nil
 }
 
-func (s *stream) complete(e event) (Response, error) {
-	r := e.Response
-	if r == nil || r.Error != nil || r.Status != "" && r.Status != "completed" && r.Status != "incomplete" {
-		return Response{}, malformed
+// result normalizes a provider outcome. Incomplete results never carry
+// executable calls or native call replay.
+func result(d draft) (Response, error) {
+	stop, ok := d.stop.(string)
+	model, okModel := d.model.(string)
+	if !ok || stop == "" || !absent(d.model) && !okModel {
+		return Response{}, invalid("invalid provider metadata")
 	}
-	partial := e.Type == "response.incomplete" || r.Status == "incomplete"
-	if !partial && (len(s.pending) != 0 || r.Incomplete.Reason != "") {
-		return Response{}, malformed
-	}
-	msg, refused, err := collect(s.items, partial)
-	if err != nil {
-		return Response{}, err
-	}
-	if r.Output != nil {
-		var final []json.RawMessage
-		if json.Unmarshal(r.Output, &final) != nil || final == nil {
-			return Response{}, malformed
-		}
-		full, denied, err := collect(final, partial)
-		if err != nil || len(s.items) > 0 && !slices.Equal(msg.Calls, full.Calls) {
-			return Response{}, malformed
-		}
-		msg = full
-		refused = refused || denied
-	}
-	result := Response{Outcome: "text", StopReason: "completed", Model: r.Model}
-	if partial {
-		result.Outcome = "truncated"
-		result.StopReason = "incomplete"
-	}
-	if r.Incomplete.Reason != "" {
-		result.StopReason = r.Incomplete.Reason
-	}
-	if refused || s.refused || result.StopReason == "content_filter" || result.StopReason == "refusal" {
-		result.Outcome = "refused"
-		result.StopReason = "refusal"
-	}
-	if result.Outcome != "text" {
-		msg.Calls = nil
-		msg.Native = nil
-	} else if len(msg.Calls) > 0 {
-		result.Outcome = "tools"
-	}
-	if u := r.Usage; u != nil {
-		cached := u.Details.Cached
-		if cached < 0 || u.Input != nil && *u.Input < cached || u.Output != nil && *u.Output < 0 {
-			return Response{}, malformed
-		}
-		if u.Input != nil && u.Output != nil {
-			result.Usage = &Usage{*u.Input, *u.Output, cached}
+	var calls []Call
+	if d.incomplete == "" {
+		var err error
+		if calls, err = validateCalls(d.calls); err != nil {
+			return Response{}, err
 		}
 	}
-	result.Message = msg
-	return result, nil
+	outcome := OutcomeText
+	switch {
+	case d.incomplete == "refusal" || d.incomplete == "content_filter":
+		outcome = OutcomeRefused
+	case d.incomplete == "pause_turn":
+		outcome = OutcomePaused
+	case d.incomplete != "":
+		outcome = OutcomeTruncated
+	case len(calls) > 0:
+		outcome = OutcomeTools
+	}
+	var counts [4]int64
+	var known [4]bool
+	for i, v := range []any{d.input, d.output, d.cached, d.cacheWrite} {
+		var err error
+		if counts[i], known[i], err = count(v); err != nil {
+			return Response{}, err
+		}
+	}
+	input, output, cached, writes := counts[0], counts[1], counts[2], counts[3]
+	if d.native != nil && d.native.Protocol == ProtocolAnthropic {
+		input += cached + writes
+	}
+	if input > maxSafe || known[0] && cached > input {
+		return Response{}, invalid("inconsistent token usage")
+	}
+	message := Message{Role: "assistant", Text: d.text, Calls: calls}
+	if d.native != nil && (d.incomplete == "" || outcome == OutcomePaused && len(d.calls) == 0) {
+		message.Native = d.native
+	}
+	return Response{
+		Message:    message,
+		Outcome:    outcome,
+		StopReason: stop,
+		Incomplete: d.incomplete,
+		Model:      model,
+		UsageKnown: known[0] && known[1],
+		Usage:      Usage{Input: input, Output: output, Cached: cached, CacheWrite: writes},
+	}, nil
 }

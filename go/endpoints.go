@@ -1,0 +1,102 @@
+package ai
+
+import (
+	"errors"
+	"regexp"
+	"strings"
+)
+
+const (
+	openAIRoot    = "https://api.openai.com/v1"
+	anthropicRoot = "https://api.anthropic.com/v1"
+	googleRoot    = "https://generativelanguage.googleapis.com/v1beta/openai"
+)
+
+// presets maps each provider to its public API root and default protocol. An
+// empty root means the caller must supply one.
+var presets = map[string]struct {
+	root     string
+	protocol Protocol
+}{
+	"openai":         {openAIRoot, ProtocolResponses},
+	"chatgpt":        {openAIRoot, ProtocolResponses},
+	"anthropic":      {anthropicRoot, ProtocolAnthropic},
+	"google":         {googleRoot, ProtocolChat},
+	"openrouter":     {"https://openrouter.ai/api/v1", ProtocolChat},
+	"opencode-go":    {"https://opencode.ai/inference/go/openai/v1", ProtocolChat},
+	"llama.cpp":      {"http://127.0.0.1:8080/v1", ProtocolChat},
+	"ollama":         {"http://127.0.0.1:11434/v1", ProtocolChat},
+	"ollama-cloud":   {"https://ollama.com/v1", ProtocolChat},
+	"azure":          {"", ProtocolResponses},
+	"amazon-bedrock": {"", ProtocolChat},
+	"custom":         {"", ProtocolChat},
+}
+
+var (
+	azureRoot   = regexp.MustCompile(`^https://[a-z0-9-]+\.openai\.azure\.com/openai/v1$`)
+	bedrockRoot = regexp.MustCompile(`^https://(bedrock-runtime\.[a-z0-9-]+\.amazonaws\.com/openai|bedrock-mantle\.[a-z0-9-]+\.api\.aws)/v1$`)
+)
+
+// destination resolves where a provider's requests go. Only custom,
+// llama.cpp, openai and anthropic accept another root or protocol, so a
+// credential for a named service can't be redirected.
+func destination(provider, url string, override Protocol) (string, Protocol, error) {
+	preset, ok := presets[provider]
+	if !ok {
+		return "", "", errors.New("ai: unknown provider")
+	}
+	switch override {
+	case "", ProtocolResponses, ProtocolChat, ProtocolAnthropic:
+	default:
+		return "", "", errors.New("ai: unknown protocol")
+	}
+	root, protocol := preset.root, preset.protocol
+	switch provider {
+	case "opencode-go":
+		if override == ProtocolAnthropic {
+			root = "https://opencode.ai/inference/go/anthropic/v1"
+		}
+		if url != "" && strings.TrimRight(url, "/") != root {
+			return "", "", errors.New("ai: OpenCode Go requires its public endpoint for this protocol")
+		}
+		if override != "" {
+			protocol = override
+		}
+		return root, protocol, nil
+	case "custom", "llama.cpp", "openai", "anthropic":
+		if url != "" {
+			root = url
+		}
+		if root == "" {
+			return "", "", errors.New("ai: a custom provider requires a base URL")
+		}
+		if override != "" {
+			protocol = override
+		}
+		return root, protocol, nil
+	case "chatgpt":
+		if url != "" && url != root || override != "" && override != protocol {
+			return "", "", errors.New("ai: ChatGPT requires the public Responses endpoint")
+		}
+	}
+	base := root
+	if url != "" {
+		base = strings.TrimRight(url, "/")
+	}
+	switch {
+	case provider == "azure":
+		if !azureRoot.MatchString(base) {
+			return "", "", errors.New("ai: use the Azure resource URL ending in .openai.azure.com/openai/v1")
+		}
+	case provider == "amazon-bedrock":
+		if !bedrockRoot.MatchString(base) {
+			return "", "", errors.New("ai: use a regional Bedrock Runtime or Mantle OpenAI endpoint")
+		}
+	case base != root:
+		return "", "", errors.New("ai: use the public " + provider + " endpoint")
+	}
+	if override != "" && override != protocol {
+		return "", "", errors.New("ai: unsupported protocol for " + provider)
+	}
+	return base, protocol, nil
+}

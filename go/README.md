@@ -1,9 +1,10 @@
-# Stream a Responses turn in Go
+# Stream a model turn in Go
 
-This experimental module uses the Go standard library. It supports the
-Responses protocol only. For Chat Completions, Anthropic Messages, account
-sign-in, catalog access and probes, use the [TypeScript client](../README.md).
-The application owns history, validation, authorization and tool execution.
+This module is the Go client for Ai. It uses only the Go standard library and
+needs no Node process. It currently speaks the Responses protocol. For Chat
+Completions, Anthropic Messages, account sign-in and the model catalog, use
+the [TypeScript client](../README.md). The application owns history,
+validation, authorization and tool execution.
 
 ## Try a local model
 
@@ -34,15 +35,17 @@ import (
 func main() {
     ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
     defer cancel()
-    client := ai.Client{
-        BaseURL: "http://127.0.0.1:8080/v1", Model: "local", LlamaCPP: true,
+    client, err := ai.Connect(ai.Connection{
+        Provider: "llama.cpp", Protocol: ai.ProtocolResponses, Model: "local",
+    })
+    if err != nil {
+        log.Fatal(err)
     }
-    turn := ai.Turn{
-        Messages: []ai.Message{{Role: "user", Text: "What is a mutex?"}},
+    reply, err := client.Complete(ctx, ai.Turn{
+        Messages:  []ai.Message{{Role: "user", Text: "What is a mutex?"}},
         MaxOutput: 256,
-        OnText: func(delta string) { fmt.Print(delta) },
-    }
-    reply, err := client.Complete(ctx, turn)
+        OnText:    func(delta string) { fmt.Print(delta) },
+    })
     if err != nil {
         log.Fatal(err)
     }
@@ -50,15 +53,27 @@ func main() {
 }
 ```
 
-Use a trusted HTTPS API root for remote credentials. Supply `APIKey` explicitly.
-The client appends `/responses`, disables redirects and makes no application
-retries. A custom `HTTPClient` replaces the default 90-second timeout.
-Requests have an 8 MiB encoded limit, responses 16 MiB and SSE events 2 MiB.
+## Connect to a provider
+
+`ai.Connect` takes the same settings as the TypeScript `connect`. `Provider`
+is `openai`, `azure`, `llama.cpp` or `custom` for Responses. Set `APIKey`, or
+`KeyFunc` to supply a token per request. `KeyFunc` is asked to renew once
+after an HTTP 401. Leave both empty for an anonymous local server.
+
+Remote credentials need HTTPS. Named providers accept only their public
+address. Redirects are never followed. `HTTPClient` replaces the default
+client. There is no default timeout, so bound each turn with the context,
+`Timeout`, `FirstByteTimeout` or `IdleTimeout`. `Retries` is off by default
+and never replays a turn once text has reached `OnText`.
+
+Requests have an 8 MiB encoded limit, responses 16 MiB, SSE events 2 MiB and
+error bodies 64 KiB. Change them with `Limits`.
 
 ## Continue a tool turn
 
 Treat `OnText` as provisional. Wait for a successful return before using
-`reply.Message`. A missing `Usage` means the server omitted token counts.
+`reply.Message`. `reply.UsageKnown` is false when the server omitted token
+counts.
 
 - For `text`, use the final message. If you supplied `Schema`, validate the
   answer in your application.
@@ -66,16 +81,25 @@ Treat `OnText` as provisional. Wait for a successful return before using
   permissions before using the raw JSON arguments. Append the returned
   message unchanged, then one `ai.Message{Role: "tool", ID: call.ID,
   Output: result}` per call. Send the updated history in the next turn.
-  Keep native replay data with the same provider.
+  Keep `Message.Native` with the same provider.
 - For `refused` or `truncated`, the client withholds tool calls and native
-  replay data. Decide whether to stop or start a new turn.
+  replay data, and `reply.Incomplete` holds the reason. Decide whether to
+  stop or start a new turn.
 
-Use `ToolName` to require a single named call. With `LlamaCPP` enabled, Ai
-offers only that function and requires a call. Alternatively use `ToolChoice`
-with `auto`, `required` or `none`.
+Set `ToolChoice` to `ai.Auto`, `ai.Required`, `ai.None` or
+`ai.Named("lookup")`. A reply that ignores the choice fails the turn.
 
-Run `bun run go` from the repository root or `go vet ./... && go test -race ./...`
-here to check the [portable fixtures](../fixtures/README.md) offline.
+## Handle a failure
+
+A provider or transport failure is an `*ai.Error` with `Status`, `Code`,
+`Message` and an optional `RetryAfter`. Local transport failures use status 0
+and codes such as `stream_interrupted`, `response_limit` and `idle_timeout`.
+A stream that completes but breaks the turn contract has code `invalid_turn`.
+`ai.Overflowed(err)` reports a conversation too long for the model. A
+cancelled context returns the context's error.
+
+Run `bun run go` from the repository root, or `go vet ./... && go test -race ./...`
+here, to check the [portable fixtures](../fixtures/README.md) offline.
 
 ## Check a provider key
 
