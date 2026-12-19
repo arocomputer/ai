@@ -25,26 +25,25 @@ synthetic provider events. They work without credentials or an internet connecti
 
 Use `bun run verify` to repeat these examples against a freshly packed tarball.
 
-## Rust and Go
+## Rust
 
-[The Rust caller](bridge/main.rs) and [the Go caller](bridge/main.go) send a
-prompt to the same TypeScript program over a pipe. Both use only their language's
-standard library. Install Node.js 24+ on PATH. Run from a trusted checkout.
+[The Rust caller](bridge/main.rs) sends a prompt to the same TypeScript program
+over a pipe, using only the standard library. Go has a [native client](../../go/README.md)
+and needs no bridge. Install Node.js 24+ on PATH. Run from a trusted checkout.
 
 ```sh
-go run test/consumer/bridge/main.go
 out=$(mktemp -d)
 rustc --edition=2021 test/consumer/bridge/main.rs -o "$out/ai"
 "$out/ai"
 ```
 
-Both print `Offline echo What is a merge base?`. Run `bun run bridge` to build
-and check both in a temporary directory. Each invocation starts a Node process.
+It prints `Offline echo What is a merge base?`. Run `bun run bridge` to build
+and check it in a temporary directory. Each invocation starts a Node process.
 Use this for a short CLI task where one final text answer is enough. Errors go
 to stderr and a nonzero exit status means the caller should discard stdout.
 
 For a **billable OpenAI request**, export `MODEL` and `OPENAI_API_KEY` and pass
-`--live` to either caller. The adapter reads credentials from the child
+`--live` to the caller. The adapter reads credentials from the child
 environment only in live mode. The prompt stays off the command line.
 This example assumes small, trusted inputs. It provides no native SDK, tool
 execution, incremental output or long-lived process management.
