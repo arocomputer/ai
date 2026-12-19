@@ -81,7 +81,7 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: arocomputer/actions/release/tag@e8a0e91c0a4cb549e0bd3e84d28d09a7d8a66c9c # release/tag/v2.2.0
+      - uses: arocomputer/actions/release/tag@aba18aa53988b267133b19b99d0c8ebc62bb103f # release/tag/v2.2.1
         with:
           name: ts/{tag}
           also: go/{tag}
