@@ -87,8 +87,10 @@ func Connect(settings Connection) (*Client, error) {
 			Namespace:        settings.Namespace,
 			IsolateNamedTool: settings.Provider == "llama.cpp",
 		})
+	case ProtocolAnthropic:
+		runner = Anthropic(endpoint)
 	default:
-		return nil, errors.New("ai: unsupported protocol " + string(protocol))
+		runner = Chat(endpoint)
 	}
 	if settings.Retries > 0 {
 		if runner, err = WithRetries(runner, RetryPolicy{MaxAttempts: settings.Retries + 1}); err != nil {

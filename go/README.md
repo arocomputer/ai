@@ -1,10 +1,10 @@
 # Stream a model turn in Go
 
 This module is the Go client for Ai. It uses only the Go standard library and
-needs no Node process. It currently speaks the Responses protocol. For Chat
-Completions, Anthropic Messages, account sign-in and the model catalog, use
-the [TypeScript client](../README.md). The application owns history,
-validation, authorization and tool execution.
+needs no Node process. It speaks Responses, Chat Completions and Anthropic
+Messages with the same behavior as the [TypeScript client](../README.md). For
+account sign-in and the model catalog, use TypeScript for now. The
+application owns history, validation, authorization and tool execution.
 
 ## Try a local model
 
@@ -36,7 +36,7 @@ func main() {
     ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
     defer cancel()
     client, err := ai.Connect(ai.Connection{
-        Provider: "llama.cpp", Protocol: ai.ProtocolResponses, Model: "local",
+        Provider: "llama.cpp", Model: "local",
     })
     if err != nil {
         log.Fatal(err)
@@ -55,10 +55,22 @@ func main() {
 
 ## Connect to a provider
 
-`ai.Connect` takes the same settings as the TypeScript `connect`. `Provider`
-is `openai`, `azure`, `llama.cpp` or `custom` for Responses. Set `APIKey`, or
-`KeyFunc` to supply a token per request. `KeyFunc` is asked to renew once
-after an HTTP 401. Leave both empty for an anonymous local server.
+`ai.Connect` takes the same settings as the TypeScript `connect`, and the
+[provider guide](../docs/providers.md) applies to both.
+
+| `Provider` | Default protocol |
+| --- | --- |
+| `openai`, `azure` | Responses |
+| `anthropic` | Messages |
+| `google`, `openrouter`, `opencode-go`, `ollama`, `ollama-cloud`, `llama.cpp`, `amazon-bedrock`, `custom` | Chat Completions |
+
+Set `Protocol` to `ai.ProtocolResponses`, `ai.ProtocolChat` or
+`ai.ProtocolAnthropic` for `custom`, `llama.cpp`, `openai`, `anthropic` and
+`opencode-go`. `custom`, `azure` and `amazon-bedrock` need a `BaseURL`.
+`opencode-go` needs a `UserAgent` and a `Session` on every turn.
+
+Set `APIKey`, or `KeyFunc` to supply a token per request. `KeyFunc` is asked
+to renew once after an HTTP 401. Leave both empty for an anonymous local server.
 
 Remote credentials need HTTPS. Named providers accept only their public
 address. Redirects are never followed. `HTTPClient` replaces the default
@@ -82,7 +94,7 @@ counts.
   message unchanged, then one `ai.Message{Role: "tool", ID: call.ID,
   Output: result}` per call. Send the updated history in the next turn.
   Keep `Message.Native` with the same provider.
-- For `refused` or `truncated`, the client withholds tool calls and native
+- For `refused`, `truncated` or `paused`, the client withholds tool calls and native
   replay data, and `reply.Incomplete` holds the reason. Decide whether to
   stop or start a new turn.
 
