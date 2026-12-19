@@ -17,7 +17,7 @@ Use the Bun version in [.bun-version](.bun-version). Run commands from the root.
 | `bun run verify` | Packed files, declarations, example types and loopback HTTP in a separate consumer |
 | `bun run bench` | Short-turn latency and throughput against loopback fetch |
 | `bun run stress` | Retained memory and handles over 10,000 turns on Node |
-| `bun run go` | Vet and race-test the native Go client against portable fixtures |
+| `bun run go` | Format-check, vet and race-test the native Go client against portable fixtures |
 | `bun run bridge` | Go and Rust callers using the Node bridge |
 | `bun run lint` | TypeScript with `bun lint` (rules in `bunfig.toml`); actions, shell scripts and ruleset JSON with actionlint, ShellCheck and jq |
 | `sh .github/rulesets/check.sh` | Compare live GitHub rulesets with the repository using authenticated `gh` and jq |
