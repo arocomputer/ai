@@ -1,0 +1,168 @@
+{
+  "catalog":{
+    "openai":{"id":"openai","name":"OpenAI","env":["OPENAI_API_KEY"],"npm":"@ai-sdk/openai","models":{
+      "gpt-large":{"id":"gpt-large","name":"GPT Large","tool_call":true,"structured_output":true,"reasoning":true,"modalities":{"input":["text","image"],"output":["text"]},"limit":{"context":400000,"input":272000,"output":128000},"cost":{"input":1.25,"output":10,"cache_read":0.125,"context_over_200k":{"input":2.5,"output":15,"cache_read":0.25}}},
+      "gpt-small":{"id":"gpt-small","name":"GPT Small","tool_call":true,"structured_output":false,"limit":{"context":128000,"output":16384},"cost":{"input":0.15,"output":0.6}},
+      "image-1":{"id":"image-1","name":"Image","modalities":{"output":["image"]},"limit":{"context":4096,"output":1}}
+    }},
+    "anthropic":{"id":"anthropic","name":"Anthropic","env":["ANTHROPIC_API_KEY"],"npm":"@ai-sdk/anthropic","models":{
+      "claude-large":{"id":"claude-large","name":"Claude Large","tool_call":true,"reasoning":true,"limit":{"context":200000,"output":64000},"cost":{"input":3,"output":15,"cache_read":0.3,"cache_write":3.75,"tiers":[{"tier":{"type":"context","size":500000},"input":9,"output":30},{"tier":{"type":"context","size":200000},"input":6,"output":22.5,"cache_read":0.6,"cache_write":7.5}]}},
+      "claude-think":{"id":"claude-think","name":"Claude Think","limit":{"context":200000,"output":64000},"cost":{"input":3,"output":15,"reasoning":20}}
+    }},
+    "google":{"id":"google","name":"Google","env":["GEMINI_API_KEY","GOOGLE_API_KEY"],"npm":"@ai-sdk/google","models":{
+      "gemini-flash":{"id":"gemini-flash","name":"Gemini Flash","tool_call":true,"limit":{"context":1048576,"output":65536},"cost":{"input":0.3,"output":2.5,"reasoning":2.5}}
+    }},
+    "vertex":{"id":"vertex","name":"Vertex","npm":"@ai-sdk/google-vertex","models":{
+      "gemini-flash":{"id":"gemini-flash","name":"Gemini Flash"}
+    }},
+    "gateway":{"id":"gateway","name":"Gateway","env":["GATEWAY_KEY"],"npm":"@ai-sdk/openai-compatible","api":"https://gateway.invalid/v1/","models":{
+      "org/small":{"id":"org/small","name":"Org Small","tool_call":false,"limit":{"context":8192,"input":6000,"output":0},"cost":{"input":0,"output":0}},
+      "org/routed":{"id":"org/routed","name":"Org Routed","provider":{"npm":"@ai-sdk/anthropic","api":"https://routed.invalid/v1"},"tool_call":true,"limit":{"context":32000,"output":4096},"cost":{"tiers":[]}},
+      "org/claude":{"id":"org/claude","name":"Org Claude","provider":{"npm":"@ai-sdk/anthropic"},"limit":{"context":32000,"output":4096},"cost":{"input":1,"output":2,"tiers":[{"tier":{"type":"requests","size":5},"input":2}]}},
+      "org/blank":{"id":"org/blank","name":"Org Blank","provider":{"api":""}}
+    }},
+    "groq":{"id":"groq","name":"Groq","npm":"@ai-sdk/groq","models":{
+      "fast":{"id":"fast","name":"Fast","tool_call":true,"structured_output":true,"limit":{"context":131072,"output":8192}}
+    }},
+    "nowhere":{"id":"nowhere","name":"Nowhere","npm":"@ai-sdk/unknown","models":{
+      "lost":{"id":"lost","name":"Lost"}
+    }}
+  },
+  "find":[
+    {"name":"openai/gpt-large","model":{"provider":"openai","id":"gpt-large","name":"GPT Large","protocol":"responses","baseURL":"https://api.openai.com/v1","env":["OPENAI_API_KEY"],"context":400000,"input":272000,"output":128000,"cost":{"input":1.25,"output":10,"cache_read":0.125,"context_over_200k":{"input":2.5,"output":15,"cache_read":0.25}},"tools":true,"structured":true,"reasoning":true}},
+    {"name":"openai/image-1","model":{"provider":"openai","id":"image-1","name":"Image","protocol":"responses","baseURL":"https://api.openai.com/v1","env":["OPENAI_API_KEY"],"context":4096,"output":1,"reasoning":false}},
+    {"name":"anthropic/claude-large","model":{"provider":"anthropic","id":"claude-large","name":"Claude Large","protocol":"anthropic","baseURL":"https://api.anthropic.com/v1","env":["ANTHROPIC_API_KEY"],"context":200000,"output":64000,"cost":{"input":3,"output":15,"cache_read":0.3,"cache_write":3.75,"tiers":[{"tier":{"type":"context","size":500000},"input":9,"output":30},{"tier":{"type":"context","size":200000},"input":6,"output":22.5,"cache_read":0.6,"cache_write":7.5}]},"tools":true,"reasoning":true}},
+    {"name":"google/gemini-flash","model":{"provider":"google","id":"gemini-flash","name":"Gemini Flash","protocol":"chat","baseURL":"https://generativelanguage.googleapis.com/v1beta/openai","env":["GEMINI_API_KEY","GOOGLE_API_KEY"],"context":1048576,"output":65536,"cost":{"input":0.3,"output":2.5,"reasoning":2.5},"tools":true,"reasoning":false}},
+    {"name":"vertex/gemini-flash","rejected":true},
+    {"name":"gateway/org/small","model":{"provider":"gateway","id":"org/small","name":"Org Small","protocol":"chat","baseURL":"https://gateway.invalid/v1","env":["GATEWAY_KEY"],"context":8192,"input":6000,"output":0,"cost":{"input":0,"output":0},"tools":false,"reasoning":false}},
+    {"name":"gateway/org/routed","model":{"provider":"gateway","id":"org/routed","name":"Org Routed","protocol":"anthropic","baseURL":"https://routed.invalid/v1","env":["GATEWAY_KEY"],"context":32000,"output":4096,"cost":{"tiers":[]},"tools":true,"reasoning":false}},
+    {"name":"gateway/org/claude","model":{"provider":"gateway","id":"org/claude","name":"Org Claude","protocol":"anthropic","baseURL":"https://gateway.invalid/v1","env":["GATEWAY_KEY"],"context":32000,"output":4096,"cost":{"input":1,"output":2,"tiers":[{"tier":{"type":"requests","size":5},"input":2}]},"reasoning":false}},
+    {"name":"gateway/org/blank","rejected":true},
+    {"name":"groq/fast","model":{"provider":"groq","id":"fast","name":"Fast","protocol":"chat","baseURL":"https://api.groq.com/openai/v1","env":[],"context":131072,"output":8192,"tools":true,"structured":true,"reasoning":false}},
+    {"name":"nowhere/lost","rejected":true},
+    {"name":"openai/missing","rejected":true},
+    {"name":"missing/gpt-large","rejected":true},
+    {"name":"gpt-large","rejected":true},
+    {"name":"/gpt-large","rejected":true},
+    {"name":"openai/","rejected":true},
+    {"name":"constructor/x","rejected":true},
+    {"name":"openai/constructor","rejected":true}
+  ],
+  "list":[
+    {"filter":{},"models":["openai/gpt-large","openai/gpt-small","anthropic/claude-large","anthropic/claude-think","google/gemini-flash","gateway/org/small","gateway/org/routed","gateway/org/claude","groq/fast"]},
+    {"filter":{"tools":true},"models":["openai/gpt-large","openai/gpt-small","anthropic/claude-large","google/gemini-flash","gateway/org/routed","groq/fast"]},
+    {"filter":{"structured":true},"models":["openai/gpt-large","groq/fast"]},
+    {"filter":{"reasoning":true},"models":["openai/gpt-large","anthropic/claude-large"]},
+    {"filter":{"provider":"gateway"},"models":["gateway/org/small","gateway/org/routed","gateway/org/claude"]},
+    {"filter":{"protocol":"anthropic"},"models":["anthropic/claude-large","anthropic/claude-think","gateway/org/routed","gateway/org/claude"]},
+    {"filter":{"protocol":"responses","tools":true},"models":["openai/gpt-large","openai/gpt-small"]},
+    {"filter":{"context":150000},"models":["openai/gpt-large","anthropic/claude-large","anthropic/claude-think","google/gemini-flash"]},
+    {"filter":{"input":7000},"models":["openai/gpt-large","openai/gpt-small","anthropic/claude-large","anthropic/claude-think","google/gemini-flash","gateway/org/routed","gateway/org/claude","groq/fast"]},
+    {"filter":{"output":20000},"models":["openai/gpt-large","anthropic/claude-large","anthropic/claude-think","google/gemini-flash"]},
+    {"filter":{"input":100000,"output":60000},"models":["openai/gpt-large","anthropic/claude-large","anthropic/claude-think","google/gemini-flash"]},
+    {"filter":{"provider":"gateway","output":1},"models":["gateway/org/routed","gateway/org/claude"]},
+    {"filter":{"provider":"missing"},"models":[]},
+    {"filter":{"tools":true,"structured":true,"reasoning":true,"context":300000},"models":["openai/gpt-large"]}
+  ],
+  "unsupported":[
+    {"model":"openai/gpt-small","needs":{"tools":true,"structured":true,"reasoning":true},"reasons":["structured unsupported","reasoning unsupported"]},
+    {"model":"gateway/org/small","needs":{"tools":true,"structured":true,"input":7000,"output":10},"reasons":["tools unsupported","structured unknown","input limit 6000 below 7000","output limit unknown"]},
+    {"model":"gateway/org/claude","needs":{"tools":true,"context":40000},"reasons":["tools unknown","context limit 32000 below 40000"]},
+    {"model":"groq/fast","needs":{"input":131000,"output":8192},"reasons":["context limit 131072 below 139192"]},
+    {"model":"groq/fast","needs":{"context":200000,"output":9000},"reasons":["context limit 131072 below 200000","output limit 8192 below 9000"]},
+    {"model":"openai/gpt-large","needs":{"input":272000,"output":128000,"context":400000},"reasons":[]},
+    {"model":"openai/gpt-large","needs":{"input":272001},"reasons":["input limit 272000 below 272001"]},
+    {"model":"anthropic/claude-think","needs":{"reasoning":true,"structured":true},"reasons":["structured unknown","reasoning unsupported"]}
+  ],
+  "cost":[
+    {"model":"openai/gpt-large","usage":{"input":1000,"output":500,"cached":200},"usageKnown":true,"cost":{"input":0.001,"output":0.005,"cacheRead":0.000025,"cacheWrite":0,"total":0.006025}},
+    {"model":"openai/gpt-large","usage":{"input":200000,"output":1000,"cached":0},"usageKnown":true,"cost":{"input":0.25,"output":0.01,"cacheRead":0,"cacheWrite":0,"total":0.26}},
+    {"model":"openai/gpt-large","usage":{"input":200001,"output":1000,"cached":150000},"usageKnown":true,"cost":{"input":0.1250025,"output":0.015,"cacheRead":0.0375,"cacheWrite":0,"total":0.1775025}},
+    {"model":"openai/gpt-large","usage":{"input":1000,"output":500,"cached":0},"usageKnown":false,"cost":null},
+    {"model":"openai/gpt-large","usage":{"input":1000,"output":500,"cached":0,"cacheWrite":10},"usageKnown":true,"cost":null},
+    {"model":"openai/gpt-large","usage":{"input":100,"output":5,"cached":200},"usageKnown":true,"cost":null},
+    {"model":"openai/gpt-small","usage":{"input":123457,"output":7919,"cached":0},"usageKnown":true,"cost":{"input":0.018518549999999998,"output":0.004751399999999999,"cacheRead":0,"cacheWrite":0,"total":0.023269949999999998}},
+    {"model":"openai/gpt-small","usage":{"input":10,"output":10,"cached":5},"usageKnown":true,"cost":null},
+    {"model":"openai/gpt-small","usage":{"input":0,"output":0,"cached":0},"usageKnown":true,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}},
+    {"model":"anthropic/claude-large","usage":{"input":1000,"output":100,"cached":300,"cacheWrite":200},"usageKnown":true,"cost":{"input":0.0015,"output":0.0015,"cacheRead":0.00009,"cacheWrite":0.00075,"total":0.00384}},
+    {"model":"anthropic/claude-large","usage":{"input":200001,"output":100,"cached":1000,"cacheWrite":500},"usageKnown":true,"cost":{"input":1.191006,"output":0.00225,"cacheRead":0.0006,"cacheWrite":0.00375,"total":1.197606}},
+    {"model":"anthropic/claude-large","usage":{"input":500001,"output":100,"cached":0},"usageKnown":true,"cost":{"input":4.500009,"output":0.003,"cacheRead":0,"cacheWrite":0,"total":4.503009}},
+    {"model":"anthropic/claude-large","usage":{"input":500001,"output":100,"cached":1},"usageKnown":true,"cost":null},
+    {"model":"anthropic/claude-think","usage":{"input":10,"output":10,"cached":0},"usageKnown":true,"cost":null},
+    {"model":"google/gemini-flash","usage":{"input":999999,"output":65536,"cached":0},"usageKnown":true,"cost":{"input":0.29999970000000004,"output":0.16384,"cacheRead":0,"cacheWrite":0,"total":0.4638397}},
+    {"model":"gateway/org/small","usage":{"input":5000,"output":10,"cached":0},"usageKnown":true,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}},
+    {"model":"gateway/org/routed","usage":{"input":10,"output":10,"cached":0},"usageKnown":true,"cost":null},
+    {"model":"gateway/org/claude","usage":{"input":10,"output":10,"cached":0},"usageKnown":true,"cost":null},
+    {"model":"groq/fast","usage":{"input":10,"output":10,"cached":0},"usageKnown":true,"cost":null},
+    {"model":"openai/image-1","usage":{"input":0,"output":0,"cached":0},"usageKnown":true,"cost":null}
+  ],
+  "budget":[
+    {"limits":{"context":8192,"input":6400,"output":2048},"need":{"input":6000,"output":1024,"reserve":512},"budget":{"input":400,"output":656,"fits":true,"exceeded":[]}},
+    {"limits":{"context":8192,"input":6400,"output":2048},"need":{"input":7000,"output":2200},"budget":{"input":0,"output":0,"fits":false,"exceeded":["context","input","output"]}},
+    {"limits":{"output":500},"need":{"input":100},"budget":{"output":500,"exceeded":[]}},
+    {"limits":{"context":1000,"output":500},"need":{},"budget":{"exceeded":[]}},
+    {"limits":{"context":1000,"output":500},"need":{"output":1000},"budget":{"output":0,"fits":false,"exceeded":["output"]}},
+    {"limits":{"context":0},"need":{"input":0},"budget":{"input":0,"output":0,"fits":true,"exceeded":[]}},
+    {"limits":null,"need":{"input":1},"budget":{"exceeded":[]}},
+    {"limits":{"output":0},"need":{"output":1},"budget":{"output":0,"fits":false,"exceeded":["output"]}},
+    {"limits":{"context":9007199254740991},"need":{"input":9007199254740991,"reserve":1},"budget":{"input":0,"output":0,"fits":false,"exceeded":["context"]}},
+    {"limits":{"input":10},"need":{"input":10},"budget":{"input":0,"exceeded":[]}},
+    {"limits":{"input":10},"need":{"input":11,"output":5},"budget":{"input":0,"fits":false,"exceeded":["input"]}},
+    {"limits":{"context":100,"input":200},"need":{"input":50,"reserve":60},"budget":{"input":0,"output":0,"fits":false,"exceeded":["context"]}},
+    {"limits":{"context":100},"need":{"reserve":40},"budget":{"exceeded":[]}},
+    {"limits":{"context":100},"need":{"input":-1},"rejected":true},
+    {"limits":{"context":-1},"need":{"input":1},"rejected":true},
+    {"limits":{"context":100},"need":{"input":1,"output":-1},"rejected":true}
+  ],
+  "invalid":[
+    {"name":"list instead of providers","catalog":[]},
+    {"name":"null document","catalog":null},
+    {"name":"provider ID differs from its key","catalog":{"p":{"id":"other","name":"P","npm":"@ai-sdk/openai","api":"https://p.invalid/v1","env":["P_KEY"],"models":{"m":{"id":"m","name":"M","tool_call":true,"modalities":{"output":["text"]},"provider":{"api":"https://m.invalid/v1"},"limit":{"context":8192,"output":1024},"cost":{"input":1,"output":2}}}}}},
+    {"name":"provider without a name","catalog":{"p":{"id":"p","npm":"@ai-sdk/openai","api":"https://p.invalid/v1","env":["P_KEY"],"models":{"m":{"id":"m","name":"M","tool_call":true,"modalities":{"output":["text"]},"provider":{"api":"https://m.invalid/v1"},"limit":{"context":8192,"output":1024},"cost":{"input":1,"output":2}}}}}},
+    {"name":"provider without models","catalog":{"p":{"id":"p","name":"P","npm":"@ai-sdk/openai","api":"https://p.invalid/v1","env":["P_KEY"]}}},
+    {"name":"models as a list","catalog":{"p":{"id":"p","name":"P","npm":"@ai-sdk/openai","api":"https://p.invalid/v1","env":["P_KEY"],"models":[]}}},
+    {"name":"env with a number","catalog":{"p":{"id":"p","name":"P","npm":"@ai-sdk/openai","api":"https://p.invalid/v1","env":["A",1],"models":{"m":{"id":"m","name":"M","tool_call":true,"modalities":{"output":["text"]},"provider":{"api":"https://m.invalid/v1"},"limit":{"context":8192,"output":1024},"cost":{"input":1,"output":2}}}}}},
+    {"name":"env as text","catalog":{"p":{"id":"p","name":"P","npm":"@ai-sdk/openai","api":"https://p.invalid/v1","env":"A","models":{"m":{"id":"m","name":"M","tool_call":true,"modalities":{"output":["text"]},"provider":{"api":"https://m.invalid/v1"},"limit":{"context":8192,"output":1024},"cost":{"input":1,"output":2}}}}}},
+    {"name":"null npm","catalog":{"p":{"id":"p","name":"P","npm":null,"api":"https://p.invalid/v1","env":["P_KEY"],"models":{"m":{"id":"m","name":"M","tool_call":true,"modalities":{"output":["text"]},"provider":{"api":"https://m.invalid/v1"},"limit":{"context":8192,"output":1024},"cost":{"input":1,"output":2}}}}}},
+    {"name":"numeric api","catalog":{"p":{"id":"p","name":"P","npm":"@ai-sdk/openai","api":7,"env":["P_KEY"],"models":{"m":{"id":"m","name":"M","tool_call":true,"modalities":{"output":["text"]},"provider":{"api":"https://m.invalid/v1"},"limit":{"context":8192,"output":1024},"cost":{"input":1,"output":2}}}}}},
+    {"name":"model ID differs from its key","catalog":{"p":{"id":"p","name":"P","npm":"@ai-sdk/openai","api":"https://p.invalid/v1","env":["P_KEY"],"models":{"m":{"id":"other","name":"M","tool_call":true,"modalities":{"output":["text"]},"provider":{"api":"https://m.invalid/v1"},"limit":{"context":8192,"output":1024},"cost":{"input":1,"output":2}}}}}},
+    {"name":"model without a name","catalog":{"p":{"id":"p","name":"P","npm":"@ai-sdk/openai","api":"https://p.invalid/v1","env":["P_KEY"],"models":{"m":{"id":"m","tool_call":true,"modalities":{"output":["text"]},"provider":{"api":"https://m.invalid/v1"},"limit":{"context":8192,"output":1024},"cost":{"input":1,"output":2}}}}}},
+    {"name":"tool support as text","catalog":{"p":{"id":"p","name":"P","npm":"@ai-sdk/openai","api":"https://p.invalid/v1","env":["P_KEY"],"models":{"m":{"id":"m","name":"M","tool_call":"yes","modalities":{"output":["text"]},"provider":{"api":"https://m.invalid/v1"},"limit":{"context":8192,"output":1024},"cost":{"input":1,"output":2}}}}}},
+    {"name":"null reasoning","catalog":{"p":{"id":"p","name":"P","npm":"@ai-sdk/openai","api":"https://p.invalid/v1","env":["P_KEY"],"models":{"m":{"id":"m","name":"M","tool_call":true,"modalities":{"output":["text"]},"provider":{"api":"https://m.invalid/v1"},"limit":{"context":8192,"output":1024},"cost":{"input":1,"output":2},"reasoning":null}}}}},
+    {"name":"modalities as a list","catalog":{"p":{"id":"p","name":"P","npm":"@ai-sdk/openai","api":"https://p.invalid/v1","env":["P_KEY"],"models":{"m":{"id":"m","name":"M","tool_call":true,"modalities":[],"provider":{"api":"https://m.invalid/v1"},"limit":{"context":8192,"output":1024},"cost":{"input":1,"output":2}}}}}},
+    {"name":"output modalities as text","catalog":{"p":{"id":"p","name":"P","npm":"@ai-sdk/openai","api":"https://p.invalid/v1","env":["P_KEY"],"models":{"m":{"id":"m","name":"M","tool_call":true,"modalities":{"output":"text"},"provider":{"api":"https://m.invalid/v1"},"limit":{"context":8192,"output":1024},"cost":{"input":1,"output":2}}}}}},
+    {"name":"output modality as a number","catalog":{"p":{"id":"p","name":"P","npm":"@ai-sdk/openai","api":"https://p.invalid/v1","env":["P_KEY"],"models":{"m":{"id":"m","name":"M","tool_call":true,"modalities":{"output":[1]},"provider":{"api":"https://m.invalid/v1"},"limit":{"context":8192,"output":1024},"cost":{"input":1,"output":2}}}}}},
+    {"name":"model route as text","catalog":{"p":{"id":"p","name":"P","npm":"@ai-sdk/openai","api":"https://p.invalid/v1","env":["P_KEY"],"models":{"m":{"id":"m","name":"M","tool_call":true,"modalities":{"output":["text"]},"provider":"x","limit":{"context":8192,"output":1024},"cost":{"input":1,"output":2}}}}}},
+    {"name":"model route with a numeric api","catalog":{"p":{"id":"p","name":"P","npm":"@ai-sdk/openai","api":"https://p.invalid/v1","env":["P_KEY"],"models":{"m":{"id":"m","name":"M","tool_call":true,"modalities":{"output":["text"]},"provider":{"api":1},"limit":{"context":8192,"output":1024},"cost":{"input":1,"output":2}}}}}},
+    {"name":"fractional limit","catalog":{"p":{"id":"p","name":"P","npm":"@ai-sdk/openai","api":"https://p.invalid/v1","env":["P_KEY"],"models":{"m":{"id":"m","name":"M","tool_call":true,"modalities":{"output":["text"]},"provider":{"api":"https://m.invalid/v1"},"limit":{"context":1.5,"output":1024},"cost":{"input":1,"output":2}}}}}},
+    {"name":"negative limit","catalog":{"p":{"id":"p","name":"P","npm":"@ai-sdk/openai","api":"https://p.invalid/v1","env":["P_KEY"],"models":{"m":{"id":"m","name":"M","tool_call":true,"modalities":{"output":["text"]},"provider":{"api":"https://m.invalid/v1"},"limit":{"context":8192,"output":-1},"cost":{"input":1,"output":2}}}}}},
+    {"name":"limit as text","catalog":{"p":{"id":"p","name":"P","npm":"@ai-sdk/openai","api":"https://p.invalid/v1","env":["P_KEY"],"models":{"m":{"id":"m","name":"M","tool_call":true,"modalities":{"output":["text"]},"provider":{"api":"https://m.invalid/v1"},"limit":{"context":"8192","output":1024},"cost":{"input":1,"output":2}}}}}},
+    {"name":"limits as a list","catalog":{"p":{"id":"p","name":"P","npm":"@ai-sdk/openai","api":"https://p.invalid/v1","env":["P_KEY"],"models":{"m":{"id":"m","name":"M","tool_call":true,"modalities":{"output":["text"]},"provider":{"api":"https://m.invalid/v1"},"limit":[],"cost":{"input":1,"output":2}}}}}},
+    {"name":"negative price","catalog":{"p":{"id":"p","name":"P","npm":"@ai-sdk/openai","api":"https://p.invalid/v1","env":["P_KEY"],"models":{"m":{"id":"m","name":"M","tool_call":true,"modalities":{"output":["text"]},"provider":{"api":"https://m.invalid/v1"},"limit":{"context":8192,"output":1024},"cost":{"input":-0.1,"output":2}}}}}},
+    {"name":"price as text","catalog":{"p":{"id":"p","name":"P","npm":"@ai-sdk/openai","api":"https://p.invalid/v1","env":["P_KEY"],"models":{"m":{"id":"m","name":"M","tool_call":true,"modalities":{"output":["text"]},"provider":{"api":"https://m.invalid/v1"},"limit":{"context":8192,"output":1024},"cost":{"input":1,"output":"2"}}}}}},
+    {"name":"null price","catalog":{"p":{"id":"p","name":"P","npm":"@ai-sdk/openai","api":"https://p.invalid/v1","env":["P_KEY"],"models":{"m":{"id":"m","name":"M","tool_call":true,"modalities":{"output":["text"]},"provider":{"api":"https://m.invalid/v1"},"limit":{"context":8192,"output":1024},"cost":{"input":1,"output":2,"cache_read":null}}}}}},
+    {"name":"prices as text","catalog":{"p":{"id":"p","name":"P","npm":"@ai-sdk/openai","api":"https://p.invalid/v1","env":["P_KEY"],"models":{"m":{"id":"m","name":"M","tool_call":true,"modalities":{"output":["text"]},"provider":{"api":"https://m.invalid/v1"},"limit":{"context":8192,"output":1024},"cost":"free"}}}}},
+    {"name":"model as text","catalog":{"p":{"id":"p","name":"P","npm":"@ai-sdk/openai","api":"https://p.invalid/v1","env":["P_KEY"],"models":{"m":"x"}}}},
+    {"name":"provider as text","catalog":{"p":"x"}}
+  ],
+  "discover":[
+    {"name":"llama.cpp context and server claims","body":"{\"data\":[{\"id\":\"local\",\"meta\":{\"n_ctx\":8192,\"n_ctx_train\":262144},\"capabilities\":[\"tools\"]},{\"id\":\"other\",\"meta\":{\"n_ctx_train\":16384}},{\"id\":\"gateway\",\"limit\":{\"input\":7000,\"output\":0}}],\"has_more\":false,\"object\":\"list\"}","discovery":{"baseURL":"https://example.invalid/v1","source":"server","models":[{"id":"local","context":8192,"reported":{"id":"local","meta":{"n_ctx":8192,"n_ctx_train":262144},"capabilities":["tools"]}},{"id":"other","reported":{"id":"other","meta":{"n_ctx_train":16384}}},{"id":"gateway","input":7000,"output":0,"reported":{"id":"gateway","limit":{"input":7000,"output":0}}}],"reported":{"has_more":false,"object":"list"}}},
+    {"name":"limit wins over llama.cpp metadata","body":"{\"data\":[{\"id\":\"a\",\"limit\":{\"context\":1},\"meta\":{\"n_ctx\":2}}]}","discovery":{"baseURL":"https://example.invalid/v1","source":"server","models":[{"id":"a","context":1,"reported":{"id":"a","limit":{"context":1},"meta":{"n_ctx":2}}}],"reported":{}}},
+    {"name":"empty list","body":"{\"data\":[]}","discovery":{"baseURL":"https://example.invalid/v1","source":"server","models":[],"reported":{}}},
+    {"name":"limits as numbers in exponent form","body":"{\"data\":[{\"id\":\"a\",\"limit\":{\"context\":1000}}]}","discovery":{"baseURL":"https://example.invalid/v1","source":"server","models":[{"id":"a","context":1000,"reported":{"id":"a","limit":{"context":1000}}}],"reported":{}}},
+    {"name":"data is null","body":"{\"data\":null}","rejected":true},
+    {"name":"no data","body":"{\"models\":[]}","rejected":true},
+    {"name":"document is a list","body":"[]","rejected":true},
+    {"name":"blank ID","body":"{\"data\":[{\"id\":\" \"}]}","rejected":true},
+    {"name":"numeric ID","body":"{\"data\":[{\"id\":1}]}","rejected":true},
+    {"name":"repeated ID","body":"{\"data\":[{\"id\":\"x\"},{\"id\":\"x\"}]}","rejected":true},
+    {"name":"negative limit","body":"{\"data\":[{\"id\":\"x\",\"limit\":{\"input\":-1}}]}","rejected":true},
+    {"name":"fractional limit","body":"{\"data\":[{\"id\":\"x\",\"limit\":{\"output\":1.5}}]}","rejected":true},
+    {"name":"limit as text","body":"{\"data\":[{\"id\":\"x\",\"limit\":{\"context\":\"8192\"}}]}","rejected":true},
+    {"name":"limits as a list","body":"{\"data\":[{\"id\":\"x\",\"limit\":[]}]}","rejected":true},
+    {"name":"null limits","body":"{\"data\":[{\"id\":\"x\",\"limit\":null}]}","rejected":true},
+    {"name":"llama.cpp context as text","body":"{\"data\":[{\"id\":\"x\",\"meta\":{\"n_ctx\":\"8192\"}}]}","rejected":true},
+    {"name":"entry as text","body":"{\"data\":[\"x\"]}","rejected":true},
+    {"name":"metadata as text is ignored","body":"{\"data\":[{\"id\":\"x\",\"meta\":\"none\"}]}","discovery":{"baseURL":"https://example.invalid/v1","source":"server","models":[{"id":"x","reported":{"id":"x","meta":"none"}}],"reported":{}}}
+  ]
+}

@@ -2,10 +2,14 @@ package ai
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"io"
 	"math"
+	"net/http"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 )
 
@@ -153,4 +157,42 @@ func encode(v any) ([]byte, error) {
 		return nil, err
 	}
 	return bytes.TrimSuffix(buf.Bytes(), []byte("\n")), nil
+}
+
+// readDocument fetches one small JSON document. It refuses redirects, bounds
+// the body, never echoes it in an error, and applies a 30-second deadline
+// when the request's context has none.
+func readDocument(client *http.Client, request *http.Request, limit int) ([]byte, error) {
+	ctx := request.Context()
+	if _, bounded := ctx.Deadline(); !bounded {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+	}
+	plain := http.Client{}
+	if client != nil {
+		plain = *client
+	}
+	plain.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	res, err := plain.Do(request.WithContext(ctx))
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, &Error{Message: "cannot reach " + request.URL.Host}
+	}
+	defer res.Body.Close()
+	if res.StatusCode < 200 || res.StatusCode > 299 {
+		return nil, &Error{Message: "Document request failed with HTTP " + strconv.Itoa(res.StatusCode), Status: res.StatusCode}
+	}
+	data, err := io.ReadAll(io.LimitReader(res.Body, int64(limit)+1))
+	switch {
+	case ctx.Err() != nil:
+		return nil, ctx.Err()
+	case len(data) > limit:
+		return nil, &Error{Message: "Document byte limit exceeded", Code: "response_limit"}
+	case err != nil || !json.Valid(data):
+		return nil, &Error{Message: "Invalid document JSON", Status: res.StatusCode, Code: "invalid_json"}
+	}
+	return data, nil
 }
