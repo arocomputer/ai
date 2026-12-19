@@ -1,7 +1,7 @@
 // Verify provider resolution against a minimal models.dev document.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { find, parseCatalog, estimateCost, unsupported } from "../src/index.ts"
+import { find, parseCatalog, estimateCost, unsupported } from "../ts/index.ts"
 
 test("nested model IDs can override both provider protocol and route", () => {
   const catalog = parseCatalog({ host: {

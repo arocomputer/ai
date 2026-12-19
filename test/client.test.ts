@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { connect, type Diagnostics, type RetryEvent } from "../src/index.ts"
+import { connect, type Diagnostics, type RetryEvent } from "../ts/index.ts"
 import { stream } from "./stream.ts"
 
 const settings = { provider: "openai" as const, model: "fixture", apiKey: "fixture" }

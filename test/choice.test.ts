@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
-import { connect, type Protocol, type ToolChoice } from "../src/index.ts"
+import { connect, type Protocol, type ToolChoice } from "../ts/index.ts"
 import { stream } from "./stream.ts"
 
 const tools = ["lookup", "finish"].map((name) => ({
@@ -12,7 +12,7 @@ const tools = ["lookup", "finish"].map((name) => ({
 }))
 const input = { messages: [{ role: "user" as const, text: "Look it up" }], tools }
 const fixtures: { protocol: Protocol; events: object[] }[] = JSON.parse(
-  readFileSync(new URL("./fixtures/turns.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../fixtures/turns.json", import.meta.url), "utf8"),
 )
 
 for (const { protocol, events } of fixtures) {

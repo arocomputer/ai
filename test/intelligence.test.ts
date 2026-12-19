@@ -10,7 +10,7 @@ import {
   estimateCost,
   parseCatalog,
   unsupported,
-} from "../src/index.ts"
+} from "../ts/index.ts"
 
 const entry = {
   id: "demo",

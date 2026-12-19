@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { tokenBudget } from "../src/index.ts"
+import { tokenBudget } from "../ts/index.ts"
 
 test("both headroom values share the remaining context and respect separate caps", () => {
   const limits = { context: 8192, input: 6400, output: 2048 }
