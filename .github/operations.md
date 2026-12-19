@@ -67,7 +67,9 @@ repository's (see [arocomputer/actions](https://github.com/arocomputer/actions/t
    environment.
 3. The tag starts the workflow again. **verify** reruns the checks, confirms
    `package.json` matches the tag and builds the tarball with `bun run verify`,
-   which tests it as a consumer would. **publish** runs in the `Release`
+   which tests it as a consumer would. A comment on the
+   pull request then links the approval, and later says where to get the release
+   or what failed. **publish** runs in the `Release`
    environment, which waits for the owner's approval. It attests the tarball,
    publishes the GitHub release with it and the changelog notes, then publishes
    the same file to npm by trusted publishing, under `next` for a pre-release
