@@ -1,11 +1,43 @@
 {
   "areas": {
-    "protocols": {
-      "description": "The protocols and their adapters",
-      "paths": ["ts/protocols/**"]
+    "ts client": {
+      "description": "TypeScript: connect, streaming, retries, typed tools and probes",
+      "paths": ["ts/client/**", "ts/index.ts", "ts/turn.ts"]
+    },
+    "ts protocols": {
+      "description": "TypeScript: the three protocols and their transport",
+      "paths": ["ts/protocols/**", "ts/transport/**"]
+    },
+    "ts models": {
+      "description": "TypeScript: catalog, cost, budgets and discovery",
+      "paths": ["ts/models/**"]
+    },
+    "ts accounts": {
+      "description": "TypeScript: provider endpoints and account sign-in",
+      "paths": ["ts/providers/**"]
+    },
+    "go client": {
+      "description": "Go: connect, streaming, retries, typed tools and probes",
+      "paths": ["go/connect.go", "go/turn.go", "go/errors.go", "go/retry.go", "go/stream.go", "go/tools.go", "go/parse.go", "go/probe.go", "go/go.mod"]
+    },
+    "go protocols": {
+      "description": "Go: the three protocols and their transport",
+      "paths": ["go/responses.go", "go/chat.go", "go/anthropic.go", "go/result.go", "go/send.go", "go/sse.go", "go/json.go", "go/url.go"]
+    },
+    "go models": {
+      "description": "Go: catalog, cost, budgets and discovery",
+      "paths": ["go/catalog.go", "go/cost.go", "go/budget.go", "go/discover.go"]
+    },
+    "go accounts": {
+      "description": "Go: provider endpoints, account sign-in and key checks",
+      "paths": ["go/endpoints.go", "go/opencode.go", "go/openrouter.go", "go/chatgpt/**", "go/credentials/**"]
+    },
+    "fixtures": {
+      "description": "The portable fixtures both clients run",
+      "paths": ["fixtures/**"]
     },
     "examples": {
-      "description": "The examples, including the Rust bridge",
+      "description": "The examples and consumer checks",
       "paths": ["examples/**", "test/consumer/**"]
     }
   }
