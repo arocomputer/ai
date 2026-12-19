@@ -70,6 +70,6 @@ llama-server -m /path/to/model.gguf --alias local -c 8192 -np 1 -t 7 \
   --host 127.0.0.1 --port 8080 --no-webui --seed 1 --temp 0 --reasoning off
 ```
 
-In a second terminal, run `MODEL=local npm run --silent evaluate -- llama.cpp`.
+In a second terminal, run `MODEL=local bun run --silent evaluate llama.cpp`.
 Review the JSON even when the command returns a nonzero status. The
 generation seed is fixed. Probe inputs change on every run.

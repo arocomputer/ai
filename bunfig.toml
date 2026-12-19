@@ -1,5 +1,12 @@
-# bun lint: Bun's default rules, less the ones Ai breaks on purpose.
+# bun lint: Bun's default and correctness rules, less the ones Ai breaks on purpose.
 [lint.rules]
 "no-control-regex" = "off" # strips control characters from provider text
 "@typescript-eslint/no-explicit-any" = "off" # provider JSON is untyped until it's parsed
 "no-empty" = ["error", { allowEmptyCatch = true }]
+# node:test tracks the promises test() and describe() return.
+"@typescript-eslint/no-floating-promises" = ["error", { allowForKnownSafeCalls = [{ from = "package", package = "node:test", name = ["test", "describe", "suite", "it", "before", "after", "beforeEach", "afterEach"] }] }]
+# Tests read request bodies, which are always strings here.
+"@typescript-eslint/no-base-to-string" = "off"
+
+[lint.categories]
+correctness = "error"

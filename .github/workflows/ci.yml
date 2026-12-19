@@ -35,9 +35,9 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile --ignore-scripts
-      - run: npm run check
-      - run: npm test
-      - run: npm run verify
+      - run: bun run check
+      - run: bun run test
+      - run: bun run verify
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         if: runner.os == 'Linux'
         with:
@@ -45,7 +45,7 @@ jobs:
           cache: false
       - name: Check the native Go client
         if: runner.os == 'Linux'
-        run: npm run go
+        run: bun run go
       # Checks and builds must not leave files behind that a commit forgot.
       - name: Require a clean checkout
         run: |
@@ -75,7 +75,7 @@ jobs:
         with:
           go-version-file: go/go.mod
           cache: false
-      - run: npm run bridge
+      - run: bun run bridge
 
   lint:
     runs-on: ubuntu-24.04
@@ -94,7 +94,7 @@ jobs:
           echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $archive" | sha256sum -c -
           tar -C "$RUNNER_TEMP" -xzf "$archive" actionlint
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
-      - run: npm run lint
+      - run: bun run lint
 
   audit:
     runs-on: ubuntu-24.04

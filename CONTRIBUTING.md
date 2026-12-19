@@ -6,16 +6,16 @@ From a clean checkout run
 ```sh
 bun install --frozen-lockfile --ignore-scripts
 bunx husky    # once per clone: the pre-commit hook
-npm run check
-npm test
-npm run verify
+bun run check
+bun run test
+bun run verify
 ```
 
 The first command installs development dependencies. The remaining commands
 work offline. Each build replaces the generated `dist/` directory.
 Verification packs the library, installs that tarball into a
 temporary consumer, checks example types and exercises scripts and a
-loopback HTTP server under Node and Bun. With Go and Rust installed, run `npm run bridge` to compile and
+loopback HTTP server under Node and Bun. With Go and Rust installed, run `bun run bridge` to compile and
 run both callers. CI runs that check on Linux.
 
 [AGENTS.md](AGENTS.md) maps the source tree. Keep runtime dependencies at zero
@@ -24,7 +24,7 @@ storage and tool execution in the caller.
 
 ## Check an upgrade
 
-Run `npm run bench` for short turns or `npm run stress` for retained
+Run `bun run bench` for short turns or `bun run stress` for retained
 memory. [Verification](bench/README.md) covers how to compare two
 tarballs, exercise Ask and Diffuse without editing either checkout, and
 check reported usage. Keep paid calls outside CI.
@@ -42,6 +42,6 @@ Use a descriptive branch from main and open a PR. Add a note under Unreleased
 in [CHANGELOG.md](CHANGELOG.md) for user-visible changes and update examples
 when the public contract changes. Leave version selection to the owner.
 
-For infrastructure changes run `npm run lint` with actionlint, ShellCheck and
+For infrastructure changes run `bun run lint` with actionlint, ShellCheck and
 jq installed. [Repository operations](.github/operations.md) covers branch and
 tag rules, required checks and the owner-approved release procedure.
