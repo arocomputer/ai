@@ -19,6 +19,7 @@ type StreamEvent struct {
 // cancels the request. Turn.OnText is replaced.
 func (c *Client) Stream(ctx context.Context, turn Turn) iter.Seq2[StreamEvent, error] {
 	return func(yield func(StreamEvent, error) bool) {
+		turn := turn
 		ctx, cancel := context.WithCancel(ctx)
 		defer cancel()
 		var mu sync.Mutex
@@ -65,6 +66,8 @@ func (c *Client) Stream(ctx context.Context, turn Turn) iter.Seq2[StreamEvent, e
 				case err != nil:
 					yield(StreamEvent{}, err)
 				case !flush():
+				case ctx.Err() != nil:
+					yield(StreamEvent{}, ctx.Err())
 				case result.err != nil:
 					yield(StreamEvent{}, result.err)
 				default:

@@ -184,16 +184,18 @@ func TestFinishRejectsAnIDTokenThatDoesNotCheckOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, spoil := range map[string]func(*fakeIssuer){
-		"another nonce":    func(f *fakeIssuer) { f.claims["nonce"] = "other" },
-		"another audience": func(f *fakeIssuer) { f.claims["aud"] = []string{"client-2"} },
-		"another issuer":   func(f *fakeIssuer) { f.claims["iss"] = f.URL },
-		"expired":          func(f *fakeIssuer) { f.claims["exp"] = time.Now().Add(-time.Minute).Unix() },
-		"no subject":       func(f *fakeIssuer) { delete(f.claims, "sub") },
-		"unpublished key":  func(f *fakeIssuer) { f.signer = other },
-		"unsigned":         func(f *fakeIssuer) { f.alg = "none" },
-		"no ID token":      func(f *fakeIssuer) { f.claims = nil },
-		"no plan scope":    func(f *fakeIssuer) { f.answer["scope"] = "openid profile" },
-		"no refresh token": func(f *fakeIssuer) { delete(f.answer, "refresh_token") },
+		"another nonce":            func(f *fakeIssuer) { f.claims["nonce"] = "other" },
+		"another audience":         func(f *fakeIssuer) { f.claims["aud"] = []string{"client-2"} },
+		"another issuer":           func(f *fakeIssuer) { f.claims["iss"] = f.URL },
+		"expired":                  func(f *fakeIssuer) { f.claims["exp"] = time.Now().Add(-time.Minute).Unix() },
+		"no subject":               func(f *fakeIssuer) { delete(f.claims, "sub") },
+		"nonce in another case":    func(f *fakeIssuer) { f.claims["Nonce"] = f.claims["nonce"]; delete(f.claims, "nonce") },
+		"audience in another case": func(f *fakeIssuer) { f.claims["AUD"] = f.claims["aud"]; delete(f.claims, "aud") },
+		"unpublished key":          func(f *fakeIssuer) { f.signer = other },
+		"unsigned":                 func(f *fakeIssuer) { f.alg = "none" },
+		"no ID token":              func(f *fakeIssuer) { f.claims = nil },
+		"no plan scope":            func(f *fakeIssuer) { f.answer["scope"] = "openid profile" },
+		"no refresh token":         func(f *fakeIssuer) { delete(f.answer, "refresh_token") },
 	} {
 		f := newIssuer(t)
 		attempt, address := f.start(t, nil)
@@ -254,6 +256,14 @@ func TestRefreshRotatesTokensAndReportsRefusals(t *testing.T) {
 	if form := f.forms[0]; form.Get("grant_type") != "refresh_token" || form.Get("refresh_token") != "refresh-0" || form.Get("client_id") != "client-1" {
 		t.Fatal(form)
 	}
+	f.answer = map[string]any{"access_token": "access-2", "refresh_token": "refresh-2", "id_token": "new"}
+	if next, err = Refresh(t.Context(), account, f.URL); err != nil || next.RefreshToken != "refresh-2" || next.IDToken != "new" {
+		t.Fatalf("a rotated refresh token must replace the stored one: %+v %v", next, err)
+	}
+	f.answer = map[string]any{"access_token": "access-2", "refresh_token": ""}
+	if _, err = Refresh(t.Context(), account, f.URL); err == nil || !strings.Contains(err.Error(), "not granted") {
+		t.Fatal("an emptied refresh token must not fall back to the old one:", err)
+	}
 	f.answer = map[string]any{"access_token": "access-3", "refresh_token": "refresh-3", "scope": "openid"}
 	if _, err = Refresh(t.Context(), account, f.URL); err == nil || !strings.Contains(err.Error(), "not granted") {
 		t.Fatal(err)
@@ -263,11 +273,11 @@ func TestRefreshRotatesTokensAndReportsRefusals(t *testing.T) {
 	if _, err = Refresh(t.Context(), account, f.URL); !errors.As(err, &refusal) || refusal.Code != "invalid_grant" || refusal.Message != "OpenAI refused the renewal: Token was revoked" {
 		t.Fatal(err)
 	}
-	if _, err = Refresh(t.Context(), Account{ClientID: "client-1"}, f.URL); err == nil || len(f.forms) != 3 {
+	if _, err = Refresh(t.Context(), Account{ClientID: "client-1"}, f.URL); err == nil || len(f.forms) != 5 {
 		t.Fatal("a refresh without a token reached the issuer", err)
 	}
 	for _, origin := range []string{"https://127.0.0.1", "http://example.invalid", f.URL + "/"} {
-		if _, err = Refresh(t.Context(), account, origin); err == nil || len(f.forms) != 3 {
+		if _, err = Refresh(t.Context(), account, origin); err == nil || len(f.forms) != 5 {
 			t.Fatal("accepted test issuer", origin)
 		}
 	}

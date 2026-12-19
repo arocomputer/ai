@@ -1,9 +1,7 @@
 package ai
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -99,24 +97,19 @@ func OpenCodeGoUsage(ctx context.Context, account GoAccount) (GoUsage, error) {
 		}
 		break
 	}
-	var body struct{ Usage map[string]json.RawMessage }
-	_ = json.Unmarshal(data, &body)
+	document, _ := parseValue(data)
+	usage0 := at(document, "usage")
 	var usage GoUsage
 	for name, meter := range map[string]*GoMeter{"rolling": &usage.Rolling, "weekly": &usage.Weekly, "monthly": &usage.Monthly} {
-		dec := json.NewDecoder(bytes.NewReader(body.Usage[name]))
-		var m struct {
-			Status   *string
-			Percent  *int
-			ResetsAt *string
-		}
-		if dec.Decode(&m) != nil || m.Status == nil || m.Percent == nil || m.ResetsAt == nil ||
-			*m.Status != "ok" && *m.Status != "rate-limited" || *m.Percent < 0 || *m.Percent > 100 {
+		m := at(usage0, name)
+		status, _ := at(m, "status").(string)
+		percent, whole := safeInt(at(m, "percent"))
+		resets, _ := at(m, "resetsAt").(string)
+		if _, err := time.Parse(time.RFC3339, resets); err != nil || !whole || percent < 0 || percent > 100 ||
+			status != "ok" && status != "rate-limited" {
 			return GoUsage{}, errors.New("ai: invalid OpenCode Go usage")
 		}
-		if _, err := time.Parse(time.RFC3339, *m.ResetsAt); err != nil {
-			return GoUsage{}, errors.New("ai: invalid OpenCode Go usage")
-		}
-		*meter = GoMeter{*m.Status, *m.Percent, *m.ResetsAt}
+		*meter = GoMeter{status, int(percent), resets}
 	}
 	return usage, nil
 }
