@@ -1,0 +1,289 @@
+package ai
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+func textDelta(text string) string {
+	return `data: {"type":"response.output_text.delta","delta":` + strconv.Quote(text) + `}` + "\n\n"
+}
+
+func chatAnswer(content, finish string) *http.Response {
+	chunk, _ := json.Marshal(obj{"choices": []obj{{"delta": obj{"content": content}, "finish_reason": finish}}})
+	return reply(200, "data: "+string(chunk)+"\n\n", nil)
+}
+
+func TestStreamYieldsTextThenTheValidatedTurn(t *testing.T) {
+	client := connect(t, Connection{}, func(*http.Request) (*http.Response, error) {
+		return reply(200, textDelta("Preview ")+textDelta("port 4173")+completed, nil), nil
+	})
+	var text strings.Builder
+	var final *Response
+	for event, err := range client.Stream(t.Context(), hello) {
+		if err != nil || final != nil {
+			t.Fatal(event, err)
+		}
+		text.WriteString(event.Text)
+		final = event.Response
+	}
+	if text.String() != "Preview port 4173" || final == nil || final.Outcome != OutcomeText {
+		t.Fatal(text.String(), final)
+	}
+}
+
+func TestStreamDeliversTextBeforeAFailure(t *testing.T) {
+	client := connect(t, Connection{}, func(*http.Request) (*http.Response, error) {
+		return reply(200, textDelta("Hi"), nil), nil
+	})
+	var text strings.Builder
+	var last error
+	for event, err := range client.Stream(t.Context(), hello) {
+		text.WriteString(event.Text)
+		last = err
+	}
+	if text.String() != "Hi" || code(last) != "stream_interrupted" {
+		t.Fatal(text.String(), last)
+	}
+}
+
+func TestBreakingAStreamCancelsTheRequest(t *testing.T) {
+	cancelled := make(chan struct{})
+	client := connect(t, Connection{}, func(r *http.Request) (*http.Response, error) {
+		go func() { <-r.Context().Done(); close(cancelled) }()
+		return stalled(r, textDelta("Hi")), nil
+	})
+	for range client.Stream(t.Context(), hello) {
+		break
+	}
+	<-cancelled
+}
+
+func TestCancelledStreamHidesTheBufferedResult(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	client := connect(t, Connection{}, func(*http.Request) (*http.Response, error) {
+		return reply(200, textDelta("Hi")+completed, nil), nil
+	})
+	for event, err := range client.Stream(ctx, hello) {
+		cancel()
+		if event.Response != nil {
+			t.Fatal("result after cancellation")
+		}
+		if err != nil && !errors.Is(err, context.Canceled) {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestPortableAnswers(t *testing.T) {
+	var cases []struct {
+		Name, Text string
+		Accepted   bool
+	}
+	load(t, "answers", &cases)
+	for _, f := range cases {
+		t.Run(f.Name, func(t *testing.T) {
+			client := scripted(t, ProtocolChat, func(*http.Request) (*http.Response, error) { return chatAnswer(f.Text, "stop"), nil })
+			parsed := false
+			_, _, err := Structured(t.Context(), client, hello, Answer[bool]{Schema: json.RawMessage(`{}`), Parse: func([]byte) (bool, error) {
+				parsed = true
+				return true, nil
+			}})
+			if (err == nil) != f.Accepted || parsed != f.Accepted {
+				t.Fatal(parsed, err)
+			}
+		})
+	}
+}
+
+func TestStructuredNeverDowngradesANativeSchema(t *testing.T) {
+	var body map[string]any
+	client := scripted(t, ProtocolAnthropic, func(r *http.Request) (*http.Response, error) {
+		body = sent(t, r)
+		return reply(200, `data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":"{\"port\":4173}"}}`+"\n\n"+
+			`data: {"type":"content_block_stop","index":0}`+"\n\n"+terminal["messages"], nil), nil
+	})
+	type preview struct{ Port int }
+	schema := json.RawMessage(`{"type":"object","properties":{"port":{"type":"integer"}},"required":["port"],"additionalProperties":false}`)
+	turn := hello
+	turn.Tools, turn.ToolChoice = []Tool{{Name: "lookup"}}, Required
+	value, _, err := Structured(t.Context(), client, turn, Answer[preview]{Schema: schema})
+	if err != nil || value.Port != 4173 || body["output_config"] == nil || body["tools"] != nil || body["tool_choice"] != nil {
+		t.Fatal(value, body, err)
+	}
+	invalid := errors.New("invalid result")
+	_, _, err = Structured(t.Context(), client, hello, Answer[preview]{Schema: schema, Prompt: true, Parse: func([]byte) (preview, error) { return preview{}, invalid }})
+	system := fmt.Sprint(body["system"])
+	if !errors.Is(err, invalid) || body["output_config"] != nil || !strings.Contains(system, `"port"`) {
+		t.Fatal(body, err)
+	}
+	// The default decoder rejects a field the type doesn't declare.
+	if _, _, err = Structured(t.Context(), client, hello, Answer[struct{ Host string }]{Schema: schema}); err == nil {
+		t.Fatal("accepted an unknown field")
+	}
+}
+
+func TestStructuredRejectsARefusal(t *testing.T) {
+	client := scripted(t, ProtocolChat, func(*http.Request) (*http.Response, error) {
+		return reply(200, `data: {"choices":[{"delta":{"refusal":"declined"},"finish_reason":"stop"}]}`+"\n\n", nil), nil
+	})
+	_, response, err := Structured(t.Context(), client, hello, Answer[any]{Schema: json.RawMessage(`{}`), Parse: func([]byte) (any, error) {
+		t.Error("parsed a refusal")
+		return nil, nil
+	}})
+	if err == nil || response.Outcome != OutcomeRefused {
+		t.Fatal(response, err)
+	}
+}
+
+func TestParseCallsValidatesTheWholeBatch(t *testing.T) {
+	type port struct{ Port int }
+	lookup := JSONTool[port](Tool{Name: "lookup", Description: "Look up the port", Parameters: json.RawMessage(`{"type":"object"}`)})
+	stop := TypedTool{Tool: Tool{Name: "stop"}, Parse: func([]byte) (any, error) { return true, nil }}
+	call := Call{ID: "one", Name: "lookup", Arguments: `{"port":4173}`}
+	parsed, err := ParseCalls([]Call{call}, []TypedTool{lookup, stop})
+	if err != nil || len(parsed) != 1 || parsed[0].Args != (port{4173}) || parsed[0].ID != "one" {
+		t.Fatal(parsed, err)
+	}
+	for _, arguments := range []string{`{"port":3,"nested":{"a":1,"\u0061":2}}`, `{"port":"text"}`, `{"port":1,"extra":2}`, `[]`, `7`} {
+		if _, err := ParseCalls([]Call{call, {ID: "two", Name: "lookup", Arguments: arguments}}, []TypedTool{lookup}); err == nil {
+			t.Fatal("accepted", arguments)
+		}
+	}
+	for name, attempt := range map[string]func() ([]ParsedCall, error){
+		"repeated call ID": func() ([]ParsedCall, error) { return ParseCalls([]Call{call, call}, []TypedTool{lookup}) },
+		"unknown tool":     func() ([]ParsedCall, error) { return ParseCalls([]Call{call}, []TypedTool{stop}) },
+		"blank call ID": func() ([]ParsedCall, error) {
+			return ParseCalls([]Call{{ID: " ", Name: "lookup", Arguments: "{}"}}, []TypedTool{lookup})
+		},
+		"repeated tool name": func() ([]ParsedCall, error) { return ParseCalls(nil, []TypedTool{lookup, lookup}) },
+	} {
+		if _, err := attempt(); err == nil {
+			t.Fatal("accepted", name)
+		}
+	}
+}
+
+var number = regexp.MustCompile(`\d+`)
+
+// local connects to an anonymous llama.cpp preset over Chat Completions.
+func local(t *testing.T, transport func(body map[string]any, messages []any) *http.Response) *Client {
+	t.Helper()
+	client, err := Connect(Connection{Provider: "llama.cpp", Model: "fixture", HTTPClient: &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		body := sent(t, r)
+		return transport(body, body["messages"].([]any)), nil
+	})}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return client
+}
+
+func content(message any) string {
+	text, _ := message.(map[string]any)["content"].(string)
+	return text
+}
+
+func portCall(revision, name string) *http.Response {
+	return reply(200, `data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"a","function":{"name":"`+name+`","arguments":"{\"revision\":`+revision+`}"}}]},"finish_reason":"tool_calls"}]}`+"\n\n", nil)
+}
+
+func TestProbeRequiresExplicitWork(t *testing.T) {
+	client := local(t, func(map[string]any, []any) *http.Response {
+		t.Error("request sent")
+		return chatAnswer("unrequested", "stop")
+	})
+	if _, err := client.Probe(t.Context(), ProbeOptions{}); err == nil {
+		t.Fatal("ran without a selection")
+	}
+	if _, err := client.Probe(t.Context(), ProbeOptions{Tools: true, Context: 16385}); err == nil {
+		t.Fatal("accepted an oversized context")
+	}
+}
+
+func TestProbesCheckContentTruncationAndDuplicateFields(t *testing.T) {
+	client := local(t, func(body map[string]any, messages []any) *http.Response {
+		text := content(messages[len(messages)-1])
+		found := number.FindString(text)
+		switch n, _ := strconv.Atoi(found); {
+		case body["response_format"] != nil:
+			return chatAnswer(`{"revision":1,"revision":`+found+`}`, "stop")
+		case len(messages) == 2:
+			return chatAnswer(strconv.Itoa(n+1), "stop")
+		case strings.Contains(text, "padding"):
+			return chatAnswer(found, "length")
+		}
+		return chatAnswer(found, "stop")
+	})
+	got, err := client.Probe(t.Context(), ProbeOptions{Streaming: true, Instructions: true, Structured: true, Context: 20})
+	if err != nil || len(got) != 4 || got[ProbeStreaming].Status != "pass" || got[ProbeStreaming].UsageKnown || got[ProbeStreaming].FirstText == 0 ||
+		got[ProbeInstructions].Reason != "text" || got[ProbeStructured].Reason != "json" || got[ProbeContext].Reason != "incomplete" {
+		t.Fatal(got, err)
+	}
+}
+
+func TestProbeRejectsTheDistractorAndAStaleRetry(t *testing.T) {
+	step := 0
+	client := local(t, func(_ map[string]any, messages []any) *http.Response {
+		step++
+		name := "read_port"
+		if step == 1 {
+			name = "read_size"
+		}
+		return portCall(number.FindString(content(messages[0])), name)
+	})
+	got, err := client.Probe(t.Context(), ProbeOptions{Tools: true, Recovery: true})
+	if err != nil || got[ProbeTools].Reason != "call" || got[ProbeRecovery].Turns != 2 || got[ProbeRecovery].Reason != "call" {
+		t.Fatal(got, err)
+	}
+}
+
+func TestProbeReplaysTheToolOutputAndCorrectsArguments(t *testing.T) {
+	client := local(t, func(_ map[string]any, messages []any) *http.Response {
+		last := messages[len(messages)-1].(map[string]any)
+		text := content(last)
+		switch {
+		case last["role"] == "user":
+			return portCall(number.FindString(text), "read_port")
+		case last["role"] != "tool" || last["tool_call_id"] != "a":
+			return chatAnswer("missing replay", "stop")
+		case strings.HasPrefix(text, "Error"):
+			return portCall(number.FindString(text), "read_port")
+		}
+		return chatAnswer(number.FindString(text), "stop")
+	})
+	got, err := client.Probe(t.Context(), ProbeOptions{MultiTurn: true, Recovery: true})
+	if err != nil || got[ProbeMultiTurn].Status != "pass" || got[ProbeRecovery].Status != "pass" || got[ProbeMultiTurn].Turns != 2 || got[ProbeRecovery].Turns != 2 {
+		t.Fatal(got, err)
+	}
+}
+
+func TestProbeKeepsRequestErrorsApartAndPrivate(t *testing.T) {
+	client := local(t, func(map[string]any, []any) *http.Response { return reply(503, "private response", nil) })
+	got, err := client.Probe(t.Context(), ProbeOptions{Tools: true})
+	if result := got[ProbeTools]; err != nil || result.Status != "error" || result.Reason != "request" || result.HTTPStatus != 503 || strings.Contains(fmt.Sprint(got), "private") {
+		t.Fatal(got, err)
+	}
+}
+
+func TestProbeStopsWhenCancelled(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	attempts := 0
+	client := local(t, func(map[string]any, []any) *http.Response {
+		attempts++
+		cancel()
+		return chatAnswer("ignored", "stop")
+	})
+	if _, err := client.Probe(ctx, ProbeOptions{Streaming: true, Tools: true}); !errors.Is(err, context.Canceled) || attempts != 1 {
+		t.Fatal(attempts, err)
+	}
+}

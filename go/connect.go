@@ -1,7 +1,9 @@
 package ai
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"time"
@@ -112,4 +114,55 @@ func (c *Client) Complete(ctx context.Context, turn Turn) (Response, error) {
 		defer cancel()
 	}
 	return c.runner.Complete(ctx, Request{Model: c.model, Turn: turn})
+}
+
+// Answer describes the JSON value a structured turn must return.
+type Answer[T any] struct {
+	// Schema is the JSON Schema sent to the model.
+	Schema json.RawMessage
+	// Prompt asks for the schema in the instructions instead of requiring the
+	// provider's native schema support.
+	Prompt bool
+	// Parse validates the answer's JSON text and must fail on an invalid
+	// value. Nil decodes into T and rejects unknown fields.
+	Parse func(answer []byte) (T, error)
+}
+
+// Structured sends one turn without tools and returns its JSON answer as T.
+// It fails unless the turn completed as text holding one JSON document with no
+// repeated keys. A native schema is never silently downgraded to a prompt.
+func Structured[T any](ctx context.Context, client *Client, turn Turn, answer Answer[T]) (T, Response, error) {
+	var zero T
+	turn.Tools, turn.ToolChoice, turn.Schema, turn.StrictSchema = nil, ToolChoice{}, nil, false
+	if answer.Prompt {
+		var schema bytes.Buffer
+		if err := json.Compact(&schema, answer.Schema); err != nil {
+			return zero, Response{}, errors.New("ai: invalid answer schema")
+		}
+		turn.Instructions += "\nReturn only JSON matching " + schema.String()
+	} else {
+		turn.Schema, turn.StrictSchema = answer.Schema, true
+	}
+	response, err := client.Complete(ctx, turn)
+	if err != nil {
+		return zero, Response{}, err
+	}
+	if response.Outcome != OutcomeText || response.Incomplete != "" || len(response.Message.Calls) > 0 {
+		return zero, response, errors.New("ai: expected a complete JSON answer, received " + string(response.Outcome))
+	}
+	text := []byte(response.Message.Text)
+	if parseUnique(text) != nil {
+		return zero, response, errors.New("ai: invalid JSON answer")
+	}
+	parse := answer.Parse
+	if parse == nil {
+		parse = func(data []byte) (T, error) {
+			var value T
+			dec := json.NewDecoder(bytes.NewReader(data))
+			dec.DisallowUnknownFields()
+			return value, dec.Decode(&value)
+		}
+	}
+	value, err := parse(text)
+	return value, response, err
 }
