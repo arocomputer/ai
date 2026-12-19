@@ -17,7 +17,8 @@ model access or particular programming language is required.
 
 The [TypeScript runner](../test/contract.test.ts) and [native Go client](../go/README.md)
 read these files directly. Add a portable fixture for each newly supported
-behavior, and keep both clients passing it.
+behavior, and keep both clients passing it. When the clients disagree,
+TypeScript is the reference.
 
 ## Failure and replay cases
 

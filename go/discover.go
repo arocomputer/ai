@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // DiscoveredModel is a server's model ID with any limits it advertises.
@@ -115,7 +116,7 @@ func Discover(ctx context.Context, endpoint Endpoint) (Discovery, error) {
 			}
 			return Discovery{}, err
 		}
-		if !json.Valid(data) {
+		if !utf8.Valid(data) || !json.Valid(data) {
 			return Discovery{}, &Error{Message: "Invalid document JSON", Status: res.StatusCode, Code: "invalid_json"}
 		}
 		list, err := readModels(data)

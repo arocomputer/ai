@@ -11,10 +11,11 @@ user connects an account. Pass the returned account and a model ID to
 
 ## Start a local sign-in
 
-Import the helpers from `@arocomputer/ai/chatgpt`. Your application
-supplies its display name, a persistent opaque ID for this installation
-and a way to open the system browser. Pass the previous account when
-the same user signs in again.
+Import the helpers from `@arocomputer/ai/chatgpt`. In Go, the
+[chatgpt package](../go/README.md#connect-an-account) follows the same
+steps. Your application supplies its display name, a persistent opaque ID
+for this installation and a way to open the system browser. Pass the
+previous account when the same user signs in again.
 
 ```ts
 import { begin, type Account } from "@arocomputer/ai/chatgpt"
