@@ -1,10 +1,11 @@
 name: report
 
 # Keeps one issue open while a workflow below is failing on main, and closes it once
-# that workflow passes again. Add a workflow here when it should be watched.
+# that workflow passes again. A failed release has its own issue, open until one succeeds.
+# Add a workflow here when it should be watched.
 on:
   workflow_run: # zizmor: ignore[dangerous-triggers] -- runs trusted default-branch code and reads only run metadata
-    workflows: [ci, docs]
+    workflows: [ci, docs, release]
     types: [completed]
 
 permissions: {}
@@ -21,6 +22,6 @@ jobs:
       actions: read
       issues: write
     steps:
-      - uses: arocomputer/actions/report@a36d21a312694625a5b2d8427721a049143c7e84 # report/v1.0.0
+      - uses: arocomputer/actions/report@4fdabe98d0e5a7e28d1f47d1222c336c430818ad # report/v1.1.0
         with:
           token: ${{ github.token }}
