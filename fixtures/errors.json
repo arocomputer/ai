@@ -315,5 +315,23 @@
     "protocol":"responses",
     "chunks":["data: {\"type\":\"response.completed\",\"response\":{\"status\":\"queued\"}}\n\n"],
     "expected":{"status":200,"code":"invalid_turn","message":"unexpected response status","retried":false,"overflowed":false}
+  },
+  {
+    "name":"chat choices as text",
+    "protocol":"chat",
+    "chunks":["data: {\"choices\":\"stop\"}\n\n"],
+    "expected":{"status":200,"code":"invalid_turn","message":"unexpected Chat choice","retried":false,"overflowed":false}
+  },
+  {
+    "name":"chat tool fragment as a list",
+    "protocol":"chat",
+    "chunks":["data: {\"choices\":[{\"delta\":{\"tool_calls\":[[1]]},\"finish_reason\":\"stop\"}]}\n\n"],
+    "expected":{"status":200,"code":"invalid_turn","message":"tool calls with a text stop","retried":false,"overflowed":false}
+  },
+  {
+    "name":"responses incomplete reason of another type",
+    "protocol":"responses",
+    "chunks":["data: {\"type\":\"response.incomplete\",\"response\":{\"status\":\"incomplete\",\"incomplete_details\":{\"reason\":true}}}\n\n"],
+    "expected":{"status":200,"code":"invalid_turn","message":"invalid provider metadata","retried":false,"overflowed":false}
   }
 ]

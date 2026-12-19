@@ -373,10 +373,9 @@ func decodeResponses(stream *events, onText func(string), namespace string) (Res
 				incomplete = "refusal"
 			case partial:
 				incomplete = "incomplete"
+				// A reason of another type is also the stop reason, which result rejects.
 				if s, ok := reason.(string); ok && s != "" {
 					incomplete = s
-				} else if truthy(reason) {
-					return Response{}, invalid("invalid stop reason")
 				}
 			}
 			fallback := "completed"
