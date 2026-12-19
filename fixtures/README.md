@@ -39,3 +39,25 @@ the prefix immediately after message_start. Append the returned assistant
 message and a tool result for call `a`, name `lookup`, output `ok`. On the
 next request, compare the array in `field` after the initial user message
 with `suffix`. Keep opaque signed and encrypted data intact.
+
+## Requests
+
+Each row of [requests.json](requests.json) has a `connection` and a `turn`.
+Connect with a fake transport and send the turn. Reply with any stream. The
+reply is not compared.
+
+- Compare the request `url`, the complete `headers` map with lowercase names,
+  and `body` as parsed JSON. Key order doesn't matter. Send nothing else.
+- A `rejected` row must fail before any request or key lookup.
+
+## Errors
+
+Each row of [errors.json](errors.json) is one failed turn on a custom
+connection with key `k`. Reply with `status`, `headers` and `body`, or with
+HTTP 200 and the `chunks` joined, or the bytes in `hex`.
+
+- Compare the error's `status`, `code`, `message` and `retryAfter` in seconds
+  with `expected`. A missing `retryAfter` means the error carries none.
+- `overflowed` is the answer to "did the conversation exceed the context window?"
+- For `retried`, allow one retry and cancel inside the retry notification.
+  A transient failure reaches the notification. A permanent one never does.
