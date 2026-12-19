@@ -1,0 +1,223 @@
+package ai
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"math"
+	"net/http"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+)
+
+// plain round-trips a value through JSON, so it compares with fixture data.
+func plain(t *testing.T, v any) any {
+	t.Helper()
+	data, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out any
+	if err = json.Unmarshal(data, &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+type catalogFixture struct {
+	Catalog json.RawMessage
+	Find    []struct {
+		Name     string
+		Model    any
+		Rejected bool
+	}
+	List []struct {
+		Filter ModelFilter
+		Models []string
+	}
+	Unsupported []struct {
+		Model   string
+		Needs   Requirements
+		Reasons []string
+	}
+	Cost []struct {
+		Model      string
+		Usage      Usage
+		UsageKnown bool
+		Cost       *Cost
+	}
+	Budget []struct {
+		Limits   TokenLimits
+		Need     TokenNeed
+		Budget   any
+		Rejected bool
+	}
+	Invalid []struct {
+		Name    string
+		Catalog json.RawMessage
+	}
+	Discover []struct {
+		Name, Body string
+		Discovery  any
+		Rejected   bool
+	}
+}
+
+func TestPortableCatalog(t *testing.T) {
+	var f catalogFixture
+	load(t, "catalog", &f)
+	catalog, err := ParseCatalog(f.Catalog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored, _ := json.Marshal(catalog); !reflect.DeepEqual(plain(t, json.RawMessage(stored)), plain(t, f.Catalog)) {
+		t.Fatal("a catalog must marshal back to its document")
+	}
+	for _, c := range f.Find {
+		model, err := catalog.Find(c.Name)
+		if c.Rejected != (err != nil) || !c.Rejected && !reflect.DeepEqual(plain(t, model), c.Model) {
+			t.Errorf("find %s: %v %v", c.Name, plain(t, model), err)
+		}
+	}
+	for _, c := range f.List {
+		models, err := catalog.List(c.Filter)
+		names := []string{}
+		for _, m := range models {
+			names = append(names, m.Provider+"/"+m.ID)
+		}
+		if err != nil || !reflect.DeepEqual(names, c.Models) {
+			t.Errorf("list %+v: %v %v, want %v", c.Filter, names, err, c.Models)
+		}
+	}
+	for _, c := range f.Unsupported {
+		model, _ := catalog.Find(c.Model)
+		if reasons, err := model.Unsupported(c.Needs); err != nil || !reflect.DeepEqual(reasons, c.Reasons) {
+			t.Errorf("unsupported %s: %v %v, want %v", c.Model, reasons, err, c.Reasons)
+		}
+	}
+	for _, c := range f.Invalid {
+		if _, err := ParseCatalog(c.Catalog); err == nil {
+			t.Error("accepted a catalog with", c.Name)
+		}
+	}
+	close := func(a, b float64) bool { return math.Abs(a-b) <= 1e-12*math.Max(math.Abs(a), math.Abs(b)) }
+	for _, c := range f.Cost {
+		model, _ := catalog.Find(c.Model)
+		turn := Response{Usage: c.Usage, UsageKnown: c.UsageKnown}
+		got, ok := model.CostBreakdown(turn)
+		total, okTotal := model.EstimateCost(turn)
+		if ok != (c.Cost != nil) || ok != okTotal || total != got.Total {
+			t.Errorf("cost %s %+v: %+v %v", c.Model, c.Usage, got, ok)
+		} else if want := c.Cost; ok && !(close(got.Input, want.Input) && close(got.Output, want.Output) &&
+			close(got.CacheRead, want.CacheRead) && close(got.CacheWrite, want.CacheWrite) && close(got.Total, want.Total)) {
+			t.Errorf("cost %s %+v: %+v, want %+v", c.Model, c.Usage, got, *want)
+		}
+	}
+	for _, c := range f.Budget {
+		budget, err := c.Limits.Budget(c.Need)
+		if c.Rejected != (err != nil) || !c.Rejected && !reflect.DeepEqual(plain(t, budget), c.Budget) {
+			t.Errorf("budget %v %v: %v %v, want %v", plain(t, c.Limits), plain(t, c.Need), plain(t, budget), err, c.Budget)
+		}
+	}
+	for _, c := range f.Discover {
+		list, err := Discover(t.Context(), Endpoint{BaseURL: "https://example.invalid/v1/", HTTPClient: &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			if r.Method != http.MethodGet || r.URL.String() != "https://example.invalid/v1/models" || r.Header.Get("Authorization") != "" {
+				t.Error(r.Method, r.URL, r.Header)
+			}
+			return reply(200, c.Body, nil), nil
+		})}})
+		if c.Rejected {
+			if code(err) != "invalid_model_list" {
+				t.Errorf("discover %s: %v %v", c.Name, list, err)
+			}
+		} else if err != nil || !reflect.DeepEqual(plain(t, list), c.Discovery) {
+			t.Errorf("discover %s: %v %v", c.Name, plain(t, list), err)
+		}
+	}
+}
+
+func TestDiscoveryRefusesUnsafeDestinationsBeforeAKey(t *testing.T) {
+	for _, url := range []string{"http://example.invalid", "https://example.invalid/v1?x=1", "https://example.invalid/v1#x", "https://me@example.invalid", " https://example.invalid", ""} {
+		_, err := Discover(t.Context(), Endpoint{BaseURL: url, KeyFunc: func(context.Context, bool) (string, error) {
+			t.Error("credential lookup for", url)
+			return "", nil
+		}})
+		if err == nil {
+			t.Error("accepted", url)
+		}
+	}
+}
+
+func TestDiscoveryRenewsOnceOnTheSameEndpoint(t *testing.T) {
+	var seen []string
+	_, err := Discover(t.Context(), Endpoint{
+		BaseURL: "https://example.invalid/v1",
+		KeyFunc: func(_ context.Context, renew bool) (string, error) {
+			if renew {
+				return "renewed", nil
+			}
+			return "first", nil
+		},
+		HTTPClient: &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			seen = append(seen, r.Header.Get("Authorization"))
+			return reply(401, "private", nil), nil
+		})},
+	})
+	var failure *Error
+	if !errors.As(err, &failure) || failure.Status != 401 || strings.Contains(failure.Message, "private") || strings.Join(seen, ",") != "Bearer first,Bearer renewed" {
+		t.Fatal(seen, err)
+	}
+}
+
+func TestDiscoveryBoundsTheBodyAndItsDeadlines(t *testing.T) {
+	endpoint := Endpoint{BaseURL: "https://example.invalid/v1", Limits: Limits{Response: 4}, HTTPClient: &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		return stalled(r, `{"data":`), nil
+	})}}
+	if _, err := Discover(t.Context(), endpoint); code(err) != "response_limit" {
+		t.Fatal(err)
+	}
+	endpoint.Limits, endpoint.IdleTimeout = Limits{Response: 64}, 20*time.Millisecond
+	if _, err := Discover(t.Context(), endpoint); code(err) != "idle_timeout" {
+		t.Fatal(err)
+	}
+	endpoint.HTTPClient = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		<-r.Context().Done()
+		return nil, r.Context().Err()
+	})}
+	endpoint.IdleTimeout, endpoint.FirstByteTimeout = 0, 20*time.Millisecond
+	if _, err := Discover(t.Context(), endpoint); code(err) != "first_byte_timeout" {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := Discover(ctx, endpoint); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	endpoint.HTTPClient = &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) { return reply(200, "\xff", nil), nil })}
+	if _, err := Discover(t.Context(), endpoint); code(err) != "invalid_json" {
+		t.Fatal(err)
+	}
+}
+
+func TestLoadCatalogFetchesOnlyThePublicSource(t *testing.T) {
+	var f catalogFixture
+	load(t, "catalog", &f)
+	status := 200
+	client := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		if r.URL.String() != CatalogSource || r.Header.Get("Authorization") != "" {
+			t.Error(r.URL, r.Header)
+		}
+		return reply(status, string(f.Catalog), nil), nil
+	})}
+	catalog, err := LoadCatalog(t.Context(), client)
+	if _, missing := catalog.Find("openai/gpt-small"); err != nil || missing != nil {
+		t.Fatal(err, missing)
+	}
+	status = 503
+	var failure *Error
+	if _, err = LoadCatalog(t.Context(), client); !errors.As(err, &failure) || failure.Status != 503 || strings.Contains(failure.Message, "gpt") {
+		t.Fatal(err)
+	}
+}
