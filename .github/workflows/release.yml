@@ -4,9 +4,10 @@ name: release
 # and verified from its tarball, build provenance, a GitHub release with notes
 # from CHANGELOG.md, the package on npm, and an install from npm on Linux and
 # macOS. The same commit is tagged go/vX.Y.Z, so the Go client in go/ carries
-# the same version. A vX.Y.Z-suffix tag is a pre-release: npm's "next", not
-# "latest". Running this workflow with a version opens the release's pull
-# request; once that merges and CI passes on main, the version is tagged.
+# the same version, and a last job installs it as aro.computer/ai. A
+# vX.Y.Z-suffix tag is a pre-release: npm's "next", not "latest". Running this
+# workflow with a version opens the release's pull request; once that merges
+# and CI passes on main, the version is tagged.
 #
 # Opening and tagging run as thearobot, with BOT_TOKEN from the Automations
 # environment, which only main can use, because a push made with the job's own
@@ -201,3 +202,31 @@ jobs:
           npm install --no-audit --no-fund "@arocomputer/ai@${TAG#v}"
           node -e 'import("@arocomputer/ai").then(() => import("@arocomputer/ai/chatgpt"))'
           test "$(node -p 'JSON.parse(require("fs").readFileSync("node_modules/@arocomputer/ai/package.json")).version')" = "${TAG#v}"
+
+  # A Go release is its tag: nothing is uploaded. This fetches it by the name
+  # people use, which also puts the version in Go's module proxy and index.
+  install-go:
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: go/go.mod
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go/go.mod
+          cache: false
+      - name: Install the release from aro.computer/ai as people will
+        env:
+          TAG: ${{ github.ref_name }}
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir app && cd app
+          go mod init example.org/app
+          go get "aro.computer/ai@$TAG"
+          go build aro.computer/ai aro.computer/ai/chatgpt aro.computer/ai/credentials
+          test "$(go list -m -f '{{.Version}}' aro.computer/ai)" = "$TAG"

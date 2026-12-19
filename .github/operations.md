@@ -74,6 +74,9 @@ repository's (see [arocomputer/actions](https://github.com/arocomputer/actions/t
    (`vX.Y.Z-rc.1`). No npm token is stored, npm adds provenance, and the job
    checks that npm serves the same bytes. **install** then installs the
    version from npm on Linux and macOS and imports both entry points.
+   **install-go** fetches the same version as `aro.computer/ai` and builds its
+   packages. A Go release is its `go/vX.Y.Z` tag, so nothing is uploaded; the
+   fetch puts the version in Go's module proxy.
 
 A failed run is safe to rerun: publishing stops if npm already serves the same
 bytes. Never move or delete a release tag; fix forward with a new version.
