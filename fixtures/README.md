@@ -16,8 +16,8 @@ model access or particular programming language is required.
    looks complete. No call may be executed.
 
 The [TypeScript runner](../test/contract.test.ts) and [native Go client](../go/README.md)
-read these files directly for the protocols they implement. Add a portable
-fixture for each newly supported behavior.
+read these files directly. Add a portable fixture for each newly supported
+behavior, and keep both clients passing it.
 
 ## Failure and replay cases
 

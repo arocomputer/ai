@@ -18,7 +18,7 @@ export function anthropic(endpoint: Endpoint): Provider {
     async complete(req) {
       let system = req.instructions
       if (req.schema && !req.strictSchema) system += `\n\nThe required schema:\n${JSON.stringify(req.schema)}`
-      const budget = req.effort ? budgets[req.effort] : undefined
+      const budget = req.effort && Object.hasOwn(budgets, req.effort) ? budgets[req.effort] : undefined
       const body: Record<string, unknown> = {
         model: req.model,
         max_tokens: budget ? Math.max(req.maxOutput ?? 32000, budget + 4096) : (req.maxOutput ?? 32000),

@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"bytes"
 	"context"
 	"encoding/hex"
 	"encoding/json"
@@ -28,9 +29,6 @@ func load(t *testing.T, name string, dst any) {
 		t.Fatal(name, err)
 	}
 }
-
-// supported lists the protocols this client implements.
-var supported = map[Protocol]bool{ProtocolResponses: true}
 
 type roundTrip func(*http.Request) (*http.Response, error)
 
@@ -96,9 +94,6 @@ func TestPortableTurns(t *testing.T) {
 	load(t, "contract", &c)
 	load(t, "turns", &cases)
 	for _, f := range cases {
-		if !supported[f.Protocol] {
-			continue
-		}
 		t.Run(string(f.Protocol), func(t *testing.T) {
 			frames := f.Events
 			client := scripted(t, f.Protocol, func(r *http.Request) (*http.Response, error) {
@@ -139,9 +134,6 @@ func TestPortableBoundaries(t *testing.T) {
 	load(t, "contract", &c)
 	load(t, "boundaries", &cases)
 	for _, f := range cases {
-		if !supported[f.Protocol] {
-			continue
-		}
 		t.Run(string(f.Protocol)+"/"+f.Name, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
@@ -199,9 +191,6 @@ func TestPortableReplay(t *testing.T) {
 	load(t, "turns", &turns)
 	load(t, "replay", &cases)
 	for _, f := range cases {
-		if !supported[f.Protocol] {
-			continue
-		}
 		t.Run(string(f.Protocol), func(t *testing.T) {
 			var frames []json.RawMessage
 			for _, turn := range turns {
@@ -287,9 +276,6 @@ func TestPortableRequests(t *testing.T) {
 			}
 			var client *Client
 			if err == nil {
-				if _, protocol, _ := destination(settings.Provider, settings.BaseURL, settings.Protocol); !f.Rejected && !supported[protocol] {
-					t.Skip("protocol not implemented")
-				}
 				settings.HTTPClient = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
 					requests++
 					headers := map[string]string{}
@@ -340,12 +326,6 @@ func TestPortableErrors(t *testing.T) {
 		if protocol == "" {
 			protocol = ProtocolChat
 		}
-		if !supported[protocol] {
-			if f.Status == 0 {
-				continue
-			}
-			protocol = ProtocolResponses // HTTP failures decode the same on every protocol.
-		}
 		t.Run(f.Name, func(t *testing.T) {
 			connect := func(retries int) *Client {
 				client, err := Connect(Connection{
@@ -386,6 +366,67 @@ func TestPortableErrors(t *testing.T) {
 			turn.OnRetry = func(RetryEvent) { retried = true; cancel() }
 			if _, err = connect(1).Complete(ctx, turn); err == nil || retried != want.Retried {
 				t.Fatal("retried", retried, err)
+			}
+		})
+	}
+}
+
+// TestFragmentation replays each portable turn across 1,200 reproducible
+// network splits. Seeds use the generator in ../test/fragmentation.test.ts, so
+// both clients see the same bytes. A third of the streams are whole, a third
+// are cut short and a third carry one invalid byte.
+func TestFragmentation(t *testing.T) {
+	var c contract
+	var cases []turnFixture
+	load(t, "contract", &c)
+	load(t, "turns", &cases)
+	for _, f := range cases {
+		t.Run(string(f.Protocol), func(t *testing.T) {
+			seed := uint32(1)
+			client := scripted(t, f.Protocol, func(*http.Request) (*http.Response, error) {
+				state := seed
+				next := func(n int) int {
+					state = state*1664525 + 1013904223
+					return int(float64(state) / (1 << 32) * float64(n))
+				}
+				var stream bytes.Buffer
+				for _, event := range f.Events {
+					newline := []string{"\n", "\r", "\r\n"}[next(3)]
+					stream.WriteString(": keepalive" + newline + "data: ")
+					if err := json.Compact(&stream, event); err != nil {
+						t.Fatal(err)
+					}
+					stream.WriteString(newline + newline)
+				}
+				data := stream.Bytes()
+				end := len(data)
+				switch seed % 3 {
+				case 2:
+					data[next(len(data)-4)] = 0xff
+				case 1:
+					end = next(len(data) - 3)
+				}
+				var chunks []io.Reader
+				for i := 0; i < end; {
+					j := min(i+1+next(63), end)
+					chunks = append(chunks, bytes.NewReader(data[i:j]))
+					i = j
+				}
+				return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(io.MultiReader(chunks...))}, nil
+			})
+			for ; seed <= 1200; seed++ {
+				var text strings.Builder
+				turn := c.Request
+				turn.OnText = func(delta string) { text.WriteString(delta) }
+				got, err := client.Complete(t.Context(), turn)
+				var failure *Error
+				if seed%3 != 0 {
+					if !errors.As(err, &failure) {
+						t.Fatal("seed", seed, got, err)
+					}
+				} else if err != nil || text.String() != c.Expected.Text || !reflect.DeepEqual(got.Message.Calls, c.Expected.Calls) || got.Usage != c.Expected.Usage {
+					t.Fatal("seed", seed, got, err)
+				}
 			}
 		})
 	}

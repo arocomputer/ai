@@ -496,6 +496,14 @@
     "body":{"model":"fixture","max_tokens":2048,"stream":true,"messages":[{"role":"user","content":[{"type":"text","text":"Look it up","cache_control":{"type":"ephemeral"}}]}]}
   },
   {
+    "name":"anthropic effort named like an object property",
+    "connection":{"provider":"custom","baseURL":"https://example.invalid/v1","protocol":"anthropic","model":"fixture","apiKey":"k"},
+    "turn":{"messages":[{"role":"user","text":"Look it up"}],"effort":"constructor","maxOutput":2048},
+    "url":"https://example.invalid/v1/messages",
+    "headers":{"accept":"text/event-stream","anthropic-version":"2023-06-01","content-type":"application/json","user-agent":"arocomputer-ai","x-api-key":"k"},
+    "body":{"model":"fixture","max_tokens":2048,"stream":true,"messages":[{"role":"user","content":[{"type":"text","text":"Look it up","cache_control":{"type":"ephemeral"}}]}]}
+  },
+  {
     "name":"anthropic high effort without an output budget",
     "connection":{"provider":"custom","baseURL":"https://example.invalid/v1","protocol":"anthropic","model":"fixture","apiKey":"k"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}],"effort":"high"},
