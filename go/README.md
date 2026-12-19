@@ -9,13 +9,12 @@ owns history, validation, authorization and tool execution.
 ## Try a local model
 
 Start a [llama.cpp server](../docs/providers.md#local-servers) with the alias
-`local`. In a separate Go 1.26 or newer project, point Go at this checkout.
-There is no separate Go release yet.
+`local`. In a separate Go 1.26 or newer project, add the module. Until the
+first Go release is tagged, install it from `main`.
 
 ```sh
 go mod init example.org/demo
-go mod edit -replace github.com/arocomputer/ai/go=/path/to/ai/go
-go get github.com/arocomputer/ai/go
+go get aro.computer/ai@main
 ```
 
 Save this as `main.go` and run `go run .`.
@@ -29,7 +28,7 @@ import (
     "log"
     "time"
 
-    "github.com/arocomputer/ai/go"
+    "aro.computer/ai"
 )
 
 func main() {
@@ -153,7 +152,7 @@ stores what these return.
 - `ai.BeginOpenRouter(ai.OpenRouterOptions{CallbackURL: url})` starts a PKCE
   sign-in. Open its `URL`, then pass `Finish` the address the browser
   returned to. Leave `CallbackURL` empty to accept a pasted code.
-- The `github.com/arocomputer/ai/go/chatgpt` package signs in to a
+- The `aro.computer/ai/chatgpt` package signs in to a
   [ChatGPT plan](../docs/chatgpt.md) from an eligible local app.
 
 ```go
@@ -197,7 +196,7 @@ Run `sh .github/ci/go.sh` from the repository root to check the
 ## Check a provider key
 
 Call `credentials.Verify(ctx, provider, key)` from
-`github.com/arocomputer/ai/go/credentials` before saving a key. It uses
+`aro.computer/ai/credentials` before saving a key. It uses
 HTTPS GET requests to fixed addresses, refuses redirects and stops after
 15 seconds or your earlier context deadline. It never sends a prompt.
 

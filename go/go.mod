@@ -1,3 +1,3 @@
-module github.com/arocomputer/ai/go
+module aro.computer/ai
 
 go 1.26.0

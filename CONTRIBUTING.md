@@ -20,6 +20,8 @@ run the Rust caller. CI runs it on Linux.
 
 ## Work on the Go client
 
+The module is `aro.computer/ai`. aro.computer answers the go command with
+this repository's `go` folder, so versions are tagged `go/vX.Y.Z`.
 Use the Go version in [go/go.mod](go/go.mod) or newer. `bun run go` runs
 [go.sh](.github/ci/go.sh), which needs only Go and a POSIX shell: `sh .github/ci/go.sh`
 works without Node or Bun. It checks formatting and a tidy module, vets,

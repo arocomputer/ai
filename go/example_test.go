@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"strings"
 
-	ai "github.com/arocomputer/ai/go"
+	"aro.computer/ai"
 )
 
 // offline answers each request with the next scripted event stream, so the
