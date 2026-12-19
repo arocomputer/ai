@@ -1,0 +1,319 @@
+[
+  {
+    "name":"rate limit with numeric Retry-After",
+    "status":429,
+    "headers":{"retry-after":"7"},
+    "body":"{\"error\":{\"message\":\"Slow down\",\"code\":\"rate_limit_exceeded\"}}",
+    "expected":{"status":429,"code":"rate_limit_exceeded","message":"Slow down","retryAfter":7,"retried":true,"overflowed":false}
+  },
+  {
+    "name":"Retry-After of zero",
+    "status":503,
+    "headers":{"retry-after":"0"},
+    "body":"",
+    "expected":{"status":503,"code":"","message":"HTTP 503","retryAfter":0,"retried":true,"overflowed":false}
+  },
+  {
+    "name":"malformed numeric Retry-After",
+    "status":429,
+    "headers":{"retry-after":"1e3"},
+    "body":"{}",
+    "expected":{"status":429,"code":"","message":"HTTP 429","retried":true,"overflowed":false}
+  },
+  {
+    "name":"negative Retry-After",
+    "status":429,
+    "headers":{"retry-after":"-5"},
+    "body":"{}",
+    "expected":{"status":429,"code":"","message":"HTTP 429","retried":true,"overflowed":false}
+  },
+  {
+    "name":"quota exhausted",
+    "status":429,
+    "body":"{\"error\":{\"message\":\"You exceeded your current quota\",\"type\":\"insufficient_quota\",\"code\":\"insufficient_quota\"}}",
+    "expected":{"status":429,"code":"insufficient_quota","message":"You exceeded your current quota","retried":false,"overflowed":false}
+  },
+  {
+    "name":"billing hard limit",
+    "status":429,
+    "body":"{\"error\":{\"message\":\"Billing limit\",\"code\":\"billing_hard_limit_reached\"}}",
+    "expected":{"status":429,"code":"billing_hard_limit_reached","message":"Billing limit","retried":false,"overflowed":false}
+  },
+  {
+    "name":"error type without a code",
+    "status":529,
+    "body":"{\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}",
+    "expected":{"status":529,"code":"overloaded_error","message":"Overloaded","retried":true,"overflowed":false}
+  },
+  {
+    "name":"string error field",
+    "status":500,
+    "body":"{\"error\":\"backend down\"}",
+    "expected":{"status":500,"code":"","message":"backend down","retried":true,"overflowed":false}
+  },
+  {
+    "name":"detail field",
+    "status":422,
+    "body":"{\"detail\":\"bad field\"}",
+    "expected":{"status":422,"code":"","message":"bad field","retried":false,"overflowed":false}
+  },
+  {
+    "name":"top-level message and code",
+    "status":400,
+    "body":"{\"message\":\"Nope\",\"code\":\"bad_request\"}",
+    "expected":{"status":400,"code":"bad_request","message":"Nope","retried":false,"overflowed":false}
+  },
+  {
+    "name":"numeric code",
+    "status":400,
+    "body":"{\"error\":{\"message\":\"Nope\",\"code\":1234}}",
+    "expected":{"status":400,"code":"1234","message":"Nope","retried":false,"overflowed":false}
+  },
+  {
+    "name":"plain text body",
+    "status":502,
+    "body":"  Bad gateway  ",
+    "expected":{"status":502,"code":"","message":"HTTP 502: Bad gateway","retried":true,"overflowed":false}
+  },
+  {
+    "name":"empty body",
+    "status":500,
+    "body":"",
+    "expected":{"status":500,"code":"","message":"HTTP 500","retried":true,"overflowed":false}
+  },
+  {
+    "name":"long text body is trimmed to 300 characters",
+    "status":500,
+    "body":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "expected":{"status":500,"code":"","message":"HTTP 500: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","retried":true,"overflowed":false}
+  },
+  {
+    "name":"unauthorized with a static key",
+    "status":401,
+    "body":"{\"error\":{\"message\":\"Bad key\",\"code\":\"invalid_api_key\"}}",
+    "expected":{"status":401,"code":"invalid_api_key","message":"Bad key","retried":false,"overflowed":false}
+  },
+  {
+    "name":"forbidden",
+    "status":403,
+    "body":"{\"error\":{\"message\":\"No access\"}}",
+    "expected":{"status":403,"code":"","message":"No access","retried":false,"overflowed":false}
+  },
+  {
+    "name":"request timeout",
+    "status":408,
+    "body":"",
+    "expected":{"status":408,"code":"","message":"HTTP 408","retried":true,"overflowed":false}
+  },
+  {
+    "name":"not found",
+    "status":404,
+    "body":"{\"error\":{\"message\":\"No such model\",\"code\":\"model_not_found\"}}",
+    "expected":{"status":404,"code":"model_not_found","message":"No such model","retried":false,"overflowed":false}
+  },
+  {
+    "name":"context length code",
+    "status":400,
+    "body":"{\"error\":{\"message\":\"Too big\",\"code\":\"context_length_exceeded\"}}",
+    "expected":{"status":400,"code":"context_length_exceeded","message":"Too big","retried":false,"overflowed":true}
+  },
+  {
+    "name":"context overflow by message",
+    "status":400,
+    "body":"{\"error\":{\"message\":\"This model's maximum context length is 8192 tokens\",\"type\":\"invalid_request_error\"}}",
+    "expected":{"status":400,"code":"invalid_request_error","message":"This model's maximum context length is 8192 tokens","retried":false,"overflowed":true}
+  },
+  {
+    "name":"prompt too long",
+    "status":400,
+    "body":"{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"prompt is too long: 250000 tokens > 200000 maximum\"}}",
+    "expected":{"status":400,"code":"invalid_request_error","message":"prompt is too long: 250000 tokens > 200000 maximum","retried":false,"overflowed":true}
+  },
+  {
+    "name":"field length is not context overflow",
+    "status":400,
+    "body":"{\"error\":{\"message\":\"string too long: expected at most 64 characters\",\"code\":\"string_above_max_length\"}}",
+    "expected":{"status":400,"code":"string_above_max_length","message":"string too long: expected at most 64 characters","retried":false,"overflowed":false}
+  },
+  {
+    "name":"overflow wording on another status",
+    "status":500,
+    "body":"{\"error\":{\"message\":\"maximum context length exceeded\"}}",
+    "expected":{"status":500,"code":"","message":"maximum context length exceeded","retried":true,"overflowed":false}
+  },
+  {
+    "name":"subscription sharing unavailable",
+    "status":400,
+    "body":"{\"error\":{\"message\":\"Busy\",\"code\":\"subscription_sharing_unavailable\"}}",
+    "expected":{"status":400,"code":"subscription_sharing_unavailable","message":"Busy","retried":true,"overflowed":false}
+  },
+  {
+    "name":"subscription sharing denied",
+    "status":500,
+    "body":"{\"error\":{\"message\":\"Denied\",\"code\":\"subscription_sharing_denied\"}}",
+    "expected":{"status":500,"code":"subscription_sharing_denied","message":"Denied","retried":false,"overflowed":false}
+  },
+  {
+    "name":"redirect is not followed",
+    "status":307,
+    "headers":{"location":"https://example.invalid/elsewhere"},
+    "body":"",
+    "expected":{"status":307,"code":"","message":"HTTP 307","retried":false,"overflowed":false}
+  },
+  {
+    "name":"responses empty body",
+    "protocol":"responses",
+    "chunks":[],
+    "expected":{"status":0,"code":"stream_interrupted","message":"the response stream ended before the response completed","retried":true,"overflowed":false}
+  },
+  {
+    "name":"responses malformed frame",
+    "protocol":"responses",
+    "chunks":["data: [bad]\n\n"],
+    "expected":{"status":200,"code":"","message":"invalid event data","retried":false,"overflowed":false}
+  },
+  {
+    "name":"responses non-object frame",
+    "protocol":"responses",
+    "chunks":["data: 7\n\n"],
+    "expected":{"status":200,"code":"","message":"invalid event data","retried":false,"overflowed":false}
+  },
+  {
+    "name":"responses frame without a blank line",
+    "protocol":"responses",
+    "chunks":["data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\"}}"],
+    "expected":{"status":0,"code":"stream_interrupted","message":"truncated event data","retried":true,"overflowed":false}
+  },
+  {
+    "name":"chat empty body",
+    "protocol":"chat",
+    "chunks":[],
+    "expected":{"status":0,"code":"stream_interrupted","message":"the response stream ended before the response completed","retried":true,"overflowed":false}
+  },
+  {
+    "name":"chat malformed frame",
+    "protocol":"chat",
+    "chunks":["data: [bad]\n\n"],
+    "expected":{"status":200,"code":"","message":"invalid event data","retried":false,"overflowed":false}
+  },
+  {
+    "name":"chat non-object frame",
+    "protocol":"chat",
+    "chunks":["data: 7\n\n"],
+    "expected":{"status":200,"code":"","message":"invalid event data","retried":false,"overflowed":false}
+  },
+  {
+    "name":"chat frame without a blank line",
+    "protocol":"chat",
+    "chunks":["data: {\"choices\":[{\"delta\":{\"content\":\"ok\"},\"finish_reason\":\"stop\"}]}"],
+    "expected":{"status":0,"code":"stream_interrupted","message":"truncated event data","retried":true,"overflowed":false}
+  },
+  {
+    "name":"anthropic empty body",
+    "protocol":"anthropic",
+    "chunks":[],
+    "expected":{"status":0,"code":"stream_interrupted","message":"the response stream ended before the response completed","retried":true,"overflowed":false}
+  },
+  {
+    "name":"anthropic malformed frame",
+    "protocol":"anthropic",
+    "chunks":["data: [bad]\n\n"],
+    "expected":{"status":200,"code":"","message":"invalid event data","retried":false,"overflowed":false}
+  },
+  {
+    "name":"anthropic non-object frame",
+    "protocol":"anthropic",
+    "chunks":["data: 7\n\n"],
+    "expected":{"status":200,"code":"","message":"invalid event data","retried":false,"overflowed":false}
+  },
+  {
+    "name":"anthropic frame without a blank line",
+    "protocol":"anthropic",
+    "chunks":["data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"}}\n\ndata: {\"type\":\"message_stop\"}"],
+    "expected":{"status":0,"code":"stream_interrupted","message":"truncated event data","retried":true,"overflowed":false}
+  },
+  {
+    "name":"invalid UTF-8 in a frame",
+    "protocol":"chat",
+    "hex":"646174613a207b2278223a22ff227d0a0a",
+    "expected":{"status":200,"code":"","message":"invalid UTF-8 in event","retried":false,"overflowed":false}
+  },
+  {
+    "name":"responses failed with an overloaded code",
+    "protocol":"responses",
+    "chunks":["data: {\"type\":\"response.failed\",\"response\":{\"error\":{\"message\":\"Busy\",\"code\":\"server_overloaded\"}}}\n\n"],
+    "expected":{"status":200,"code":"server_overloaded","message":"Busy","retried":true,"overflowed":false}
+  },
+  {
+    "name":"responses failed without details",
+    "protocol":"responses",
+    "chunks":["data: {\"type\":\"response.failed\",\"response\":{}}\n\n"],
+    "expected":{"status":200,"code":"","message":"the response failed","retried":false,"overflowed":false}
+  },
+  {
+    "name":"responses error event",
+    "protocol":"responses",
+    "chunks":["data: {\"type\":\"error\",\"code\":\"rate_limit_exceeded\",\"message\":\"Slow down\"}\n\n"],
+    "expected":{"status":200,"code":"rate_limit_exceeded","message":"Slow down","retried":true,"overflowed":false}
+  },
+  {
+    "name":"responses nested error event",
+    "protocol":"responses",
+    "chunks":["data: {\"type\":\"error\",\"error\":{\"code\":\"invalid_prompt\",\"message\":\"Bad\"}}\n\n"],
+    "expected":{"status":200,"code":"invalid_prompt","message":"Bad","retried":false,"overflowed":false}
+  },
+  {
+    "name":"responses event type from the event field",
+    "protocol":"responses",
+    "chunks":["event: error\ndata: {\"message\":\"Named\"}\n\n"],
+    "expected":{"status":200,"code":"","message":"Named","retried":false,"overflowed":false}
+  },
+  {
+    "name":"chat error object",
+    "protocol":"chat",
+    "chunks":["data: {\"error\":{\"message\":\"Busy\",\"type\":\"server_error\"}}\n\n"],
+    "expected":{"status":200,"code":"server_error","message":"Busy","retried":true,"overflowed":false}
+  },
+  {
+    "name":"chat error code wins over type",
+    "protocol":"chat",
+    "chunks":["data: {\"error\":{\"message\":\"Stop\",\"code\":\"insufficient_quota\",\"type\":\"server_error\"}}\n\n"],
+    "expected":{"status":200,"code":"insufficient_quota","message":"Stop","retried":false,"overflowed":false}
+  },
+  {
+    "name":"chat done marker before a finish reason",
+    "protocol":"chat",
+    "chunks":["data: {\"choices\":[{\"delta\":{\"content\":\"Hi\"}}]}\n\n","data: [DONE]\n\n"],
+    "expected":{"status":0,"code":"stream_interrupted","message":"the response stream ended before the response completed","retried":true,"overflowed":false}
+  },
+  {
+    "name":"anthropic overloaded",
+    "protocol":"anthropic",
+    "chunks":["data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}\n\n"],
+    "expected":{"status":200,"code":"overloaded_error","message":"Overloaded","retried":true,"overflowed":false}
+  },
+  {
+    "name":"anthropic error without details",
+    "protocol":"anthropic",
+    "chunks":["data: {\"type\":\"error\"}\n\n"],
+    "expected":{"status":200,"code":"","message":"the provider reported an error","retried":false,"overflowed":false}
+  },
+  {
+    "name":"anthropic invalid block index",
+    "protocol":"anthropic",
+    "chunks":["data: {\"type\":\"content_block_start\",\"index\":5000,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\n"],
+    "expected":{"status":200,"code":"","message":"invalid block index","retried":false,"overflowed":false}
+  },
+  {
+    "name":"chat invalid tool index",
+    "protocol":"chat",
+    "chunks":["data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":5000,\"id\":\"a\"}]}}]}\n\n"],
+    "expected":{"status":200,"code":"","message":"invalid tool index","retried":false,"overflowed":false}
+  },
+  {
+    "name":"responses invalid turn",
+    "protocol":"responses",
+    "chunks":["data: {\"type\":\"response.completed\",\"response\":{\"status\":\"queued\"}}\n\n"],
+    "expected":{"status":200,"code":"invalid_turn","message":"unexpected response status","retried":false,"overflowed":false}
+  }
+]
