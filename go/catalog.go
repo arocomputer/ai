@@ -183,10 +183,6 @@ func ParseCatalog(data []byte) (Catalog, error) {
 	if !ok {
 		return Catalog{}, malformed
 	}
-	var sections map[string]struct{ Models json.RawMessage }
-	if json.Unmarshal(data, &sections) != nil {
-		return Catalog{}, malformed
-	}
 	catalog := Catalog{raw: slices.Clone(data)}
 	for _, id := range keys(data) {
 		p := root[id]
@@ -202,7 +198,7 @@ func ParseCatalog(data []byte) (Catalog, error) {
 		if at(p, "id") != id || !okNPM || !okAPI || !okName || !okModels || !okEnv {
 			return Catalog{}, errors.New("ai: invalid catalog provider")
 		}
-		for _, key := range keys(sections[id].Models) {
+		for _, key := range keys(member(member(data, id), "models")) {
 			m := models[key]
 			bad := errors.New("ai: invalid catalog model")
 			name, ok := at(m, "name").(string)

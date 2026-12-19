@@ -24,7 +24,7 @@
     "bench": "bun run build && node bench/stream.ts && bun bench/stream.ts",
     "stress": "bun run build && node --expose-gc test/stress/turns.ts",
     "evaluate": "bun run --silent build && node bench/evaluate.ts",
-    "go": "cd go && test -z \"$(gofmt -l .)\" && go vet ./... && go test -race ./...",
+    "go": "cd go && test -z \"$(gofmt -l .)\" && go vet ./... && go test -count=1 -race ./...",
     "bridge": "bun run build && sh .github/ci/bridge.sh",
     "prepack": "npm run build",
     "prepare": "husky"

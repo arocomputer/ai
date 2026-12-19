@@ -101,7 +101,7 @@ func decodeChat(stream *events, onText func(string), google bool) (Response, err
 		name, arguments string
 	}
 	parts := map[int64]*fragment{}
-	length := int64(0) // One past the highest index seen.
+	length := int64(0)
 	signatures := map[int64]string{}
 	var signed []int64
 	var text strings.Builder
@@ -175,9 +175,12 @@ func decodeChat(stream *events, onText func(string), google bool) (Response, err
 			i := length
 			if index := at(t, "index"); !absent(index) {
 				var ok bool
-				if i, ok = safeInt(index); !ok || i < 0 || i > 4095 {
-					return Response{}, &Error{Message: "invalid tool index", Status: 200}
+				if i, ok = safeInt(index); !ok {
+					i = -1
 				}
+			}
+			if i < 0 || i > 4095 {
+				return Response{}, &Error{Message: "invalid tool index", Status: 200}
 			}
 			p := parts[i]
 			if p == nil {

@@ -192,8 +192,25 @@ func readDocument(client *http.Client, request *http.Request, limit int) ([]byte
 		return nil, ctx.Err()
 	case len(data) > limit:
 		return nil, &Error{Message: "Document byte limit exceeded", Code: "response_limit"}
+	}
+	data = bytes.TrimPrefix(data, []byte("\uFEFF"))
+	switch {
 	case err != nil || !utf8.Valid(data) || !json.Valid(data):
 		return nil, &Error{Message: "Invalid document JSON", Status: res.StatusCode, Code: "invalid_json"}
 	}
 	return data, nil
+}
+
+// member returns the raw value of an object's key, matched exactly. Decoding
+// into a struct would also accept other spellings of the key's case, and so
+// could read a different value than the one that was validated.
+func member(data []byte, key string) json.RawMessage {
+	var fields map[string]json.RawMessage
+	_ = json.Unmarshal(data, &fields)
+	return fields[key]
+}
+
+func isObject(v any) bool {
+	_, ok := v.(obj)
+	return ok
 }

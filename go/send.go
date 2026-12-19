@@ -94,7 +94,7 @@ type counted struct {
 	stats    *Diagnostics
 	clock    *clock
 	idle     time.Duration
-	failed   bool // An error response, bounded by limits.Error.
+	failed   bool
 	received int
 }
 
@@ -224,7 +224,7 @@ func send(ctx context.Context, endpoint Endpoint, path string, auth func(key str
 			if stopped := cause(ctx); stopped != nil {
 				return Response{}, stopped
 			}
-			return Response{}, &Error{Message: "cannot reach " + parsed.Host + ": " + err.Error()}
+			return Response{}, &Error{Message: "cannot reach " + parsed.Host}
 		}
 		stats.RequestID = first(res.Header.Get("X-Request-Id"), res.Header.Get("Request-Id"))
 		ok := res.StatusCode >= 200 && res.StatusCode <= 299
@@ -303,7 +303,7 @@ func retryAfter(value string) *time.Duration {
 // decodeError reads the common provider error shapes without failing on any body.
 func decodeError(status int, body []byte, wait *time.Duration) *Error {
 	e := &Error{Message: "HTTP " + strconv.Itoa(status), Status: status, RetryAfter: wait}
-	content := strings.ToValidUTF8(string(body), "\uFFFD")
+	content := strings.TrimPrefix(strings.ToValidUTF8(string(body), "\uFFFD"), "\uFEFF")
 	if v, ok := parseValue([]byte(content)); ok && v != nil {
 		detail := v
 		if nested, ok := at(v, "error").(obj); ok {
