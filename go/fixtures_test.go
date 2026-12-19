@@ -19,7 +19,7 @@ import (
 // The portable fixtures in ../fixtures hold this client to the same behavior
 // as the TypeScript one. See ../fixtures/README.md for the rules.
 
-func load(t *testing.T, name string, dst any) {
+func load(t testing.TB, name string, dst any) {
 	t.Helper()
 	data, err := os.ReadFile("../fixtures/" + name + ".json")
 	if err != nil {
@@ -52,7 +52,7 @@ func wire(events ...json.RawMessage) string {
 }
 
 // scripted connects to a custom endpoint whose transport is the given function.
-func scripted(t *testing.T, protocol Protocol, transport roundTrip) *Client {
+func scripted(t testing.TB, protocol Protocol, transport roundTrip) *Client {
 	t.Helper()
 	client, err := Connect(Connection{
 		Provider: "custom", BaseURL: "https://example.invalid/v1", Model: "fixture", Protocol: protocol,
@@ -199,7 +199,6 @@ func TestPortableReplay(t *testing.T) {
 				}
 			}
 			if f.Protocol == ProtocolAnthropic {
-				// The prefix goes after message_start, ahead of renumbered blocks.
 				shifted := []json.RawMessage{frames[0]}
 				shifted = append(shifted, f.Prefix...)
 				for _, raw := range frames[1:] {
@@ -359,7 +358,6 @@ func TestPortableErrors(t *testing.T) {
 				!reflect.DeepEqual(wait, want.RetryAfter) || Overflowed(err) != want.Overflowed {
 				t.Fatalf("got %+v wait %v, want %+v", failure, wait, want)
 			}
-			// A transient failure reaches OnRetry, where cancelling skips the backoff.
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			retried := false

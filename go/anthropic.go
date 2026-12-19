@@ -140,8 +140,8 @@ func anthropicMessages(messages []Message) ([]obj, error) {
 
 func decodeAnthropic(stream *events, onText func(string)) (Response, error) {
 	var blocks []obj
-	var fragments []string // Streamed tool input per block.
-	var initial []any      // The tool input each block started with, as sent.
+	var fragments []string
+	var initial []any
 	open := map[int64]bool{}
 	var model any = undef
 	usage := obj{}
@@ -187,16 +187,10 @@ func decodeAnthropic(stream *events, onText func(string)) (Response, error) {
 				}
 				onText(s)
 			}
-			var raw struct {
-				Block struct{ Input json.RawMessage } `json:"content_block"`
-			}
-			if json.Unmarshal(f.raw, &raw) != nil {
-				return Response{}, invalid("invalid block start")
-			}
 			var input any = undef
-			if raw.Block.Input != nil {
+			if sent := member(member(f.raw, "content_block"), "input"); sent != nil {
 				var compact bytes.Buffer
-				if json.Compact(&compact, raw.Block.Input) != nil {
+				if json.Compact(&compact, sent) != nil {
 					return Response{}, invalid("invalid block start")
 				}
 				input = compact.String()

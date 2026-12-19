@@ -10,8 +10,8 @@ import (
 )
 
 // Connection binds a provider, a model and an explicit credential. Only the
-// custom, llama.cpp, openai and anthropic providers accept a BaseURL or
-// Protocol other than their own.
+// custom, llama.cpp, openai and anthropic providers accept another BaseURL.
+// Those and opencode-go accept another Protocol.
 type Connection struct {
 	// Provider is openai, chatgpt, anthropic, google, openrouter, opencode-go,
 	// llama.cpp, ollama, ollama-cloud, azure, amazon-bedrock or custom.
@@ -134,6 +134,9 @@ type Answer[T any] struct {
 func Structured[T any](ctx context.Context, client *Client, turn Turn, answer Answer[T]) (T, Response, error) {
 	var zero T
 	turn.Tools, turn.ToolChoice, turn.Schema, turn.StrictSchema = nil, ToolChoice{}, nil, false
+	if described, _ := parseValue(answer.Schema); !isObject(described) {
+		return zero, Response{}, errors.New("ai: an answer needs a JSON Schema object")
+	}
 	if answer.Prompt {
 		var schema bytes.Buffer
 		if err := json.Compact(&schema, answer.Schema); err != nil {

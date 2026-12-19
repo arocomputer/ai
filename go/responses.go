@@ -254,11 +254,7 @@ func decodeResponses(stream *events, onText func(string), namespace string) (Res
 					}
 				}
 			}
-			var raw struct{ Item json.RawMessage }
-			if json.Unmarshal(f.raw, &raw) != nil {
-				return Response{}, invalid("invalid response item")
-			}
-			streamed = append(streamed, item{done, raw.Item})
+			streamed = append(streamed, item{done, member(f.raw, "item")})
 		case "response.completed", "response.incomplete":
 			r, ok := at(data, "response").(obj)
 			status := at(r, "status")
@@ -279,15 +275,13 @@ func decodeResponses(stream *events, onText func(string), namespace string) (Res
 			}
 			final := streamed
 			if listed {
-				var raw struct {
-					Response struct{ Output []json.RawMessage }
-				}
-				if json.Unmarshal(f.raw, &raw) != nil || len(raw.Response.Output) != len(output) {
+				var raw []json.RawMessage
+				if json.Unmarshal(member(member(f.raw, "response"), "output"), &raw) != nil || len(raw) != len(output) {
 					return Response{}, invalid("invalid response output")
 				}
 				final = make([]item, len(output))
 				for i := range output {
-					final[i] = item{output[i], raw.Response.Output[i]}
+					final[i] = item{output[i], raw[i]}
 				}
 			}
 			var kept []item
