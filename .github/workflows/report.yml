@@ -1,7 +1,8 @@
 name: report
 
 # Keeps one issue open while a workflow below is failing on main, and closes it once
-# that workflow passes again. Add a workflow here when it should be watched.
+# that workflow passes again. A failed release has its own issue, open until one succeeds.
+# Add a workflow here when it should be watched.
 on:
   workflow_run: # zizmor: ignore[dangerous-triggers] -- runs trusted default-branch code and reads only run metadata
     workflows: [ci, docs, release]
