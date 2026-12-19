@@ -22,7 +22,7 @@ cp ../test/consumer/go/main.go "$work/"
 cd "$work"
 export GOFLAGS=-mod=mod GOPROXY=off
 go mod init example.invalid/consumer 2> /dev/null
-go mod edit -replace "github.com/arocomputer/ai/go=$module" -require github.com/arocomputer/ai/go@v0.0.0
+go mod edit -replace "aro.computer/ai=$module" -require aro.computer/ai@v0.0.0
 answer=$(go run .)
 test "$answer" = 'tools port preview 12'
 echo "Verified a Go consumer"

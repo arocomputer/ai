@@ -12,9 +12,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/arocomputer/ai/go"
-	"github.com/arocomputer/ai/go/chatgpt"
-	"github.com/arocomputer/ai/go/credentials"
+	"aro.computer/ai"
+	"aro.computer/ai/chatgpt"
+	"aro.computer/ai/credentials"
 )
 
 // scripted answers every request with one synthetic Chat Completions stream.
