@@ -9,8 +9,8 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
     "paths": {
-      "@arocomputer/ai": ["./src/index.ts"],
-      "@arocomputer/ai/chatgpt": ["./src/providers/chatgpt.ts"]
+      "@arocomputer/ai": ["./ts/index.ts"],
+      "@arocomputer/ai/chatgpt": ["./ts/providers/chatgpt.ts"]
     },
     "types": [
       "node"
@@ -18,7 +18,7 @@
     "resolveJsonModule": true
   },
   "include": [
-    "src",
+    "ts",
     "test",
     "bench",
     "examples"

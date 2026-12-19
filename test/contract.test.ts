@@ -2,14 +2,14 @@
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
-import { connect, type Protocol, type Request } from "../src/index.ts"
+import { connect, type Protocol, type Request } from "../ts/index.ts"
 import { stream } from "./stream.ts"
 
 const { request, expected } = JSON.parse(
-  readFileSync(new URL("./fixtures/contract.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../fixtures/contract.json", import.meta.url), "utf8"),
 )
 type Case = { protocol: Protocol; path: string; limit: string; events: object[] }
-const cases: Case[] = JSON.parse(readFileSync(new URL("./fixtures/turns.json", import.meta.url), "utf8"))
+const cases: Case[] = JSON.parse(readFileSync(new URL("../fixtures/turns.json", import.meta.url), "utf8"))
 
 for (const { protocol, path, limit, events } of cases) {
   test(`${protocol} reproduces the portable turn and rejects its truncated stream`, async () => {
@@ -48,7 +48,7 @@ type Boundary = {
   usage?: object
 }
 const boundaries: Boundary[] = JSON.parse(
-  readFileSync(new URL("./fixtures/boundaries.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../fixtures/boundaries.json", import.meta.url), "utf8"),
 )
 for (const fixture of boundaries) {
   test(fixture.protocol + " / " + fixture.name, async () => {
@@ -92,7 +92,7 @@ for (const fixture of boundaries) {
 }
 
 type Replay = { protocol: Protocol; prefix: object[]; field: string; suffix: object[] }
-const replays: Replay[] = JSON.parse(readFileSync(new URL("./fixtures/replay.json", import.meta.url), "utf8"))
+const replays: Replay[] = JSON.parse(readFileSync(new URL("../fixtures/replay.json", import.meta.url), "utf8"))
 for (const { protocol, prefix, field, suffix } of replays) {
   test(protocol + " replays the assistant and matched tool result", async () => {
     const { model, ...input } = request

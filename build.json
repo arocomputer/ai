@@ -5,7 +5,7 @@
     "declaration": true,
     "rewriteRelativeImportExtensions": true,
     "outDir": "dist",
-    "rootDir": "src"
+    "rootDir": "ts"
   },
-  "include": ["src"]
+  "include": ["ts"]
 }

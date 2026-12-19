@@ -32,23 +32,23 @@ See [verification](bench/README.md) for commands and scope.
 
 | Task | Start here |
 | --- | --- |
-| Native Go client | `go/` and `test/fixtures/` |
-| Public exports and shared types | `src/index.ts`, `src/turn.ts` |
-| Client setup, streaming, retries and typed tools | `src/client/` |
-| models.dev discovery and cost estimates | `src/models/catalog.ts`, `src/models/cost.ts` |
-| Protocol encoders, decoders and turn validation | `src/protocols/` |
-| Trusted endpoints and account connections | `src/providers/` |
-| HTTP, SSE, JSON, deadlines and byte limits | `src/transport/` |
+| Native Go client | `go/` and `fixtures/` |
+| Public exports and shared types | `ts/index.ts`, `ts/turn.ts` |
+| Client setup, streaming, retries and typed tools | `ts/client/` |
+| models.dev discovery and cost estimates | `ts/models/catalog.ts`, `ts/models/cost.ts` |
+| Protocol encoders, decoders and turn validation | `ts/protocols/` |
+| Trusted endpoints and account connections | `ts/providers/` |
+| HTTP, SSE, JSON, deadlines and byte limits | `ts/transport/` |
 | Public guide and identity | [Docs](docs/README.md), [brand assets](.github/brand) |
 | Application examples | [Examples](examples/README.md) |
-| Protocol fixtures and packed examples | [Fixtures](test/fixtures/README.md), [consumer](test/consumer/README.md) |
+| Protocol fixtures and packed examples | [Fixtures](fixtures/README.md), [consumer](test/consumer/README.md) |
 | HTTP, upgrades and performance | `test/integration/`, `test/stress/`, `bench/` |
 | Package checks and CI | `.github/ci/`, `.github/workflows/ci.yml` |
 | Repository settings and releases | [Operations](.github/operations.md), [changelog](CHANGELOG.md) |
 
-Keep `src/index.ts` for package exports. Internal modules import their dependencies
+Keep `ts/index.ts` for package exports. Internal modules import their dependencies
 directly. The separate `@arocomputer/ai/chatgpt` entry point maps to
-`src/providers/chatgpt.ts`.
+`ts/providers/chatgpt.ts`.
 
 ## Working rules
 
@@ -63,7 +63,7 @@ directly. The separate `@arocomputer/ai/chatgpt` entry point maps to
   exposing calls. Never dispatch tools, silently change providers or replay
   delivered text. Preserve the distinction between missing and zero usage.
 - Add focused regressions using synthetic inputs. Put portable cases in
-  `test/fixtures/`. Document public contracts and non-obvious constraints.
+  `fixtures/`. Document public contracts and non-obvious constraints.
   Update affected examples and docs with the code.
 - Pin Actions by full commit SHA. Keep PR jobs read-only. Preserve the
   `ci` check and its failure behavior. Coordinate any required check

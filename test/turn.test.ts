@@ -1,7 +1,7 @@
 // Exercise the public protocol clients with synthetic, fragmented events.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { connect, type Endpoint } from "../src/index.ts"
+import { connect, type Endpoint } from "../ts/index.ts"
 import { stream } from "./stream.ts"
 
 const input = { messages: [{ role: "user" as const, text: "hello" }] }

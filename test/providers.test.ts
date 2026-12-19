@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createHash } from "node:crypto"
-import { beginOpenRouter, connect, openCodeGoUsage } from "../src/index.ts"
+import { beginOpenRouter, connect, openCodeGoUsage } from "../ts/index.ts"
 import { stream } from "./stream.ts"
 
 const answer = { choices: [{ delta: { content: "ok" }, finish_reason: "stop" }] }

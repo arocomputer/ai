@@ -2,7 +2,7 @@
   "areas": {
     "protocols": {
       "description": "The protocols and their adapters",
-      "paths": ["src/protocols/**"]
+      "paths": ["ts/protocols/**"]
     },
     "examples": {
       "description": "The examples, including the bridge",

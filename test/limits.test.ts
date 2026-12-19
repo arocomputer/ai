@@ -1,7 +1,7 @@
 // Check cancellation at credential, transport, stream and retry boundaries.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { connect, responses, withRetries, ProviderError, type Diagnostics } from "../src/index.ts"
+import { connect, responses, withRetries, ProviderError, type Diagnostics } from "../ts/index.ts"
 import { stream } from "./stream.ts"
 
 const input = {

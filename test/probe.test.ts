@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { connect, type Endpoint } from "../src/index.ts"
+import { connect, type Endpoint } from "../ts/index.ts"
 import { stream } from "./stream.ts"
 
 function client(fetch: Endpoint["fetch"]) {

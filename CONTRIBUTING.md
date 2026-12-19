@@ -31,7 +31,7 @@ check reported usage. Keep paid calls outside CI.
 
 ## Protocol changes
 
-Include a small synthetic case in [test/fixtures](test/fixtures/README.md)
+Include a small synthetic case in [fixtures](fixtures/README.md)
 when behavior should match across languages. Keep wire inputs and replay expectations portable.
 Exercise runtime-specific behavior in TypeScript. Test at least one failure that could otherwise look
 like a complete turn. Avoid account access, paid calls and private transcripts.

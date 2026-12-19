@@ -26,7 +26,7 @@ type fixture struct {
 
 func load(t *testing.T, name string, dst any) {
 	t.Helper()
-	data, err := os.ReadFile("../test/fixtures/" + name + ".json")
+	data, err := os.ReadFile("../fixtures/" + name + ".json")
 	if err != nil {
 		t.Fatal(err)
 	}

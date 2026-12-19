@@ -14,8 +14,8 @@ tar -tzf "$work/$archive" > "$work/files"
 LC_ALL=C sort "$work/files" > "$work/actual"
 {
     printf 'package/%s\n' LICENSE NOTICE README.md package.json
-    find src -name '*.ts' -type f | while IFS= read -r source; do
-        module=${source#src/}
+    find ts -name '*.ts' -type f | while IFS= read -r source; do
+        module=${source#ts/}
         printf 'package/dist/%s.js\npackage/dist/%s.d.ts\n' "${module%.ts}" "${module%.ts}"
     done
 } | LC_ALL=C sort > "$work/expected"

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { overflowed, ProviderError, withRetries } from "../src/index.ts"
+import { overflowed, ProviderError, withRetries } from "../ts/index.ts"
 
 test("an interruption after visible text cannot duplicate a streamed prefix", async () => {
   const output: string[] = []
