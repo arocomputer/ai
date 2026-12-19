@@ -19,7 +19,7 @@ Use the Bun version in [.bun-version](.bun-version). Run commands from the root.
 | `npm run stress` | Retained memory and handles over 10,000 turns on Node |
 | `npm run go` | Vet and race-test the native Go client against portable fixtures |
 | `npm run bridge` | Go and Rust callers using the Node bridge |
-| `npm run lint` | Actions, shell scripts and ruleset JSON with actionlint, ShellCheck and jq |
+| `npm run lint` | TypeScript with `bun lint` (rules in `bunfig.toml`); actions, shell scripts and ruleset JSON with actionlint, ShellCheck and jq |
 | `sh .github/rulesets/check.sh` | Compare live GitHub rulesets with the repository using authenticated `gh` and jq |
 
 Run check, test and verify before review. Run `npm run go` for Go or shared fixture changes. Run bridge for example, package

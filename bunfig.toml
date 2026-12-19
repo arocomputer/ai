@@ -1,0 +1,5 @@
+# bun lint: Bun's default rules, less the ones Ai breaks on purpose.
+[lint.rules]
+"no-control-regex" = "off" # strips control characters from provider text
+"@typescript-eslint/no-explicit-any" = "off" # provider JSON is untyped until it's parsed
+"no-empty" = ["error", { allowEmptyCatch = true }]
