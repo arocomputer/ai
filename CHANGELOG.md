@@ -2,17 +2,26 @@
 
 ## Unreleased
 
-Streaming, model discovery and more ways to connect
+Ai speaks Go
+
+Ai has a second native client. A Go program now gets the same turn as a
+TypeScript one: the same validation before a tool call reaches you, the same
+errors, the same limits. Nothing runs beside it and nothing sits under it but
+Go's standard library. Both clients run one shared set of fixtures, so a
+stream one accepts, the other accepts too. Install it with
+`go get aro.computer/ai`. TypeScript didn't sit still either: turns stream
+through an async iterator, models can be discovered and probed, and there are
+more ways to connect.
 
 ### New
 
-- [Check provider access in Go](go/README.md#check-a-provider-key) without making a model call.
-- [Probe a model](docs/evaluate.md) for streaming, instruction following, structured replies, tool choice, replay, recovery and context recall.
-- [Discover served models and plan a token budget](docs/catalog.md) alongside models.dev metadata.
-- [Use the native Go client](go/README.md) for Responses, Chat Completions and Anthropic Messages, without a Node process. Install it as `aro.computer/ai`. Connect by provider, renew keys, set deadlines and byte limits, and opt into retries, as in TypeScript.
+- [Use Ai from Go](go/README.md) for Responses, Chat Completions and Anthropic Messages. Connect by provider, renew keys, set deadlines and byte limits, and opt into retries, as in TypeScript.
 - [Stream with a Go iterator](go/README.md#stream-parse-and-probe), parse structured answers and typed tool batches, and probe a model from Go.
 - [Choose a model in Go](go/README.md#choose-a-model) with the models.dev catalog, cost estimates, token budgets and server discovery.
 - [Connect an account in Go](go/README.md#connect-an-account) with OpenCode Go usage, OpenRouter PKCE and ChatGPT plan sign-in.
+- [Check provider access in Go](go/README.md#check-a-provider-key) without making a model call.
+- [Probe a model](docs/evaluate.md) for streaming, instruction following, structured replies, tool choice, replay, recovery and context recall.
+- [Discover served models and plan a token budget](docs/catalog.md) alongside models.dev metadata.
 - [Run llama.cpp locally](docs/providers.md#local-servers) with the `llama.cpp` preset. Choose Chat Completions, Responses or Messages and override the API root for your server.
 - [Choose tools](docs/tools.md#choose-a-tool) per turn. Require a call, select a named function or disable calls.
 - [Stream a reply](docs/stream.md) with an async iterator. Set deadlines and retry limits directly on the client.
