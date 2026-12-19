@@ -11,6 +11,7 @@ Streaming, model discovery and more ways to connect
 - [Discover served models and plan a token budget](docs/catalog.md) alongside models.dev metadata.
 - [Use the native Go client](go/README.md) for Responses, Chat Completions and Anthropic Messages, without a Node process. Connect by provider, renew keys, set deadlines and byte limits, and opt into retries, as in TypeScript.
 - [Stream with a Go iterator](go/README.md#stream-parse-and-probe), parse structured answers and typed tool batches, and probe a model from Go.
+- [Choose a model in Go](go/README.md#choose-a-model) with the models.dev catalog, cost estimates, token budgets and server discovery.
 - [Run llama.cpp locally](docs/providers.md#local-servers) with the `llama.cpp` preset. Choose Chat Completions, Responses or Messages and override the API root for your server.
 - [Choose tools](docs/tools.md#choose-a-tool) per turn. Require a call, select a named function or disable calls.
 - [Stream a reply](docs/stream.md) with an async iterator. Set deadlines and retry limits directly on the client.
