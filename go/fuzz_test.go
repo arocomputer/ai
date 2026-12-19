@@ -32,8 +32,9 @@ func streams(t testing.TB) (contract, map[Protocol][]byte) {
 
 // FuzzStream feeds arbitrary response bytes to every decoder. A turn either
 // fails with a typed error or is a complete result, with calls only on a
-// tools outcome. Chat and Messages text must equal what was streamed.
-// Responses takes its text from the final items, as the TypeScript client does. Run it with
+// tools outcome. Chat and Messages text must equal what was streamed, and a
+// completed Responses turn that streamed text must return some.
+// Responses takes its text from the final items. Run it with
 // go test -fuzz FuzzStream. Plain go test runs the fixture seeds.
 func FuzzStream(f *testing.F) {
 	c, bodies := streams(f)

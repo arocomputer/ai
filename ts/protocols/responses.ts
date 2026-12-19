@@ -117,10 +117,12 @@ async function decode(
   const pending = new Map<number, { item: Record<string, unknown>; args?: string; done?: boolean }>()
   const finished = new Set<number>()
   let refusal = false
+  let shown = false
   for await (const { event, data } of events) {
     switch (data.type ?? event) {
       case "response.output_text.delta":
         if (typeof data.delta !== "string") invalid("invalid response text delta")
+        shown ||= data.delta !== ""
         onText?.(data.delta)
         break
       case "response.refusal.delta":
@@ -234,6 +236,7 @@ async function decode(
           )
             invalid("conflicting tool calls in final response")
         }
+        if (shown && !text && !partial) invalid("completed response lost its streamed text")
         const u = r.usage ?? {}
         const incomplete = refusal
           ? "refusal"

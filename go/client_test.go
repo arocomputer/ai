@@ -23,7 +23,8 @@ func chatAnswer(content, finish string) *http.Response {
 
 func TestStreamYieldsTextThenTheValidatedTurn(t *testing.T) {
 	client := connect(t, Connection{}, func(*http.Request) (*http.Response, error) {
-		return reply(200, textDelta("Preview ")+textDelta("port 4173")+completed, nil), nil
+		item := `data: {"type":"response.output_item.done","item":{"type":"message","content":[{"type":"output_text","text":"Preview port 4173"}]}}` + "\n\n"
+		return reply(200, textDelta("Preview ")+textDelta("port 4173")+item+completed, nil), nil
 	})
 	var text strings.Builder
 	var final *Response
@@ -34,7 +35,7 @@ func TestStreamYieldsTextThenTheValidatedTurn(t *testing.T) {
 		text.WriteString(event.Text)
 		final = event.Response
 	}
-	if text.String() != "Preview port 4173" || final == nil || final.Outcome != OutcomeText {
+	if text.String() != "Preview port 4173" || final == nil || final.Outcome != OutcomeText || final.Message.Text != text.String() {
 		t.Fatal(text.String(), final)
 	}
 }
