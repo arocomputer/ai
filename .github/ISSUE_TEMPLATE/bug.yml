@@ -15,17 +15,27 @@ body:
     validations:
       required: true
   - type: dropdown
-    id: client
+    id: area
     attributes:
-      label: Client
+      label: Area
+      description: The client and part this is about. It labels the issue.
+      multiple: true
       options:
-        - TypeScript
-        - Go
-        - Both
+        - "ts: client"
+        - "ts: protocols"
+        - "ts: models"
+        - "ts: accounts"
+        - "go: client"
+        - "go: protocols"
+        - "go: models"
+        - "go: accounts"
+        - fixtures
+        - examples
+        - Not sure
     validations:
       required: true
   - type: dropdown
-    id: area
+    id: where
     attributes:
       label: Where did it happen?
       options:

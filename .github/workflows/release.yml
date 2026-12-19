@@ -50,7 +50,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: arocomputer/actions/release/prepare@a6ee860425c3e3afb21d56752be23829eb1878a3 # release/prepare/v1.0.0
+      - uses: arocomputer/actions/release/prepare@f8a4e7997bf43b3d928ef79d2a947dbf80e5b4d9 # release/prepare/v1.2.0
         with:
           tag: ${{ inputs.tag }}
           manifest: package.json
@@ -79,7 +79,7 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: arocomputer/actions/release/tag@4988ebf8937c602c9dfbbfb7f39ebc1171eb7336 # release/tag/v2.0.0
+      - uses: arocomputer/actions/release/tag@6011ec78b0ff216939d65891061effd73ece6e7b # release/tag/v2.1.0
         with:
           also: go/{tag}
           token: ${{ secrets.BOT_TOKEN }}
@@ -104,7 +104,7 @@ jobs:
         with:
           bun-version-file: .bun-version
           no-cache: true
-      - uses: arocomputer/actions/release/check@ceff4388236829acfaec7a09a4b283adfb2ea2de # release/check/v1.0.0
+      - uses: arocomputer/actions/release/check@bf3ab39451da38f7d7371b6d68784576f3e83aef # release/check/v1.1.0
         with:
           tag: ${{ github.ref_name }}
           token: ${{ github.token }}
@@ -125,6 +125,22 @@ jobs:
           path: ${{ runner.temp }}/dist/*.tgz
           if-no-files-found: error
           retention-days: 7
+
+  # Comments on the release's pull request with the link to approve it.
+  ready:
+    needs: verify
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      pull-requests: write
+    steps:
+      - uses: arocomputer/actions/release/status@4051815e06a07518b89d8f6fc045279df2fc9aa6 # release/status/v1.0.0
+        with:
+          tag: ${{ github.ref_name }}
+          state: ready
+          token: ${{ github.token }}
 
   publish:
     needs: verify
@@ -230,3 +246,22 @@ jobs:
           go get "aro.computer/ai@$TAG"
           go build aro.computer/ai aro.computer/ai/chatgpt aro.computer/ai/credentials
           test "$(go list -m -f '{{.Version}}' aro.computer/ai)" = "$TAG"
+
+  # Turns that comment into where to get the release, or what failed.
+  done:
+    needs: [verify, publish, install, install-go]
+    if: always() && github.event_name == 'push'
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      pull-requests: write
+    steps:
+      - uses: arocomputer/actions/release/status@4051815e06a07518b89d8f6fc045279df2fc9aa6 # release/status/v1.0.0
+        with:
+          tag: ${{ github.ref_name }}
+          state: done
+          links: |
+            npm https://www.npmjs.com/package/@arocomputer/ai/v/{version}
+          token: ${{ github.token }}
