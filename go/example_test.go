@@ -77,6 +77,7 @@ func ExampleClient_Complete() {
 func ExampleClient_Stream() {
 	client := connect(
 		`data: {"type":"response.output_text.delta","delta":"Ready"}` + "\n\n" +
+			`data: {"type":"response.output_item.done","item":{"type":"message","content":[{"type":"output_text","text":"Ready"}]}}` + "\n\n" +
 			`data: {"type":"response.completed","response":{"usage":{"input_tokens":9,"output_tokens":1}}}` + "\n\n",
 	)
 	turn := ai.Turn{Messages: []ai.Message{{Role: "user", Text: "Are you ready?"}}}

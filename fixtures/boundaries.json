@@ -116,6 +116,18 @@
     "expected":"error"
   },
   {
+    "name":"streamed text missing from the completed response",
+    "protocol":"responses",
+    "events":[{"type":"response.output_text.delta","delta":"Hi"},{"type":"response.completed","response":{"status":"completed","output":[]}}],
+    "expected":"error"
+  },
+  {
+    "name":"truncated after text with no item",
+    "protocol":"responses",
+    "events":[{"type":"response.output_text.delta","delta":"Hi"},{"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}],
+    "expected":"truncated"
+  },
+  {
     "name":"cancel on first text",
     "protocol":"responses",
     "events":[{"type":"response.output_text.delta","delta":"Hi"},{"type":"response.completed","response":{"status":"completed","output":[{"type":"function_call","name":"lookup","call_id":"a","arguments":"{}"}]}}],

@@ -157,7 +157,7 @@ func decodeResponses(stream *events, onText func(string), namespace string) (Res
 	var streamed []item
 	pending := map[int64]*announced{}
 	finished := map[int64]bool{}
-	refusal := false
+	refusal, shown := false, false
 	for {
 		f, ok, err := stream.next()
 		if err != nil {
@@ -173,6 +173,7 @@ func decodeResponses(stream *events, onText func(string), namespace string) (Res
 			if !ok {
 				return Response{}, invalid("invalid response text delta")
 			}
+			shown = shown || delta != ""
 			onText(delta)
 		case "response.refusal.delta", "response.refusal.done":
 			refusal = true
@@ -360,6 +361,9 @@ func decodeResponses(stream *events, onText func(string), namespace string) (Res
 				if conflict {
 					return Response{}, invalid("conflicting tool calls in final response")
 				}
+			}
+			if shown && text.Len() == 0 && !partial {
+				return Response{}, invalid("completed response lost its streamed text")
 			}
 			incomplete := ""
 			switch {

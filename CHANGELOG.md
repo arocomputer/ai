@@ -35,6 +35,7 @@ Streaming, model discovery and more ways to connect
 
 - Ignore an Anthropic `effort` that isn't a known level, such as `constructor`, instead of sending an invalid output budget.
 - Reject incomplete or contradictory tool batches before returning calls to the application.
+- Reject a completed Responses turn that streamed text but returned none, instead of succeeding with an empty message.
 - Stop retrying exhausted quotas. Distinguish context overflow from field-length errors.
 - Check that output-only token budgets fit the model's context window.
 - Handle premature stream endings consistently across providers. Stop automatic retries after delivering text.
