@@ -75,7 +75,7 @@ offers only that function and requires a call. Alternatively use `ToolChoice`
 with `auto`, `required` or `none`.
 
 Run `bun run go` from the repository root or `go vet ./... && go test -race ./...`
-here to check the [portable fixtures](../test/fixtures/README.md) offline.
+here to check the [portable fixtures](../fixtures/README.md) offline.
 
 ## Check a provider key
 

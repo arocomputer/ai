@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
 import { keyFile } from "../examples/key.ts"
-import { connect, openCodeGoUsage } from "../src/index.ts"
+import { connect, openCodeGoUsage } from "../ts/index.ts"
 
 test("the usage meter rereads a rotated file once after 401", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "ai-keys-"))

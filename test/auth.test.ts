@@ -1,7 +1,7 @@
 // Check authorization without a browser, real account or API request.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { begin, CallbackError } from "../src/providers/chatgpt.ts"
+import { begin, CallbackError } from "../ts/providers/chatgpt.ts"
 
 test("each sign-in has its own state and registers the caller's name", async () => {
   const auth = await begin({ app: "Reader", hostId: "test-host" })

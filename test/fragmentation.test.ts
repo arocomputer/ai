@@ -2,13 +2,13 @@
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
-import { connect, type Protocol } from "../src/index.ts"
+import { connect, type Protocol } from "../ts/index.ts"
 
 const { request, expected } = JSON.parse(
-  readFileSync(new URL("./fixtures/contract.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../fixtures/contract.json", import.meta.url), "utf8"),
 )
 const fixtures: { protocol: Protocol; events: object[] }[] = JSON.parse(
-  readFileSync(new URL("./fixtures/turns.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../fixtures/turns.json", import.meta.url), "utf8"),
 )
 
 function split(events: object[], seed: number, mode: number) {

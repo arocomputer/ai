@@ -15,7 +15,7 @@ permission checks, persistence and interface.
   typed structured answers and per-attempt diagnostics.
 - Validated catalog fields, capability checks and flat text-token estimates
   that distinguish missing usage or prices from a free turn.
-- [Portable fixtures](test/fixtures/README.md) for complete and truncated turns
+- [Portable fixtures](fixtures/README.md) for complete and truncated turns
   on all three protocols. The TypeScript implementation runs them today.
 - [Go and Rust examples](test/consumer/README.md#rust-and-go) using Node over
   standard input and output. These demonstrate the process boundary only.
