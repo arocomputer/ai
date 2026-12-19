@@ -61,3 +61,9 @@ HTTP 200 and the `chunks` joined, or the bytes in `hex`.
 - `overflowed` is the answer to "did the conversation exceed the context window?"
 - For `retried`, allow one retry and cancel inside the retry notification.
   A transient failure reaches the notification. A permanent one never does.
+
+## Structured answers
+
+For each row of [answers.json](answers.json), return `text` as the whole reply
+of a structured turn. The turn succeeds only when `accepted` is true. A
+rejected row must fail before the application's parser runs.

@@ -96,7 +96,7 @@ API key. With a local model, [chat with memory](examples/chat.ts),
 [look up an order](examples/orders.ts) or [route support tickets](examples/triage.ts).
 
 See the [TypeScript reference](docs/reference.md), [native Go client](go/README.md)
-and [Go and Rust bridge examples](test/consumer/README.md#rust-and-go).
+and [Rust bridge example](test/consumer/README.md#rust).
 
 ## Project
 
