@@ -16,7 +16,7 @@ It runs on Bun and Node.js 24+ with no runtime dependencies.
 | A failed request | [Find the cause](errors.md) using the outcome or error code. |
 
 Follow [the source build instructions](install.md#try-the-source-build) for
-unreleased features, including [streaming iterators](stream.md).
+features that aren't released yet.
 
 ## Where is my preview?
 
