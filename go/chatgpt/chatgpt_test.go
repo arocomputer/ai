@@ -321,3 +321,46 @@ func TestBeginNeedsAnAppNameAndHostID(t *testing.T) {
 		}
 	}
 }
+
+func TestEveryRequestUsesTheContextClientWithoutFollowingRedirects(t *testing.T) {
+	f := newIssuer(t)
+	var paths []string
+	client := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		paths = append(paths, r.URL.Path)
+		return http.DefaultTransport.RoundTrip(r)
+	})}
+	ctx := WithHTTPClient(t.Context(), client)
+	attempt, address := f.start(t, nil)
+	account, err := attempt.Finish(ctx, address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = Models(ctx, account.AccessToken, f.URL); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = Refresh(ctx, account, f.URL); err != nil {
+		t.Fatal(err)
+	}
+	if !Revoke(ctx, account, f.URL) {
+		t.Fatal("not revoked")
+	}
+	want := "/api/accounts/oauth/token /.well-known/jwks.json /v1/models /api/accounts/oauth/token /api/accounts/oauth/revoke"
+	if got := strings.Join(paths, " "); got != want {
+		t.Fatal("requests bypassed the supplied client:", got)
+	}
+
+	followed := false
+	redirect := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		followed = followed || r.URL.Path == "/elsewhere"
+		http.Redirect(w, r, "/elsewhere", http.StatusTemporaryRedirect)
+	}))
+	defer redirect.Close()
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return nil }
+	if _, err = Refresh(ctx, account, redirect.URL); err == nil || followed {
+		t.Fatal("followed a redirect with a refresh token", err)
+	}
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }

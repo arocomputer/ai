@@ -91,6 +91,15 @@ type Attempt struct {
 	used                   bool
 }
 
+type clientKey struct{}
+
+// WithHTTPClient returns a context whose requests from Finish, Refresh, Revoke
+// and Models use client, for example to control proxies. The default client
+// honors the proxy environment variables. Redirects are never followed.
+func WithHTTPClient(ctx context.Context, client *http.Client) context.Context {
+	return context.WithValue(ctx, clientKey{}, client)
+}
+
 func authority(testOrigin string) (string, error) {
 	if testOrigin == "" {
 		return issuer, nil
@@ -308,7 +317,11 @@ func do(ctx context.Context, timeout time.Duration, method, address string, form
 	if bearer != "" {
 		request.Header.Set("Authorization", "Bearer "+bearer)
 	}
-	client := http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := http.Client{}
+	if supplied, _ := ctx.Value(clientKey{}).(*http.Client); supplied != nil {
+		client = *supplied
+	}
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	res, err := client.Do(request)
 	if err != nil {
 		if ctx.Err() != nil {

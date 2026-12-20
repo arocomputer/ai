@@ -180,8 +180,9 @@ means the attempt is still active and the user can correct the address.
 Store the `Account`, whose JSON matches the TypeScript package. Call
 `chatgpt.Refresh` under your own lock before `ExpiresAt`. The refresh token
 rotates, so save the result before using it. `chatgpt.Models` lists the
-models the account can use. `chatgpt.Revoke` signs out. Pass the access
-token to `ai.Connect` with `Provider: "chatgpt"` and your own `Namespace`.
+models the account can use. `chatgpt.Revoke` signs out. Give these calls a
+context from `chatgpt.WithHTTPClient` to replace Go's default client. Pass the
+access token to `ai.Connect` with `Provider: "chatgpt"` and your own `Namespace`.
 
 ## Handle a failure
 

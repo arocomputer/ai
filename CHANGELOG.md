@@ -14,6 +14,7 @@ as the TypeScript client does.
 - [Stream with a Go iterator](go/README.md#stream-parse-and-probe), parse structured answers and typed tool batches, and probe a model.
 - [Choose a model in Go](go/README.md#choose-a-model) with the models.dev catalog, cost estimates, token budgets and server discovery.
 - [Connect an account in Go](go/README.md#connect-an-account) with OpenCode Go usage, OpenRouter PKCE and ChatGPT plan sign-in.
+- [Send ChatGPT sign-in through your own HTTP client](go/README.md#connect-an-account) in Go with `chatgpt.WithHTTPClient`, for example to control proxies.
 - [Check provider access in Go](go/README.md#check-a-provider-key) without making a model call.
 - [Probe a model](docs/evaluate.md) for streaming, instruction following, structured replies, tool choice, replay, recovery and context recall.
 - [Discover served models and plan a token budget](docs/catalog.md) alongside models.dev metadata.
