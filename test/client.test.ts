@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { connect, type Stats, type RetryEvent } from "../ts/index.ts"
+import { inspect } from "node:util"
+import { connect, ProviderError, type Stats, type RetryEvent } from "../ts/index.ts"
 import { read, stream } from "./stream.ts"
 
 const settings = { key: "fixture" }
@@ -49,6 +50,11 @@ test("setup mistakes fail in connect and say how to fix them", () => {
   assert.throws(() => connect("opena/fixture" as "openai/fixture", { ...settings }), /"opena"\. Use openai, chatgpt/)
 })
 
+test("printing an error leaves out what the provider said", () => {
+  const error = new ProviderError("HTTP 400", { status: 400, detail: "Bad prompt: my secret plan" })
+  assert.equal(error.detail, "Bad prompt: my secret plan")
+  assert.doesNotMatch(inspect(error) + JSON.stringify(error), /secret/)
+})
 test("backoff without Retry-After stays between half and all of the planned wait", async () => {
   const stop = new AbortController()
   let wait = 0

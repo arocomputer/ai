@@ -1,7 +1,7 @@
 # Ai docs
 
 Build a TypeScript app that answers questions about a preview server.
-Start with a scripted reply if you don’t have an API key. If you already
+Start with a scripted reply if you don't have an API key. If you already
 have a project, pick the task you need.
 
 - [What is Ai?](overview.md) — See how your app and the model work together.
@@ -16,7 +16,7 @@ have a project, pick the task you need.
 - [Continue a conversation](usage.md) — Send the context a follow-up question needs.
 - [Call a tool](tools.md) — Let the model ask your app for the current port.
 - [Validate JSON](structured.md) — Extract a port number from a log and reject invalid values.
-- [Add ChatGPT sign-in](chatgpt.md) — Connect a user’s account to an eligible local app.
+- [Add ChatGPT sign-in](chatgpt.md) — Connect a user's account to an eligible local app.
 
 ## Reliability and cost
 
@@ -29,5 +29,5 @@ have a project, pick the task you need.
 ## Reference
 
 - [Client reference](reference.md) — Look up settings, message types and reply fields.
-- [Move to the short names](migrate.md) — Update code written for 0.1.
+- [Move to the short names](migrate.md) — Update code written for 0.1.1.
 - [Go client](../go/README.md) — Use the same turn from Go, without Node.js.

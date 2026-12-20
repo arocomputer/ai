@@ -99,8 +99,9 @@ func (c chatClient) Generate(ctx context.Context, req Request) (Reply, error) {
 
 func decodeChat(stream *events, onText func(string), google bool) (Reply, error) {
 	type fragment struct {
-		id              any
-		name, arguments string
+		id        any
+		name      string
+		arguments strings.Builder
 	}
 	parts := map[int64]*fragment{}
 	length := int64(0)
@@ -217,7 +218,7 @@ func decodeChat(stream *events, onText func(string), google bool) (Reply, error)
 				return Reply{}, invalid("invalid tool fragment")
 			}
 			p.name += nameText
-			p.arguments += argumentsText
+			p.arguments.WriteString(argumentsText)
 		}
 		if reason := js.At(choice, "finish_reason"); js.Truthy(reason) {
 			finish = reason
@@ -235,7 +236,7 @@ func decodeChat(stream *events, onText func(string), google bool) (Reply, error)
 	}
 	calls := make([]looseCall, length)
 	for i, p := range parts {
-		calls[i] = looseCall{p.id, p.name, p.arguments}
+		calls[i] = looseCall{p.id, p.name, p.arguments.String()}
 	}
 	if stop == "tool_calls" && len(calls) == 0 {
 		return Reply{}, invalid("missing tool calls")

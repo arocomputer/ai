@@ -10,12 +10,14 @@ directory, run `bun init -y` or `npm init -y` first to create a
 `package.json`.
 
 ```sh
-bun add @arocomputer/ai
+bun add --exact @arocomputer/ai
 ```
 
 ```sh
-npm install @arocomputer/ai
+npm install --save-exact @arocomputer/ai
 ```
+
+Both pin the exact version, because any release before 1.0 can change the API.
 
 The examples use `.mts` so Node treats each file as a TypeScript ES module,
 even in a CommonJS project.

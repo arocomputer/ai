@@ -213,6 +213,8 @@ async function decode(
             calls.push({ id: item.call_id, name, arguments: item.arguments })
           }
           if (item.type === "message") {
+            // The item is replayed as it came, so another role would speak for the user or the app.
+            if (item.role != null && item.role !== "assistant") invalid("unexpected message role")
             if (!Array.isArray(item.content)) invalid("invalid message")
             for (const part of item.content) {
               if (part?.type === "refusal") refusal = true

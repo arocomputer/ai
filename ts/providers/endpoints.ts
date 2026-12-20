@@ -23,10 +23,15 @@ const defaults = {
 
 export type ProviderName = keyof typeof defaults
 
+/** True when an address is the provider's own, however it's spelled. */
+export function hosted(provider: "openai" | "anthropic", baseURL: string) {
+  const url = URL.parse(baseURL)
+  return !!url && url.origin + url.pathname.replace(/\/+$/, "") === endpoints[provider]
+}
+
 /** True for a hosted service at its own address. A caller's own server may allow anonymous requests. */
 export function needsKey(provider: ProviderName, baseURL: string) {
-  if (provider === "openai" || provider === "anthropic")
-    return baseURL === endpoints[provider]
+  if (provider === "openai" || provider === "anthropic") return hosted(provider, baseURL)
   return provider !== "custom" && provider !== "llama.cpp" && provider !== "ollama"
 }
 

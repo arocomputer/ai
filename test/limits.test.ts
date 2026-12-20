@@ -211,6 +211,20 @@ test("malformed Retry-After numbers cannot override backoff as dates", async () 
   await assert.rejects(server.generate(input), { status: 503, wait: undefined })
 })
 
+test("an error body cut off midway keeps its status and Retry-After", async () => {
+  const server = responses({
+    ...endpoint,
+    fetch: async () =>
+      new Response(
+        new ReadableStream({
+          start: (body) => body.enqueue(new TextEncoder().encode('{"error":')),
+          pull: (body) => body.error(new Error("disconnected")),
+        }),
+        { status: 429, headers: { "retry-after": "120" } },
+      ),
+  })
+  await assert.rejects(server.generate(input), { status: 429, wait: 120_000 })
+})
 test("cancelling one wait for a shared renewal leaves the other turn intact", async () => {
   const both = Promise.withResolvers<void>()
   const renewed = Promise.withResolvers<string>()

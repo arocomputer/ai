@@ -14,8 +14,7 @@ and result.
 
 ## Offer one tool
 
-This example uses named tool choice from the current source build.
-Save it as `tools.mts` in [your project](install.md). Choose a model with
+Save this as `tools.mts` in [your project](install.md). Choose a model with
 [tool support](catalog.md#check-a-model) and set the
 [OpenAI environment variables](first.md#stream-a-live-reply). The example
 makes up to two billable requests.
@@ -36,7 +35,7 @@ const first = await ai.generate({ messages, tools, choice: { name: "preview_port
 if (first.outcome !== "tools" || first.calls.length !== 1)
   throw new Error("Expected exactly one tool call")
 
-const [call] = first.calls
+const call = first.calls[0]!
 if (call.name !== "preview_port" || Object.keys(JSON.parse(call.arguments)).length)
   throw new Error("Unexpected tool or arguments")
 
@@ -93,7 +92,7 @@ import { z } from "zod"
 
 const lookup = tool({
   name: "preview_port",
-  description: "Read a project’s preview port.",
+  description: "Read a project's preview port.",
   schema: z.object({ project: z.string().min(1) }),
 })
 

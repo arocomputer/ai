@@ -4,9 +4,8 @@
 To build an app with a local model, try [chat](#chat-with-memory),
 [order lookup](#look-up-an-order) or [ticket routing](#route-a-support-ticket).
 
-From the repository root, build the current source once. These examples
-use APIs newer than the published 0.1.0. Use Bun or replace `bun` with Node.js 24+
-when running a script.
+From the repository root, build Ai once. Use Bun, or replace `bun` with
+`node` 24 or newer when you run a script.
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts

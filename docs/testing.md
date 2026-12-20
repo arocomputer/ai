@@ -20,6 +20,7 @@ async function ask(ai: Client, question: string) {
   const tools = [{ name: "preview_port", description: "Read the preview port.", schema: { type: "object" } }]
   const messages: Message[] = [user(question)]
   const first = await ai.generate({ messages, tools })
+  if (first.calls.some((call) => call.name !== "preview_port")) throw new Error("Unexpected tool")
   messages.push(first.message, ...first.calls.map((call) => answer(call, "4173")))
   return (await ai.generate({ messages, tools })).text
 }
@@ -30,7 +31,7 @@ test("the app answers the port lookup", async () => {
 
   assert.equal(await ask(ai, "Which port?"), "It's on port 4173.")
   assert.equal(model.requests.length, 2)
-  assert.match(JSON.stringify(model.requests[1].body), /4173/)
+  assert.match(JSON.stringify(model.requests[1]!.body), /4173/)
 })
 ```
 
@@ -48,7 +49,7 @@ A string is a complete text reply. Use an object for anything else.
 | `calls` | Calls these tools. `arguments` is an object or JSON text, `{}` by default. |
 | `usage` | Reports `input`, `output` and optional `cached` tokens. Without it, the reply has no usage. |
 | `outcome` | Stops early as `"refused"` or `"truncated"` |
-| `status` | Fails with this HTTP status. A client with `retries` tries again at once. |
+| `status` | Fails with this HTTP status. With `retries`, Ai tries a temporary failure such as 503 again at once. |
 
 Your code gets an error with the code `script_ended` if it sends more requests
 than you scripted.

@@ -51,8 +51,7 @@ Reduce the data or review the limit before making another request.
 
 ## Retry a transient failure
 
-Retries are opt-in. In the current source build, set `retries: 2` on
-`connect` for up to three attempts. This applies to `generate`, `stream`
+Retries are off by default. Set `retries: 2` on `connect` for up to three attempts. This applies to `generate`, `stream`
 and `parse`. Providers may bill each attempt. Use `onRetry` on the
 turn to see the failed attempt number, HTTP status, error code and planned
 `wait` in milliseconds. A connection ending before the terminal event raises

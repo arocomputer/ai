@@ -6,8 +6,8 @@ model list for availability.
 
 ## Run a check
 
-Use the current source build and a [local server](providers.md#local-servers)
-serving the alias `local`. Save the following as `check.mts`.
+Start a [local server](providers.md#local-servers) with the alias `local`,
+then save this as `check.mts`.
 
 ```ts
 import { connect } from "@arocomputer/ai"

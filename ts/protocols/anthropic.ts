@@ -33,6 +33,7 @@ const rejects: Rejects = (keyword, value) => {
   if (keyword === "pattern") return /\(\?|\\[bB1-9]/.test(String(value))
   return limits.has(keyword)
 }
+
 export function anthropic(endpoint: Endpoint): Provider {
   return {
     async generate(req) {

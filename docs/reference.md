@@ -17,7 +17,7 @@ Import a topic as a namespace, such as
 `models.load` stay clear. See the
 [public exports](../ts/index.ts), [client options](../ts/client/connect.ts)
 and [turn types](../ts/turn.ts) for the TypeScript definitions. If you wrote
-code for 0.1, [move to the short names](migrate.md).
+code for 0.1.1, [move to the short names](migrate.md).
 
 ## connect
 

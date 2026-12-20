@@ -423,6 +423,22 @@
     "body":{"model":"fixture","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"Look it up"}]}],"stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"high"}}
   },
   {
+    "name":"responses on OpenAI with its default port still asks for reasoning",
+    "connect":"openai/fixture",
+    "options":{"key":"k","baseURL":"https://API.openai.com:443/v1"},
+    "turn":{"messages":[{"role":"user","text":"Look it up"}]},
+    "url":"https://API.openai.com:443/v1/responses",
+    "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
+    "body":{"model":"fixture","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"Look it up"}]}],"stream":true,"store":false,"include":["reasoning.encrypted_content"]}
+  },
+  {
+    "name":"openai without a key at its default port",
+    "connect":"openai/fixture",
+    "options":{"key":"","baseURL":"https://api.openai.com:443/v1"},
+    "turn":{"messages":[{"role":"user","text":"Look it up"}]},
+    "rejected":true
+  },
+  {
     "name":"responses namespace outside a plan keeps the output budget",
     "connect":"custom/fixture",
     "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"responses","namespace":"demo"},

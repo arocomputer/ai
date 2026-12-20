@@ -1,9 +1,8 @@
 # Stream a model turn in Go
 
-Ai's Go client uses only the Go standard library and needs no Node process.
-The Go and [TypeScript clients](../README.md) follow the same
-[turn contract](../fixtures/README.md) for Responses, Chat Completions and
-Anthropic Messages.
+Stream a reply, check a model's tool calls or decode its answer into a struct.
+Ai's Go client needs only the standard library, and it behaves like the
+[TypeScript client](../README.md).
 
 > [!IMPORTANT]
 > **Ai is pre-1.0 and its API is still changing.** Any release can include

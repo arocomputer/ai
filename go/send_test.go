@@ -301,3 +301,14 @@ func TestHostedProviderNeedsASuppliedKey(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestCutOffErrorBodyKeepsItsStatusAndWait(t *testing.T) {
+	client := connect(t, Options{}, func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 429, Header: http.Header{"Retry-After": {"120"}}, Body: &brokenBody{`{"error":`}}, nil
+	})
+	var failure *Error
+	if _, err := client.Generate(t.Context(), hello); !errors.As(err, &failure) || failure.Status != 429 ||
+		failure.Wait == nil || *failure.Wait != 2*time.Minute {
+		t.Fatalf("got %+v", failure)
+	}
+}

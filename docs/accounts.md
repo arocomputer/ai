@@ -6,7 +6,7 @@ separate from prompts, transcripts and logs.
 
 | Account | How to connect | What covers the request |
 | --- | --- | --- |
-| ChatGPT | [Sign in from an eligible app](chatgpt.md) | Eligible plan access under OpenAI’s requirements |
+| ChatGPT | [Sign in from an eligible app](chatgpt.md) | Eligible plan access under OpenAI's requirements |
 | OpenCode Go | [Use the subscriber's key](#use-opencode-go) | Go limits for coding agents, with optional paid overage |
 | Ollama Cloud | [Use an Ollama key](#use-ollama-cloud) | Included or purchased usage credits |
 | OpenRouter | [Authorize an API key](#sign-in-with-openrouter) | The user's OpenRouter credits |
@@ -81,7 +81,7 @@ searches your home directory or imports another application's credentials.
 The example sends the key only to the Go usage endpoint. It exits with
 code 2 if any window is rate-limited. The meter is a snapshot.
 If the workspace enables balance spending, requests can still incur costs.
-Review the workspace’s privacy settings and [terms](https://opencode.ai/legal/terms-of-service/)
+Review the workspace's privacy settings and [terms](https://opencode.ai/legal/terms-of-service/)
 before sending code. Never redistribute a key or resell account access.
 
 ## Use Ollama Cloud
@@ -131,10 +131,10 @@ browser launch, cancellation and secure storage of the issued key.
 ## Gemini and Claude
 
 Use a [Gemini Developer API key](https://ai.google.dev/gemini-api/docs/openai)
-with `google`. Google’s [Gemini CLI terms](https://geminicli.com/docs/resources/tos-privacy/)
+with `google`. Google's [Gemini CLI terms](https://geminicli.com/docs/resources/tos-privacy/)
 explicitly prohibit third-party access through Gemini CLI OAuth. A Google AI
 subscription alone does not authorize this integration.
 
-Use an API key with `anthropic`. [Anthropic’s terms for Claude Code](https://code.claude.com/docs/en/legal-and-compliance)
+Use an API key with `anthropic`. [Anthropic's terms for Claude Code](https://code.claude.com/docs/en/legal-and-compliance)
 prohibit offering Claude.ai login in third-party applications. Ai leaves
 Claude Code and Gemini CLI credentials untouched.

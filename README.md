@@ -32,10 +32,10 @@ Your app keeps the conversation and decides which tools can run.
 ## Get started
 
 ```sh
-bun add @arocomputer/ai
+bun add --exact @arocomputer/ai
 ```
 
-For npm, run `npm install @arocomputer/ai`. For Go, run
+For npm, run `npm install --save-exact @arocomputer/ai`. For Go, run
 `go get aro.computer/ai` and follow the [Go guide](go/README.md).
 The examples below use TypeScript. To try Ai without a key,
 [run the offline example](docs/first.md#run-the-example).
@@ -69,23 +69,39 @@ Here's one possible reply.
 
 > Port 4173 was busy, so your preview is running at `http://localhost:4174`.
 
-## In the current source build
+## Get a typed answer
 
-[Iterate over replies](docs/stream.md), [validate a batch of tool calls](docs/tools.md#parse-a-typed-batch)
-or [filter models by capability and context](docs/catalog.md#find-matching-models).
-See [provider setup](docs/providers.md) and [account access](docs/accounts.md)
-for Gemini, OpenCode Go, OpenRouter, Ollama, [llama.cpp](docs/providers.md#local-servers), Azure and Bedrock.
+Your app needs the port itself, not a sentence about it. Pass `parse` a Zod
+schema. Ai sends it to the model, checks the answer and gives it a type.
 
+```ts
+import { connect, user } from "@arocomputer/ai"
+import { z } from "zod"
+
+const ai = connect(`openai/${process.env.MODEL}`, { key: process.env.OPENAI_API_KEY! })
+
+const { value } = await ai.parse({
+  messages: [user("Port 4173 in use. Listening at http://localhost:4174")],
+  schema: z.object({ port: z.int() }),
+})
+console.log(value.port)
+```
+
+Expect `4174`, and TypeScript knows it's a number.
+[ArkType and Valibot](docs/structured.md#choose-a-validator) work too, and Ai
+depends on none of them.
 ## Build on it
 
-Switch [providers](docs/providers.md) with the same `generate` call, or
-add the pieces your app needs.
+The same code works with Claude, Gemini, OpenRouter, Ollama, llama.cpp, Azure
+and Bedrock. [Change the provider](docs/providers.md) and its key, or
+[connect a subscription](docs/accounts.md).
 
 | What your app needs | Where to start |
 | --- | --- |
 | A follow-up question with the same context | [Keep a conversation](docs/usage.md) |
 | The actual port when the log is missing | [Give the model a tool](docs/tools.md) |
 | A validated port number for your UI | [Parse a structured answer](docs/structured.md) |
+| Tests that run without a key or network | [Script the model](docs/testing.md) |
 | A model that supports your tools and budget | [Check capabilities and costs](docs/catalog.md) |
 | Evidence from your own server | [Probe a model](docs/evaluate.md) |
 | A deadline, a retry policy and time to first text | [Handle slow or failed requests](docs/limits.md) |

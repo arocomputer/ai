@@ -1,9 +1,11 @@
 // Exercise Standard Schema support with Zod and with small schemas written to the specification.
 import assert from "node:assert/strict"
 import { test } from "node:test"
+import { runInNewContext } from "node:vm"
 import { z } from "zod"
 import { AnswerError, connect, decode, tool, type Protocol } from "../ts/index.ts"
 import type { Schema } from "../ts/schema.ts"
+import { script } from "../ts/script.ts"
 import { stream } from "./stream.ts"
 
 const messages = [{ role: "user" as const, text: "hello" }]
@@ -113,6 +115,12 @@ test("an asynchronous schema validates an answer but not a tool call", async () 
   assert.throws(() => decode([call("{}")], [lookup]), /synchronous/)
 })
 
+test("a validator from another JavaScript context still rejects an answer", async () => {
+  const validate = runInNewContext(`async () => ({ issues: [{ message: "Wrong port" }] })`)
+  const schema: Schema<object> = { "~standard": { validate, jsonSchema: { input: () => ({ type: "object" }) } } }
+  const ai = connect("openai/test", { key: "k", fetch: script("{}") })
+  await assert.rejects(ai.parse({ messages: [], schema }), { name: "AnswerError", message: "Wrong port" })
+})
 test("a validator that can't describe itself, or a JSON Schema without a parser, fails before sending", async () => {
   const { client, sent } = scripted("{}")
   const silent = { "~standard": { validate: (value: unknown) => ({ value }) } }

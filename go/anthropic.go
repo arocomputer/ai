@@ -138,13 +138,24 @@ func anthropicMessages(messages []Message) ([]js.Object, error) {
 
 func decodeAnthropic(stream *events, onText func(string)) (Reply, error) {
 	var blocks []js.Object
-	var fragments []string
+	var fragments []*strings.Builder
+	var grown []map[string]*strings.Builder // Streamed fields of each block, joined when it stops.
 	var initial []any
 	open := map[int64]bool{}
 	var model any = js.Undefined
 	usage := js.Object{}
 	var stop any
 	repeated := false
+	grow := func(index int64, field, fragment string) {
+		b := grown[index][field]
+		if b == nil {
+			b = &strings.Builder{}
+			initial, _ := blocks[index][field].(string)
+			b.WriteString(initial)
+			grown[index][field] = b
+		}
+		b.WriteString(fragment)
+	}
 	assign := func(source any) {
 		if fields, ok := source.(js.Object); ok {
 			for key, value := range fields {
@@ -200,7 +211,8 @@ func decodeAnthropic(stream *events, onText func(string)) (Reply, error) {
 			}
 			open[index] = true
 			blocks = append(blocks, started)
-			fragments = append(fragments, "")
+			fragments = append(fragments, &strings.Builder{})
+			grown = append(grown, map[string]*strings.Builder{})
 			initial = append(initial, input)
 		case "content_block_delta":
 			if !open[index] {
@@ -213,8 +225,7 @@ func decodeAnthropic(stream *events, onText func(string)) (Reply, error) {
 				if b["type"] != "text" || !ok {
 					return Reply{}, invalid("invalid text delta")
 				}
-				previous, _ := b["text"].(string)
-				b["text"] = previous + s
+				grow(index, "text", s)
 				onText(s)
 			case "input_json_delta":
 				s, ok := js.At(d, "partial_json").(string)
@@ -226,20 +237,22 @@ func decodeAnthropic(stream *events, onText func(string)) (Reply, error) {
 						return Reply{}, invalid("conflicting initial and streamed tool input")
 					}
 				}
-				fragments[index] += s
+				fragments[index].WriteString(s)
 			case "thinking_delta", "signature_delta":
 				field := strings.TrimSuffix(js.At(d, "type").(string), "_delta")
-				previous, _ := b[field].(string)
 				s, _ := js.At(d, field).(string)
-				b[field] = previous + s
+				grow(index, field, s)
 			}
 		case "content_block_stop":
 			if !open[index] {
 				return Reply{}, invalid("unexpected block stop")
 			}
 			delete(open, index)
-			if b := blocks[index]; b["type"] == "tool_use" && fragments[index] != "" {
-				b["input"] = object(fragments[index])
+			for field, text := range grown[index] {
+				blocks[index][field] = text.String()
+			}
+			if b := blocks[index]; b["type"] == "tool_use" && fragments[index].Len() > 0 {
+				b["input"] = object(fragments[index].String())
 			}
 		case "message_delta":
 			if stop != nil {
@@ -273,8 +286,8 @@ func decodeAnthropic(stream *events, onText func(string)) (Reply, error) {
 					text.WriteString(s)
 				case "tool_use":
 					arguments := initial[i]
-					if fragments[i] != "" {
-						arguments = fragments[i]
+					if fragments[i].Len() > 0 {
+						arguments = fragments[i].String()
 					}
 					calls = append(calls, looseCall{js.At(b, "id"), js.At(b, "name"), arguments})
 				}

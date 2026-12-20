@@ -102,8 +102,7 @@ To compare providers without a model request, run
 For example, `bun examples/models.ts google` estimates the cost of 1,000
 tool-enabled turns and lists the lowest priced matches.
 
-In the current source build, load the public catalog explicitly or pass
-a saved document to `parse`. The download has a 32 MiB limit and
+Load the public catalog, or pass a saved document to `parse`. The download has a 32 MiB limit and
 a 30-second default timeout. Supply your own `signal` to change the deadline.
 
 ```ts
