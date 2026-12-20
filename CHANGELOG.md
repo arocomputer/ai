@@ -2,6 +2,8 @@
 
 ## go/Unreleased
 
+## go/v0.1.1 · 2026-12-20
+
 Ai speaks Go
 
 Ai now has a Go client. Install it with `go get aro.computer/ai`. It needs only
