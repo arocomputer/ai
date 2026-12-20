@@ -60,7 +60,8 @@ directly. The separate `@arocomputer/ai/chatgpt` entry point maps to
   Each client installs by the product's plain name in its ecosystem's form:
   `@arocomputer/ai` on npm, `aro.computer/ai` in Go. The language appears
   only in folders, tags and labels (`go/`, `go/v0.2.0`, `go: client`, and
-  `ts/`, `ts/v0.2.0`, `ts: client`). One version covers both clients.
+  `ts/`, `ts/v0.2.0`, `ts: client`). Each client has its own version and
+  releases on its own.
 - Preserve both `@arocomputer/ai` and `@arocomputer/ai/chatgpt`. Keep wire
   encoding and decoding together. Keep provider-specific data out of other
   protocols. A catalog entry never authorizes sending credentials.
@@ -78,10 +79,14 @@ directly. The separate `@arocomputer/ai/chatgpt` entry point maps to
 
 ## Releases
 
-- Record user-visible changes under `## Unreleased` in `CHANGELOG.md` using
-  `### New`, `### Improved` or `### Fixed`. Leave out empty headings.
-- **Ask the owner which exact version to release and wait for their answer.**
-  If the owner already specified it for this release, use that version. Never
+- Record user-visible changes in `CHANGELOG.md` under the client they reach,
+  `## ts/Unreleased` or `## go/Unreleased`, using `### New`, `### Improved`
+  or `### Fixed`. A change to both clients gets a line in each. Leave out
+  empty headings. A section with notes needs a title line above its lists.
+- **Ask the owner which client and exact version to release and wait for
+  their answer.** If the owner already specified it for this release, use that
+  version. Go's `v0.1.0` is taken: Go's module proxy cached it from a tag
+  since deleted, so the first Go release is `v0.1.1` or later. Never
   choose a number, infer a bump from the changes or apply a version schedule.
 - Confirm the intended action. Running the release workflow only opens the
   release pull request; merging that pull request is the release. A version

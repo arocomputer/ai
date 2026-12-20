@@ -56,29 +56,39 @@ For a missed update, run **sync** in [the site repository](https://github.com/ar
 
 A release is one workflow, [Release](workflows/release.yml), like every Aro
 repository's (see [arocomputer/actions](https://github.com/arocomputer/actions/tree/main/release)).
+The two clients release on their own. Each has its own version, its own tag
+(`ts/vX.Y.Z` or `go/vX.Y.Z`) and its own sections in
+[CHANGELOG.md](../CHANGELOG.md), headed by the whole tag.
 
-1. Ask the owner which version to release. On GitHub, open Actions, **release**,
-   **Run workflow** and type it, or run `gh workflow run release.yml -f tag=vX.Y.Z`.
-   A pull request opens that moves the Unreleased notes in
-   [CHANGELOG.md](../CHANGELOG.md) under a dated heading and sets `package.json`
-   to the version. Run it again with the same version to include later changes.
+1. Ask the owner which client and version to release. On GitHub, open Actions,
+   **release**, **Run workflow**, choose the client and type the version, or run
+   `gh workflow run release.yml -f client=go -f version=vX.Y.Z`. A pull request
+   opens that moves that client's Unreleased notes under a dated heading, such
+   as `## go/vX.Y.Z · DATE`. For TypeScript it also sets `package.json` to the
+   version. Run it again with the same version to include later changes.
 2. The owner reviews and merges it. That is the release: once CI passes on main,
-   `thearobot` tags the commit `ts/vX.Y.Z` and `go/vX.Y.Z` from the `Automations`
-   environment.
-3. The `ts/` tag starts the workflow again. **verify** reruns the checks, confirms
-   `package.json` matches the tag and builds the tarball with `bun run verify`,
-   which tests it as a consumer would. A comment on the
-   pull request then links the approval, and later says where to get the release
-   or what failed. **publish** runs in the `Release`
-   environment, which waits for the owner's approval. It attests the tarball,
-   publishes the GitHub release with it and the changelog notes, then publishes
-   the same file to npm by trusted publishing, under `next` for a pre-release
-   (`vX.Y.Z-rc.1`). No npm token is stored, npm adds provenance, and the job
-   checks that npm serves the same bytes. **install** then installs the
-   version from npm on Linux and macOS and imports both entry points.
-   **install-go** fetches the same version as `aro.computer/ai` and builds its
-   packages. A Go release is its `go/vX.Y.Z` tag, so nothing is uploaded; the
-   fetch puts the version in Go's module proxy.
+   `thearobot` tags the commit from the `Automations` environment, and the tag
+   starts the workflow again.
+3. **For a `ts/` tag**, **verify** reruns the checks, confirms `package.json`
+   matches the tag and builds the tarball with `bun run verify`, which tests it
+   as a consumer would. A comment on the pull request then links the approval,
+   and later says where to get the release or what failed. **publish** runs in
+   the `Release` environment, which waits for the owner's approval. It attests
+   the tarball, publishes the GitHub release with it and the changelog notes,
+   then publishes the same file to npm by trusted publishing, under `next` for
+   a pre-release (`vX.Y.Z-rc.1`). No npm token is stored, npm adds provenance,
+   and the job checks that npm serves the same bytes. **install** then installs
+   the version from npm on Linux and macOS and imports both entry points.
+4. **For a `go/` tag**, **verify-go** checks the tag and runs the Go client's
+   checks. **publish-go** publishes a GitHub release with the changelog notes
+   and no files. **install-go** fetches the version as `aro.computer/ai` and
+   builds its packages, which puts it in Go's module proxy. Nothing waits for
+   approval: a Go release is its tag, and anyone can fetch it once it exists.
+   Merging the pull request is the only gate.
+
+Go's `v0.1.0` can't be used. Go's module proxy and checksum database cached
+it from a `go/v0.1.0` tag that was pushed by mistake and deleted, so that
+version will always mean that commit. Start Go at `v0.1.1` or later.
 
 A failed run is safe to rerun: publishing stops if npm already serves the same
 bytes. Never move or delete a release tag; fix forward with a new version.
