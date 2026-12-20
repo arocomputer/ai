@@ -25,6 +25,8 @@ as the TypeScript client does.
 
 ## ts/Unreleased
 
+## ts/v0.1.1 · 2026-12-20
+
 Streaming, model discovery and more ways to connect
 
 ### New
