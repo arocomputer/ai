@@ -19,9 +19,9 @@ You can reuse the client across conversations.
 | `custom` | Chat Completions | Trusted `baseURL` and key, or `""` for a server that needs none |
 | `chatgpt` | Responses | Eligible plan token and an app-specific `namespace` |
 
-The additional presets beyond OpenAI, Anthropic, ChatGPT and custom
-servers require the current source build. Check [account access](accounts.md)
-before using a subscription. Each preset uses the provider’s compatible
+Presets other than OpenAI, Anthropic, ChatGPT and custom servers require
+the current source build. Check [account access](accounts.md)
+before using a subscription. Each preset uses the provider's compatible
 endpoint. Model features can differ from its native API.
 
 ## OpenAI and Anthropic
@@ -44,7 +44,7 @@ const ai = connect({ provider: "anthropic", model, apiKey })
 Run `bun preview.mts` or `node preview.mts`. You should see an explanation
 of why the preview moved to port `4174`. This request can incur charges.
 
-Keep keys on the server or in a local user’s secure store. For ChatGPT plan
+Keep keys on the server or in a local user's secure store. For ChatGPT plan
 access, [add ChatGPT sign-in](chatgpt.md). The Anthropic connection requires
 an API key. Claude subscription tokens are unsupported.
 
@@ -125,7 +125,7 @@ For [Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-cha
 use `https://bedrock-runtime.REGION.amazonaws.com/openai/v1` or
 `https://bedrock-mantle.REGION.api.aws/v1` with your region. Choose a model
 that supports streaming Chat Completions on that endpoint. This preset
-uses a Bedrock bearer key. AWS SigV4 signing is outside its scope.
+uses a Bedrock bearer key. It doesn't support AWS SigV4 signing.
 
 The presets check the URL format. Verify your own resource and region
 before supplying a key. For a different compatible gateway use `custom`.
@@ -140,9 +140,9 @@ persist the replacement before handing it to another request.
 
 ## Control where requests go
 
-Select trusted endpoints in application code. A user-supplied URL or
-[catalog entry](catalog.md) could send credentials and prompts to the
+Select trusted endpoints in application code. If you use a URL from a user or
+[catalog entry](catalog.md), you may send credentials and prompts to the
 wrong host. Use HTTPS for remote providers. Ai rejects redirects. If
 you supply a custom `fetch`, enforce the same redirect policy and honor
 the request's abort signal. The [offline example](../test/consumer/tools.ts)
-uses this option to replace the network entirely.
+uses this option to avoid network requests.

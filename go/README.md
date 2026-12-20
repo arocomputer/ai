@@ -1,10 +1,9 @@
 # Stream a model turn in Go
 
-This module is the Go client for Ai. It uses only the Go standard library and
-needs no Node process. It speaks Responses, Chat Completions and Anthropic
-Messages with the same behavior as the [TypeScript client](../README.md), and
-both run the same [portable fixtures](../fixtures/README.md). The application
-owns history, validation, authorization and tool execution.
+Ai's Go client uses only the Go standard library and needs no Node process.
+The Go and [TypeScript clients](../README.md) follow the same
+[turn contract](../fixtures/README.md) for Responses, Chat Completions and
+Anthropic Messages.
 
 ## Try a local model
 
@@ -68,25 +67,30 @@ Set `Protocol` to `ai.ProtocolResponses`, `ai.ProtocolChat` or
 `opencode-go`. `custom`, `azure` and `amazon-bedrock` need a `BaseURL`.
 `opencode-go` needs a `UserAgent` and a `Session` on every turn.
 
-Set `APIKey`, or `KeyFunc` to supply a token per request. `KeyFunc` is asked
-to renew once after an HTTP 401. Leave both empty for an anonymous local server.
+Set `APIKey` or use `KeyFunc` to supply a token per request. After an HTTP
+401, Ai calls `KeyFunc` once to renew the token. Leave both empty for an
+anonymous local server.
 
 Remote credentials need HTTPS. Plain HTTP works for `localhost` or a
 loopback address, or without a key. Most named providers accept only their
 public address. `custom`, `llama.cpp`, `openai` and `anthropic` send the key
-to the `BaseURL` you set, so set one only for a server you trust with it. Redirects are never followed. `HTTPClient` replaces the default
-client, and its transport must honor request cancellation. There is no default timeout, so bound each turn with the context,
-`Timeout`, `FirstByteTimeout` or `IdleTimeout`. `Retries` is off by default
-and never replays a turn once text has reached `OnText`.
+to the `BaseURL` you set. Use only a server you trust with that key.
+Ai never follows redirects. `HTTPClient` replaces the default client.
+Its transport must honor request cancellation.
+
+There is no default timeout. Limit each turn with the context, `Timeout`,
+`FirstByteTimeout` or `IdleTimeout`. `Retries` is off by default. Ai never
+retries a turn once `OnText` receives text.
 
 Requests have an 8 MiB encoded limit, responses 16 MiB, SSE events 2 MiB and
 error bodies 64 KiB. Change them with `Limits`.
 
 ## Continue a tool turn
 
-Treat `OnText` as provisional. Wait for a successful return before using
-`reply.Message`. `reply.UsageKnown` is false when the server omitted token
-counts.
+Your app keeps the history, validates and authorizes tool calls and runs
+approved tools. Treat `OnText` as provisional. Wait for a successful return
+before using `reply.Message`. `reply.UsageKnown` is false when the server
+omitted token counts.
 
 - For `text`, use the final message. If you supplied `Schema`, validate the
   answer in your application.
@@ -100,13 +104,13 @@ counts.
   call keeps its native replay data. Decide whether to stop or start a new turn.
 
 Set `ToolChoice` to `ai.Auto`, `ai.Required`, `ai.None` or
-`ai.Named("lookup")`. A reply that ignores the choice fails the turn.
+`ai.Named("lookup")`. A completed reply that ignores the choice fails the turn.
 
 ## Stream, parse and probe
 
 - `client.Stream(ctx, turn)` is an iterator over text followed by a final
-  event with the `Response`. Unread text is coalesced. Breaking out of the
-  loop cancels the request.
+  event with the `Response`. Ai combines unread text into one event. Breaking
+  out of the loop cancels the request.
 - `ai.Structured(ctx, client, turn, ai.Answer[T]{Schema: schema})` sends a
   turn without tools and returns its JSON answer as `T`. It rejects prose,
   truncation, refusals and repeated keys. Supply `Parse` to check ranges. Set
@@ -115,18 +119,18 @@ Set `ToolChoice` to `ai.Auto`, `ai.Required`, `ai.None` or
   `ai.TypedTool` decoders before you act on any call. `ai.JSONTool[T]`
   builds a decoder that rejects unknown fields.
 - `client.Probe(ctx, ai.ProbeOptions{Streaming: true, Tools: true})` sends
-  small synthetic turns to [check what a model handles](../docs/evaluate.md):
-  streaming, instructions, structured replies, tool choice, replay, recovery
-  and context recall.
+  small synthetic turns to check streaming and tool choice.
+  [Other checks](../docs/evaluate.md) cover instructions, structured replies,
+  replay, recovery and context recall.
 
 See the [runnable examples](example_test.go) for a tool round trip, a stream
 and a structured answer. `go test -run Example` runs them offline.
 
 ## Choose a model
 
-These follow the [catalog guide](../docs/catalog.md). None of them picks a
-model for you. Only `ai.Discover` sends a credential, and only the one you
-pass it.
+The [catalog guide](../docs/catalog.md) explains how to compare models.
+You choose which one to use.
+Only `ai.Discover` sends a credential, and only the one you pass it.
 
 - `ai.LoadCatalog(ctx, nil)` fetches models.dev. `ai.ParseCatalog(data)`
   validates a stored snapshot. A `Catalog` marshals back to its document.
@@ -145,7 +149,7 @@ A nil pointer in these types means unknown, which is different from zero.
 ## Connect an account
 
 The [account guide](../docs/accounts.md) describes each plan. Your application
-stores what these return.
+stores the results of these calls.
 
 - `ai.OpenCodeGoUsage(ctx, ai.GoAccount{APIKey: key})` reads the rolling,
   weekly and monthly windows of an OpenCode Go subscription.
@@ -172,25 +176,27 @@ account, err := attempt.Finish(ctx, address)
 ```
 
 `Finish` also accepts an address the user pasted. A `*chatgpt.CallbackError`
-means the paste can be corrected and the attempt is still active. Store the
-`Account`, whose JSON matches the TypeScript package. Call `chatgpt.Refresh`
-under your own lock before `ExpiresAt` and save the result before using it,
-because the refresh token rotates. `chatgpt.Models` lists what the account
-may use and `chatgpt.Revoke` signs out. Pass the access token to
-`ai.Connect` with `Provider: "chatgpt"` and your own `Namespace`.
+means the attempt is still active and the user can correct the address.
+Store the `Account`, whose JSON matches the TypeScript package. Call
+`chatgpt.Refresh` under your own lock before `ExpiresAt`. The refresh token
+rotates, so save the result before using it. `chatgpt.Models` lists the
+models the account can use. `chatgpt.Revoke` signs out. Pass the access
+token to `ai.Connect` with `Provider: "chatgpt"` and your own `Namespace`.
 
 ## Handle a failure
 
 A provider or transport failure is an `*ai.Error` with `Status`, `Code`,
-`Message` and an optional `RetryAfter`. `Message` can quote the provider,
-which can echo request content, so log `Status` and `Code` instead. Local transport failures use status 0
-and codes such as `stream_interrupted`, `response_limit` and `idle_timeout`.
+`Message` and an optional `RetryAfter`. Log `Status` and `Code` because
+`Message` can include request content that the provider echoed. Local
+transport failures use status 0 and codes such as `stream_interrupted`,
+`response_limit` and `idle_timeout`.
 A stream that completes but breaks the turn contract has code `invalid_turn`.
 `ai.Overflowed(err)` reports a conversation too long for the model. A
 cancelled context returns the context's error.
 
 Run `sh .github/ci/go.sh` from the repository root to check the
-[portable fixtures](../fixtures/README.md) offline. It needs only Go. See
+[portable fixtures](../fixtures/README.md) both clients share. This offline
+check needs only Go. See
 [contributing](../CONTRIBUTING.md#work-on-the-go-client) for fuzzing and benchmarks.
 
 ## Check a provider key

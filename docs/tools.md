@@ -1,8 +1,8 @@
 # Call a tool
 
-When a user asks for the preview port and there’s no log, offer a tool
-called `preview_port`. The model asks for the port. Your app decides whether
-to answer and sends the result back with the call ID.
+When a user asks for the preview port and there's no log, offer a tool
+called `preview_port`. If the model asks for the port, your app decides
+whether to send the result back with the call ID.
 
 ## Try the exchange offline
 
@@ -69,7 +69,7 @@ error. Both requests share a 30-second deadline.
 
 Set `toolChoice` for each turn of `complete` or `stream` in the current
 source build. For a reviewer that must read a file or submit a report, use
-`"required"`. When it is time to present the answer, switch to `"none"`.
+`"required"`. Switch to `"none"` for the final answer.
 
 | Choice | Allowed on a completed turn |
 | --- | --- |
@@ -79,9 +79,9 @@ source build. For a reviewer that must read a file or submit a report, use
 | `"none"` | No calls |
 
 Omit the field to keep the provider default and check tool names yourself.
-With an explicit choice, Ai rejects a completed reply that violates the
-choice with `invalid_turn`. A refusal, pause or truncation keeps its own
-outcome and exposes no calls. Always check the outcome before running a tool.
+If a completed reply violates an explicit choice, Ai rejects it with
+`invalid_turn`. A refusal, pause or truncation keeps its own outcome and
+exposes no calls. Always check the outcome before running a tool.
 
 Give every tool a unique name. Required and named choices need matching
 definitions. When you enable manual extended thinking, the Messages API
@@ -89,7 +89,7 @@ allows only automatic or disabled tool use.
 
 For a named choice on the Responses API, Ai offers only the selected
 function and requires a call when you use a namespace or the `llama.cpp`
-preset. A server may reject a choice it doesn’t support. Ai never retries
+preset. A server may reject a choice it doesn't support. Ai never retries
 with a weaker choice.
 
 ## Parse a typed batch
@@ -142,7 +142,7 @@ takes an empty object and reads a value already available to the caller.
 If you accept multiple calls, validate them all before performing any
 action. Ask for approval where needed. Append the original assistant
 message once and a result for each call with its matching ID and name.
-Bound the number of turns and the time the exchange can take.
+Limit the number of turns and the time the exchange can take.
 
 Each request includes the history you pass in. For long sessions, keep large
 compiler logs in your app and return a short diagnostic with the relevant

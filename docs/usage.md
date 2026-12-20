@@ -1,7 +1,7 @@
 # Continue a conversation
 
-After your app answers “Which port do I open?”, the user asks “Why did it
-change?” Send the original log and answer with the new question. Ai sees
+Your app answers "Which port do I open?" The user asks "Why did it
+change?" Send the original log and answer with the new question. Ai uses
 only the messages you include in each request.
 
 ## Ask a follow-up
@@ -38,7 +38,7 @@ console.log(await ask("Why did it change?"))
 Run `bun chat.mts` or `node chat.mts`. The first reply should give port
 `4174`. The second should explain that port `4173` was busy.
 
-Only successful exchanges enter this history. Use separate histories for
+The example saves only successful exchanges. Use separate histories for
 different users. A `session` ID can help a gateway route requests. You
 still need to send the messages.
 

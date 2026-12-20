@@ -1,7 +1,7 @@
 # Stream a reply
 
-Use `ai.stream()` when you want to display a reply as it arrives and
-inspect the outcome at the end. For an offline demo, run
+Use `ai.stream()` to display a reply as it arrives and inspect the
+outcome at the end. For an offline demo, run
 `bun test/consumer/stream.ts` in the [example checkout](first.md#run-the-example).
 It retries one 503, then prints `Preview port 4173`. To try follow-ups
 and cancellation with a local model, run the [chat example](../examples/README.md#chat-with-memory).
@@ -48,9 +48,9 @@ the answer.
 
 ## Handle an interruption
 
-Text is provisional. The iterator can throw after yielding text, in which
-case there is no `done` event. Mark that reply incomplete. Once text reaches
-the iterator, Ai will never automatically replay that request.
+Text is provisional. If the iterator throws after yielding text, there's
+no `done` event. Mark that reply incomplete. Once the iterator receives
+text, Ai never retries that request automatically.
 
 A `done` event means the provider finished the exchange. Check the
 [outcome](usage.md#read-the-outcome) before storing the reply or processing

@@ -1,9 +1,8 @@
 # Probe a model
 
-Check how a model handles a task before letting your application depend
-on it. Use the [catalog](catalog.md) for declared capabilities and the
-server’s model list for availability. A probe records what happened with
-one model, protocol and server configuration.
+A probe tests a task with one model, protocol and server configuration.
+Use the [catalog](catalog.md) for declared capabilities and the server's
+model list for availability.
 
 ## Run a check
 
@@ -28,7 +27,7 @@ for (const [name, result] of Object.entries(checks)) {
 
 Run `node check.mts` or `bun check.mts`. This example sends up to four
 model turns. Creating a client sends none. Probes use synthetic inputs
-and never execute tools or read your conversations. They use the client’s
+and never execute tools or read your conversations. They use the client's
 credential, timeout and retry settings. Retries and credential renewal
 can add requests. Hosted providers can charge for them.
 
@@ -45,10 +44,10 @@ can add requests. Hosted providers can charge for them.
 | `context: 512` | Recall the number before 512 filler words. Choose 1 to 16,384 words. | 1 |
 
 Each check starts with fresh messages and a generated number. Tool checks
-require a function call. They measure selection and arguments when a tool
-is required. A successful JSON reply alone cannot prove schema enforcement
-by the server. Context padding counts words. Check `inputTokens` to see
-how many tokens the server actually reported.
+require a function call and test the model's choice of tool and arguments.
+A valid JSON reply alone can't prove that the server enforced the schema.
+Context padding counts words. Check `inputTokens` for the token count
+the server reported.
 
 ## Read the result
 
@@ -58,7 +57,7 @@ how many tokens the server actually reported.
 - `error` means the request could not establish the behavior. Check the
   endpoint, credentials and timeout. An HTTP status is included when available.
 
-Omitted checks have no result. Aborting the caller’s signal stops the run
+Omitted checks have no result. Aborting the caller's signal stops the run
 and rejects the promise. A check reports its turn count and elapsed
 milliseconds. `firstTextMs` measures time from the start of that check to
 the first text delta. Tool-only replies may have none. Input and output

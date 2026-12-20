@@ -20,27 +20,26 @@ unreleased features, including [streaming iterators](stream.md).
 
 ## Where is my preview?
 
-A developer asks your app, “Which port is my preview running on?”
+A developer asks your app, "Which port is my preview running on?"
 
-If the question includes the server’s startup log, the model can read the
-port from it. Without the log, the model needs a way to look up the port.
-In the [offline example](../test/consumer/tools.ts), your app provides a tool
-called `preview_port`.
+If the question includes the server's startup log, the model can read the
+port from it. In the [offline example](../test/consumer/tools.ts), there's
+no log, so the model requests the port through a tool called `preview_port`.
 
 | Who | What happens |
 | --- | --- |
 | User | Asks which port the preview is on. |
 | Model | Requests `preview_port` with an empty argument object. |
 | App | Checks the call and returns `4173` with the matching call ID. |
-| Model | Answers “Preview port 4173”. |
+| Model | Answers "Preview port 4173". |
 
-The model never needs shell access. Your app decides exactly what information
-to share. If all you need is a button that opens the preview, you can use the
-port your app already knows and skip the model entirely.
+The model never needs shell access. Your app decides what information to
+share. If you only need a button to open the preview, skip the model and
+use the port your app already knows.
 
 ## What is a turn?
 
-One call to `ai.complete()` asks the model for one response. That’s a turn.
+One call to `ai.complete()` asks the model for one response. That's a turn.
 The tool example takes two turns. In the first, the model asks for the port.
 Your app looks it up and sends the result with the conversation in the
 second call. The model can now answer the user.

@@ -30,9 +30,9 @@ Your app keeps the conversation and decides which tools can run.
 bun add @arocomputer/ai
 ```
 
-Prefer npm? Run `npm install @arocomputer/ai`. Writing Go? Run
-`go get aro.computer/ai` and follow the [Go guide](go/README.md); this page
-continues in TypeScript. To try Ai without a key,
+For npm, run `npm install @arocomputer/ai`. For Go, run
+`go get aro.computer/ai` and follow the [Go guide](go/README.md).
+The examples below use TypeScript. To try Ai without a key,
 [run the offline example](docs/first.md#run-the-example).
 
 ## Stream a reply
@@ -66,7 +66,7 @@ const turn = await ai.complete({
 if (turn.outcome !== "text") throw new Error(turn.stopReason ?? turn.outcome)
 ```
 
-Here’s one possible reply.
+Here's one possible reply.
 
 > Port 4173 was busy, so your preview is running at `http://localhost:4174`.
 
