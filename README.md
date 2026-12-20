@@ -35,19 +35,22 @@ Your app keeps the conversation and decides which tools can run.
 bun add --exact @arocomputer/ai
 ```
 
-For npm, run `npm install --save-exact @arocomputer/ai`. For Go, run
-`go get aro.computer/ai` and follow the [Go guide](go/README.md).
-The examples below use TypeScript. To try Ai without a key,
-[run the offline example](docs/first.md#run-the-example).
+```sh
+go get aro.computer/ai
+```
+
+For npm, run `npm install --save-exact @arocomputer/ai`. To try Ai without a key,
+[run it offline](docs/first.md#run-it-offline). [The docs](docs/README.md) show
+every example in both languages.
 
 ## Stream a reply
 
 A preview server started on a different port. Give the model the log and
 stream a short explanation to the developer.
 
-Save this as `preview.mts` and set `MODEL` and `OPENAI_API_KEY` in your
-environment. Run `bun preview.mts` or `node preview.mts` to make one
-billable request.
+Save this as `preview.mts`, or `main.go` in Go, and set `MODEL` and
+`OPENAI_API_KEY` in your environment. Run `bun preview.mts`, `node preview.mts` or
+`go run .` to make one billable request.
 
 ```ts
 import { connect, user } from "@arocomputer/ai"
@@ -65,15 +68,63 @@ const { outcome } = await stream.reply
 if (outcome !== "text") throw new Error(outcome)
 ```
 
+<details>
+<summary>In Go</summary>
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"time"
+
+	"aro.computer/ai"
+)
+
+func main() {
+	client, err := ai.Connect("openai/"+os.Getenv("MODEL"), ai.Options{Key: os.Getenv("OPENAI_API_KEY")})
+	if err != nil {
+		log.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	turn := ai.Turn{
+		Instructions: "Explain the log in one sentence. Include the URL.",
+		Messages:     []ai.Message{ai.User("Port 4173 in use. Listening at http://localhost:4174")},
+	}
+	for event, err := range client.Stream(ctx, turn) {
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Print(event.Text)
+		if reply := event.Reply; reply != nil {
+			fmt.Println()
+			if reply.Outcome != ai.OutcomeText {
+				log.Fatal(reply.Outcome)
+			}
+			if reply.Usage != nil {
+				fmt.Printf("%+v\n", *reply.Usage)
+			}
+		}
+	}
+}
+```
+
+</details>
+
 Here's one possible reply.
 
 > Port 4173 was busy, so your preview is running at `http://localhost:4174`.
 
 ## Get a typed answer
 
-Your app needs the port itself, not a sentence about it. Run `bun add zod` and
-pass `parse` a schema. Ai sends it to the model, checks the answer and gives it
-a type.
+Your app needs the port itself, not a sentence about it. Pass `parse` a schema. Ai
+sends it to the model, checks the answer and gives it a type. In TypeScript, run
+`bun add zod` first.
 
 ```ts
 import { connect, user } from "@arocomputer/ai"
@@ -88,9 +139,51 @@ const { value } = await ai.parse({
 console.log(value.port)
 ```
 
-Expect `4174`, and TypeScript knows it's a number.
+<details>
+<summary>In Go</summary>
+
+```go
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log"
+	"os"
+	"time"
+
+	"aro.computer/ai"
+)
+
+type preview struct {
+	Port int `json:"port"`
+}
+
+func main() {
+	client, err := ai.Connect("openai/"+os.Getenv("MODEL"), ai.Options{Key: os.Getenv("OPENAI_API_KEY")})
+	if err != nil {
+		log.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	value, _, err := client.Parse(ctx, ai.Turn{
+		Messages: []ai.Message{ai.User("Port 4173 in use. Listening at http://localhost:4174")},
+	}, ai.JSON[preview]{Schema: json.RawMessage(`{"type":"object","properties":{"port":{"type":"integer"}},"required":["port"],"additionalProperties":false}`)})
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(value.Port)
+}
+```
+
+</details>
+
+Expect `4174`, as a number. In TypeScript,
 [ArkType and Valibot](docs/structured.md#choose-a-validator) work too, and Ai
 depends on none of them.
+
 ## Build on it
 
 The same code works with Claude, Gemini, OpenRouter, Ollama, llama.cpp, Azure
@@ -113,7 +206,7 @@ and Bedrock. [Change the provider](docs/providers.md) and its key, or
 API key. With a local model, [chat with memory](examples/chat.ts),
 [look up an order](examples/orders.ts) or [route support tickets](examples/triage.ts).
 
-See the [TypeScript reference](docs/reference.md), [native Go client](go/README.md)
+See the [client reference](docs/reference.md), [Go packages](go/README.md)
 and [Rust bridge example](test/consumer/README.md#rust).
 
 ## Project

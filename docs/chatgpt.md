@@ -11,9 +11,8 @@ user connects an account. Pass the returned account and a model ID to
 
 ## Start a local sign-in
 
-Import the helpers from `@arocomputer/ai/chatgpt`. In Go, the
-[chatgpt package](../go/README.md#connect-an-account) follows the same
-steps. Your application supplies its display name, a persistent opaque ID
+Import the helpers from `@arocomputer/ai/chatgpt`, or `aro.computer/ai/chatgpt` in
+Go. Your application supplies its display name, a persistent opaque ID
 for this installation and a way to open the system browser. Pass the
 previous account when the same user signs in again.
 
@@ -36,9 +35,38 @@ export async function signIn(
 }
 ```
 
+```go
+package preview
+
+import (
+	"context"
+
+	"aro.computer/ai/chatgpt"
+)
+
+func SignIn(ctx context.Context, hostID string, openBrowser func(url string) error, previous *chatgpt.Account) (chatgpt.Account, error) {
+	attempt, err := chatgpt.Begin(chatgpt.Options{App: "Preview", HostID: hostID, Previous: previous})
+	if err != nil {
+		return chatgpt.Account{}, err
+	}
+	defer attempt.Close()
+	if err := openBrowser(attempt.URL); err != nil {
+		return chatgpt.Account{}, err
+	}
+	select {
+	case address := <-attempt.Callback:
+		return attempt.Finish(ctx, address)
+	case <-ctx.Done():
+		return chatgpt.Account{}, ctx.Err()
+	}
+}
+```
+
 `begin` opens a temporary loopback listener. The browser returns to
 `127.0.0.1` after approval. If your app offers a manual fallback, pass
-the complete callback address to `finish` on the same attempt. Keep
+the complete callback address to `finish` on the same attempt. In Go, a
+`*chatgpt.CallbackError` means the attempt is still active and the user can correct
+the address. Keep
 both URLs private. Give users a way to cancel a pending sign-in and
 close the listener when they leave.
 
@@ -62,19 +90,52 @@ export async function forAccount(account: chatgpt.Account, model: string) {
 }
 ```
 
+```go
+package preview
+
+import (
+	"context"
+	"errors"
+	"slices"
+
+	"aro.computer/ai"
+	"aro.computer/ai/chatgpt"
+)
+
+func ForAccount(ctx context.Context, account chatgpt.Account, model string) (*ai.Client, error) {
+	key := account.AccessToken
+	if key == "" {
+		return nil, errors.New("sign in to ChatGPT")
+	}
+	available, err := chatgpt.Models(ctx, key)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.ContainsFunc(available, func(m chatgpt.Model) bool { return m.Slug == model }) {
+		return nil, errors.New("choose a model available to this account")
+	}
+	return ai.Connect("chatgpt/"+model, ai.Options{Key: key, Namespace: "preview"})
+}
+```
+
 Use an app-specific tool namespace. ChatGPT requires the public Responses
 endpoint and sets its own output limit, so leave out `maxTokens`.
 Keep tokens within the application that obtained them.
 
 ## Refresh and sign out
 
-Check `expires_at` in milliseconds. Serialize `refresh(account)` calls
+Check `expires_at`, in milliseconds since 1970. A saved account has the same JSON in
+both languages. Serialize `refresh(account)` calls
 per account. Persist the returned account, including the rotated refresh
 token, before releasing the lock. Rebuild a client that captured a static
 access token or use a [credential function](providers.md#renew-a-credential).
-If OpenAI refuses, `refresh` throws a `SignInError` whose `code`, such as
+If OpenAI refuses, `refresh` fails with a `SignInError`, or a `*chatgpt.Error` in Go,
+whose `code`, such as
 `invalid_grant`, gives the reason. Its message is safe to log, but `detail` isn't.
 
 On sign-out call `revoke(account)`. A `false` result means the service
 couldn't confirm revocation. Clear local credentials even if revocation
 fails. Keep registration details separate from tokens.
+
+To send these requests through a proxy, pass your own `fetch`. In Go, pass a context
+from `chatgpt.WithHTTPClient`.

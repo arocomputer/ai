@@ -1,47 +1,59 @@
 # Get your first reply
 
-Find out which port a preview server is using.
+[Install Ai](install.md), then run one of these in your project. The first needs
+no key. The second asks a real model.
 
-- **Without a key**, [run the example](#run-the-example) in a copy of the Ai repository. A scripted model asks your app for the port.
-- **With an OpenAI key**, [stream a live reply](#stream-a-live-reply) in your own project. The model reads the port from a log.
+## Run it offline
 
-## Run the example
+A scripted model plays back the reply you give it. Save this as `offline.mts` or
+`main.go`.
 
-Run these commands outside your app's directory. You need Git, Bun and an
-internet connection for setup. Once built, the example runs offline without
-an API key.
+```ts
+import { connect, user } from "@arocomputer/ai"
+import { script } from "@arocomputer/ai/test"
 
-```sh
-git clone https://github.com/arocomputer/ai.git
-cd ai
-bun install --frozen-lockfile --ignore-scripts
-bun run build
-bun test/consumer/tools.ts
+const ai = connect("openai/test", { key: "test", fetch: script("Hello from a scripted model.") })
+const reply = await ai.generate({ messages: [user("Say hello.")] })
+console.log(reply.text)
 ```
 
-You should see one line.
+```go
+package main
 
-```text
-Preview port 4173
+import (
+	"context"
+	"fmt"
+	"log"
+
+	"aro.computer/ai"
+	"aro.computer/ai/aitest"
+)
+
+func main() {
+	model := aitest.Script(aitest.Reply{Text: "Hello from a scripted model."})
+	client, err := ai.Connect("openai/test", ai.Options{Key: "test", HTTPClient: model.Client()})
+	if err != nil {
+		log.Fatal(err)
+	}
+	reply, err := client.Generate(context.Background(), ai.Turn{
+		Messages: []ai.Message{ai.User("Say hello.")},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(reply.Text)
+}
 ```
 
-Open [tools.ts](../test/consumer/tools.ts). The `fetch` function supplies a
-scripted provider response. On the first turn the model asks for
-`preview_port`. The app checks the request and returns the string `"4173"`.
-On the next turn the scripted provider echoes that result.
-
-Change `answer(call, "4173")` to `answer(call, "4174")` in your local copy and rerun
-`bun test/consumer/tools.ts`. The answer changes to `Preview port 4174` because
-the app supplies the port. See [how to answer a tool call](tools.md) to
-use this pattern with a live model.
+Run `bun offline.mts`, `node offline.mts` or `go run .`. You should see
+`Hello from a scripted model.` Only the network is replaced, so this is the same
+code path a live request takes. You can [test your whole app](testing.md) this way.
 
 ## Stream a live reply
 
-[Install Ai](install.md) in your project and save this code as `preview.mts`.
-Set `MODEL` to an OpenAI model ID available to your account and
-`OPENAI_API_KEY` to your API key in the process environment. This request
-can incur charges. For Claude, [replace the connection setup](providers.md#openai-and-anthropic)
-before running the file.
+Set `OPENAI_API_KEY` to your API key and `MODEL` to an OpenAI model ID your
+account can use. Save this as `preview.mts` or `main.go`. Running it can incur
+charges.
 
 ```ts
 import { connect, user } from "@arocomputer/ai"
@@ -64,19 +76,63 @@ if (outcome !== "text") throw new Error(outcome)
 if (usage) console.log(usage)
 ```
 
-Run `bun preview.mts` or `node preview.mts`. Expect an explanation like
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"time"
+
+	"aro.computer/ai"
+)
+
+func main() {
+	client, err := ai.Connect("openai/"+os.Getenv("MODEL"), ai.Options{Key: os.Getenv("OPENAI_API_KEY")})
+	if err != nil {
+		log.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	turn := ai.Turn{
+		Instructions: "Explain the log in one sentence. Include the URL.",
+		Messages:     []ai.Message{ai.User("Port 4173 in use. Listening at http://localhost:4174")},
+	}
+	for event, err := range client.Stream(ctx, turn) {
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Print(event.Text)
+		if reply := event.Reply; reply != nil {
+			fmt.Println()
+			if reply.Outcome != ai.OutcomeText {
+				log.Fatal(reply.Outcome)
+			}
+			if reply.Usage != nil {
+				fmt.Printf("%+v\n", *reply.Usage)
+			}
+		}
+	}
+}
+```
+
+Run `bun preview.mts`, `node preview.mts` or `go run .`. Expect something like
 "Port 4173 was busy, so your preview is running at `http://localhost:4174`."
-The wording and token counts depend on your model.
+The wording and token counts depend on your model. To use Claude instead,
+[change the connection](providers.md#openai-and-anthropic).
 
 ## Read the result
 
-The loop gives you each new piece of text. When it ends, `stream.reply` has the
-completed reply, and its `text` is the whole answer. Printing both would show
-the answer twice. A stream can fail after the first words arrive, so use
-the fragments for display and check the [outcome](usage.md#read-the-outcome)
-before acting on a reply.
+The loop gives you each new piece of text. The completed reply comes last, from
+`stream.reply` in TypeScript and the final event in Go. Its `text` is the whole
+answer, so printing both would show it twice.
 
-To handle interruptions and a Stop button, see [Stream a reply](stream.md).
-If you don't need live text, `await ai.generate(...)` returns the same reply.
-To explain why the port changed, [ask a follow-up](usage.md). To use the
-port in your UI, [extract a number from the log](structured.md).
+A stream can fail after the first words arrive. Use the pieces for display, and
+check the [outcome](usage.md#read-the-outcome) before you act on a reply. If you
+don't need live text, `generate` waits and returns the same reply.
+
+Next, [ask a follow-up](usage.md), [handle interruptions](stream.md) or
+[turn the answer into a value](structured.md).

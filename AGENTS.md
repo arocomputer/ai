@@ -1,8 +1,9 @@
 # Working on Ai
 
-Ai streams one model turn on Node.js 24+ and Bun. Applications own the
+Ai streams one model turn from TypeScript, on Node.js 24+ and Bun, and from Go.
+Applications own the
 conversation, credentials, permissions, tool execution and decision to continue.
-Keep the library free of runtime dependencies.
+Keep both clients free of runtime dependencies.
 
 ## Commands
 
@@ -14,10 +15,10 @@ Use the Bun version in [.bun-version](.bun-version). Run commands from the root.
 | `bunx husky` | Install the pre-commit hook, once per clone |
 | `bun run check` | TypeScript contracts |
 | `bun run test` | Offline tests under Node and Bun |
-| `bun run verify` | Packed files, declarations, example types and loopback HTTP in a separate consumer |
+| `bun run verify` | Packed files, declarations, example and guide sample types, and loopback HTTP in a separate consumer |
 | `bun run bench` | Short-turn latency and throughput against loopback fetch |
 | `bun run stress` | Retained memory and handles over 10,000 turns on Node |
-| `bun run go` | Format-check, vet and race-test the native Go client against portable fixtures, then build a consumer from a separate module |
+| `bun run go` | Format-check, vet and race-test the native Go client against portable fixtures, then build a consumer and the guides' Go samples from a separate module |
 | `bun run bridge` | Rust caller using the Node bridge |
 | `bun run lint` | TypeScript with `bun lint` (rules in `bunfig.toml`); actions, shell scripts and ruleset JSON with actionlint, ShellCheck and jq |
 | `sh .github/rulesets/check.sh` | Compare live GitHub rulesets with the repository using authenticated `gh` and jq |
@@ -76,6 +77,10 @@ topic except protocols, and calls its test package `aitest`.
   Update affected examples and docs with the code.
 - TypeScript is the reference. Change behavior in both `ts/` and `go/`
   with a fixture both clients run. Keep the Go module on the standard library.
+- Write the guides for both languages. Follow each `ts` sample in `docs/` directly
+  with its `go` one, and say in the text where Go differs. The site shows the pair
+  as one sample with a switch. Every sample is a whole file, and `bun run verify`
+  and `bun run go` compile them.
 - Pin Actions by full commit SHA. Keep PR jobs read-only. Preserve the
   `ci` check and its failure behavior. Coordinate any required check
   change with the live GitHub ruleset.

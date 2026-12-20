@@ -1,16 +1,14 @@
 # Stream a reply
 
 Use `ai.stream()` to display a reply as it arrives and inspect the
-outcome at the end. For an offline demo, run
-`bun test/consumer/stream.ts` in the [example checkout](first.md#run-the-example).
-It retries one 503, then prints `Preview port 4173`. To try follow-ups
-and cancellation with a local model, run the [chat example](../examples/README.md#chat-with-memory).
+outcome at the end. To try follow-ups and cancellation with a local model, run
+the [chat example](../examples/README.md#chat-with-memory).
 
 ## Display the text
 
-Save this as `stream.mts` in [your project](install.md).
+Save this as `stream.mts` or `main.go` in [your project](install.md).
 Set the [OpenAI environment variables](first.md#stream-a-live-reply).
-Run `bun stream.mts` or `node stream.mts`. Each attempt may incur charges.
+Run `bun stream.mts`, `node stream.mts` or `go run .`. Each attempt may incur charges.
 
 ```ts
 import { connect, user } from "@arocomputer/ai"
@@ -33,20 +31,70 @@ if (outcome !== "text") throw new Error(outcome)
 if (usage) console.log(usage)
 ```
 
-You should see a reply mentioning `4174`. The request starts when you call
-`stream`. Each step of the loop gives you the text that arrived since the last
-one, so a slow consumer can receive several fragments together. `stream.reply`
-resolves to the same reply as `generate()`, including the whole text. Printing
-it again would duplicate the answer.
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"time"
+
+	"aro.computer/ai"
+)
+
+func main() {
+	client, err := ai.Connect("openai/"+os.Getenv("MODEL"), ai.Options{
+		Key:     os.Getenv("OPENAI_API_KEY"),
+		Timeout: ai.Timeout{Total: 30 * time.Second, FirstByte: 10 * time.Second, Idle: 5 * time.Second},
+		Retries: 1,
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	turn := ai.Turn{
+		Messages: []ai.Message{ai.User("Port 4173 busy. Listening on 4174. Which port do I open?")},
+		OnRetry:  func(e ai.RetryEvent) { log.Println("Retry after attempt", e.Attempt, "in", e.Wait) },
+	}
+	for event, err := range client.Stream(context.Background(), turn) {
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Print(event.Text)
+		if reply := event.Reply; reply != nil {
+			fmt.Println()
+			if reply.Outcome != ai.OutcomeText {
+				log.Fatal(reply.Outcome)
+			}
+			if reply.Usage != nil {
+				fmt.Printf("%+v\n", *reply.Usage)
+			}
+		}
+	}
+}
+```
+
+You should see a reply mentioning `4174`. Each step of the loop gives you the text
+that arrived since the last one, so a slow consumer can receive several
+fragments together.
+
+- **In TypeScript**, the request starts when you call `stream`. `stream.reply`
+  resolves to the same reply as `generate()`.
+- **In Go**, the request starts with the loop. The last event has a `Reply` and no
+  text.
+
+The reply holds the whole text, so printing it again would duplicate the answer.
 
 ## Handle an interruption
 
-Text is provisional. If the loop throws after some text, mark that reply
-incomplete. `stream.reply` rejects with the same error, so you only need to
-handle it once. After you receive text, Ai never retries that request
+Text is provisional. If the loop fails after some text, mark that reply
+incomplete. In TypeScript `stream.reply` rejects with the same error, so you only
+need to handle it once. In Go the error is the last thing the loop yields. After you receive text, Ai never retries that request
 automatically.
 
-When `stream.reply` resolves, the provider finished the exchange. Check the
+Once you have the reply, the provider finished the exchange. Check the
 [outcome](usage.md#read-the-outcome) before storing the reply or processing
 [tool calls](tools.md). A tool-only turn can finish without text.
 A refusal or output limit can also end the exchange.
@@ -54,6 +102,6 @@ A refusal or output limit can also end the exchange.
 ## Stop a stream
 
 Use `break` to cancel a running stream from inside the loop. To cancel
-while waiting for text, pass an
-`AbortController` signal and call `abort()` from your stop handler.
+while waiting for text, pass an `AbortController` signal and call `abort()` from
+your stop handler. In Go, cancel the context you passed to `Stream`.
 You can also [set timeouts](limits.md#set-a-deadline).

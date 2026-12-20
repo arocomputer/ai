@@ -1,49 +1,49 @@
 # What is Ai?
 
-Ai is a TypeScript toolkit for building AI-powered software. Use it to stream
-text, let a model request a tool or get a structured answer you can validate.
-It runs on Bun and Node.js 24+ with no runtime dependencies.
+Ai is a toolkit for building AI-powered software, in TypeScript and Go. Use it
+to stream text, let a model call your code or turn an answer into a value your
+app can check. The same code works with OpenAI, Anthropic, other providers and
+servers on your own machine.
 
 ## Choose a starting point
 
-| What you have | What to try |
+| What you want | Where to go |
 | --- | --- |
-| No API key | [Run the offline example](first.md#run-the-example) with Bun. |
-| An existing project | [Install Ai](install.md) and [stream a reply](first.md#stream-a-live-reply). |
-| A model running locally | [Chat with memory](../examples/README.md#chat-with-memory) or [look up an order](../examples/README.md#look-up-an-order). |
-| A subscription | [Check which accounts your app can use](accounts.md). |
-| A working client | [Ask a follow-up](usage.md), [call a tool](tools.md) or [validate JSON](structured.md). |
-| A failed request | [Find the cause](errors.md) using the outcome or error code. |
+| Try it without an API key | [Run it offline](first.md#run-it-offline) |
+| Add it to a project | [Install Ai](install.md), then [stream a live reply](first.md#stream-a-live-reply) |
+| Use a model on your machine | [Connect a local server](providers.md#local-servers) |
+| Use a subscription | [Check which accounts your app can use](accounts.md) |
+| Build on a working client | [Ask a follow-up](usage.md), [call a tool](tools.md) or [validate JSON](structured.md) |
+| Fix a failed request | [Find the cause](errors.md) from the outcome or error code |
 
-Follow [the source build instructions](install.md#try-the-source-build) for
-features that aren't released yet.
+## TypeScript or Go
 
-## Where is my preview?
+Both clients send the same requests and read replies the same way. Each guide
+shows both. They have their own version numbers and release separately.
 
-A developer asks your app, "Which port is my preview running on?"
+| | TypeScript | Go |
+| --- | --- | --- |
+| Import | `@arocomputer/ai` | `aro.computer/ai` |
+| Runs on | Bun and Node.js 24+ | Go 1.27+ |
+| Needs | No other packages | Only the standard library |
+| Names | `maxTokens` | `MaxTokens` |
+| Failures | Throws an error | Returns an `error` |
+| Cancel a request | `signal` | The context |
+| Durations | Milliseconds | `time.Duration` |
+| Unknown values | Absent | `nil` |
 
-If the question includes the server's startup log, the model can read the
-port from it. In the [offline example](../test/consumer/tools.ts), there's
-no log, so the model requests the port through a tool called `preview_port`.
-
-| Who | What happens |
-| --- | --- |
-| User | Asks which port the preview is on. |
-| Model | Requests `preview_port` with an empty argument object. |
-| App | Checks the call and returns `4173` with the matching call ID. |
-| Model | Answers "Preview port 4173". |
-
-The model never needs shell access. Your app decides what information to
-share. If you only need a button to open the preview, skip the model and
-use the port your app already knows.
+The text uses the TypeScript names. In Go, capitalize them. The
+[client reference](reference.md#names-in-go) lists the ones that differ.
 
 ## What is a turn?
 
-One call to `ai.generate()` asks the model for one reply. That's a turn.
-The tool example takes two turns. In the first, the model asks for the port.
-Your app looks it up and sends the result with the conversation in the
-second call. The model can now answer the user.
+A turn is one request to the model and its one reply. You send the whole
+conversation each time, and Ai translates it for the provider, reads the stream
+and checks the response.
 
-Ai translates messages for the provider, reads the stream and checks the
-response. Your application stores the conversation, approves actions and
-decides when to stop. The same client can serve independent conversations.
+A model can also ask your app for something before it answers. That takes two
+turns. In the first, the model asks for a tool by name. Your app decides whether
+to run it and sends back the result in the second.
+
+Ai never runs a tool, stores a conversation or decides to continue. Your app
+does. One client can serve many conversations at once.

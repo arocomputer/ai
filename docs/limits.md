@@ -9,7 +9,9 @@ user sees any text.
 
 Set `timeout` on `connect` to a number of milliseconds for the whole turn, or
 limit each phase with `timeout: { total: 30_000, firstByte: 10_000, idle: 5_000 }`.
-Use positive integers. There's no timeout by default.
+Use positive integers. In Go, write
+`Timeout: ai.Timeout{Total: 30 * time.Second, FirstByte: 10 * time.Second}`.
+There's no timeout by default.
 
 | Field | Stops the request when |
 | --- | --- |
@@ -19,13 +21,14 @@ Use positive integers. There's no timeout by default.
 
 A heartbeat resets the idle timer. Keep a total deadline when a provider
 can keep a connection open without sending an answer. The total deadline
-raises `TimeoutError`. A first-byte or idle timeout raises `ProviderError`
-with code `first_byte_timeout` or `idle_timeout`.
+raises `TimeoutError`, or `context.DeadlineExceeded` in Go. A first-byte or idle
+timeout raises `ProviderError` with code `first_byte_timeout` or `idle_timeout`.
 
 Pass `signal: AbortSignal.timeout(30_000)` to `generate` for a 30-second
 deadline. To support a Cancel button, pass an `AbortController`'s signal
 and call `controller.abort()` when the user cancels. Combine signals with
-`AbortSignal.any` when either event should stop the request.
+`AbortSignal.any` when either event should stop the request. In Go, use the
+context for both.
 
 Set `maxTokens` to a positive integer to limit the tokens a reply can use.
 Chat Completions and Messages send `max_tokens`. On Claude it covers thinking
@@ -36,7 +39,8 @@ spending limits in your application.
 ## Bound the data
 
 Set `limits` on `connect` in bytes. For example, `limits: { event: 524288 }`
-caps a single server-sent event at 512 KiB. Other limits keep their defaults.
+caps a single server-sent event at 512 KiB. In Go, that's
+`Limits: ai.Limits{Event: 512 << 10}`. Other limits keep their defaults.
 
 | Key | Default | What it counts |
 | --- | --- | --- |
@@ -54,7 +58,7 @@ Reduce the data or review the limit before making another request.
 Retries are off by default. Set `retries: 2` on `connect` for up to three attempts. This applies to `generate`, `stream`
 and `parse`. Providers may bill each attempt. Use `onRetry` on the
 turn to see the failed attempt number, HTTP status, error code and planned
-`wait` in milliseconds. A connection ending before the terminal event raises
+`wait`. A connection ending before the terminal event raises
 `stream_interrupted` across all three protocols.
 
 For control over the retry budget and slow-attempt threshold, wrap a
@@ -62,8 +66,8 @@ lower-level provider such as `chat`, `responses` or `anthropic` with
 `retry`.
 
 To try this with a [local server](providers.md#local-servers), save the
-example as `retry.mts`, set `MODEL` and adjust the URL and key for your
-server. Run `bun retry.mts` or `node retry.mts`. The reply goes to standard
+example as `retry.mts` or `main.go`, set `MODEL` and adjust the URL and key for your
+server. Run `bun retry.mts`, `node retry.mts` or `go run .`. The reply goes to standard
 output and each attempt's timing goes to standard error.
 
 ```ts
@@ -88,6 +92,49 @@ const reply = await client.generate({
 if (reply.outcome !== "text") throw new Error(reply.outcome)
 ```
 
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"time"
+
+	"aro.computer/ai"
+)
+
+func main() {
+	local := ai.Chat(ai.Endpoint{BaseURL: "http://127.0.0.1:11434/v1"})
+	client, err := ai.Retry(local, ai.RetryPolicy{
+		Attempts: 2,
+		Budget:   10 * time.Second,
+		Slow:     3 * time.Second,
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+	defer cancel()
+
+	reply, err := client.Generate(ctx, ai.Request{
+		Model: os.Getenv("MODEL"),
+		Turn: ai.Turn{
+			Messages: []ai.Message{ai.User("What does port in use mean?")},
+			OnStats:  func(s ai.Stats) { log.Println(s.Requests, s.FirstText, s.Elapsed) },
+		},
+		OnText: func(text string) { fmt.Print(text) },
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	if reply.Outcome != ai.OutcomeText {
+		log.Fatal(reply.Outcome)
+	}
+}
+```
+
 Here `attempts: 2` allows one retry. Ai skips it if the first attempt
 took more than three seconds or if the wait would push total elapsed time
 past ten seconds. The 12-second abort signal can also stop a request
@@ -105,15 +152,13 @@ run out) stop immediately, even on HTTP 429.
 
 Once your app receives any text, Ai won't replay the request.
 [Credential renewal after a 401](providers.md#renew-a-credential) happens
-within an attempt. To see a retry without a server, run `bun test/consumer/retry.ts`
-in the [example checkout](first.md#run-the-example). The first attempt
-gets a scripted 503 response. The second succeeds and prints `Ready 2`.
+within an attempt. To see a retry without a server, [script a 503](testing.md#choose-the-replies)
+before the reply.
 
 ## Measure latency
 
 `onStats` receives one record per attempt. A renewal can raise
-`requests` to two within a record. Compare `firstText` with `elapsed`, both in
-milliseconds, to distinguish a slow start from a long answer. A tool-only response
+`requests` to two within a record. Compare `firstText` with `elapsed` to distinguish a slow start from a long answer. A tool-only response
 may have no first text time.
 
 On a valid response, `outcome` records how the attempt ended.

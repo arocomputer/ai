@@ -14,7 +14,8 @@ bun run verify
 The first command installs development dependencies. The remaining commands
 work offline. Each build replaces the generated `dist/` directory.
 Verification packs the library and installs the tarball in a temporary
-consumer. It checks example types and runs the scripts and a loopback HTTP
+consumer. It checks the types of the examples and of every TypeScript sample in
+the guides, and runs the scripts and a loopback HTTP
 server under Node and Bun. With Rust installed, run `bun run bridge` to
 compile and run the Rust caller. CI runs it on Linux.
 
@@ -26,8 +27,8 @@ Use the Go version in [go/go.mod](go/go.mod) or newer. `bun run go` runs
 [go.sh](.github/ci/go.sh). With only Go and a POSIX shell, you can run
 `sh .github/ci/go.sh` without Node or Bun. The script checks formatting
 and module tidiness, vets the code and runs race tests on the shared
-fixtures. It also builds [a consumer](test/consumer/go/main.go) from a
-separate module. CI runs the script on Linux, macOS and Windows.
+fixtures. It also builds [a consumer](test/consumer/go/main.go) and every Go
+sample in the guides from a separate module. CI runs the script on Linux, macOS and Windows.
 
 TypeScript is the reference. Each Go file ports one module under `ts/`, so
 change both in the same pull request and pin the behavior in a
