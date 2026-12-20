@@ -20,7 +20,7 @@ permission checks, persistence and interface.
 - A [Rust example](test/consumer/README.md#rust) using Node over standard
   input and output. It demonstrates the process boundary only.
 
-## Verification on main
+## Verification on dev
 
 [Package checks](bench/README.md) exercise both public imports, HTTP
 cancellation, retries and credential renewal. Compare the next tarball

@@ -2,14 +2,14 @@
 
 ## Pull requests
 
-Open a branch from current `main`. Resolve review conversations and update the
+Open a branch from current `dev`. Resolve review conversations and update the
 branch before squash merging. There is no minimum approval count so a single
 maintainer can merge their own reviewed PR. Direct pushes, force pushes and
 deleting the default branch are blocked. No actor has a configured bypass.
 Aro's [tag policy](https://github.com/arocomputer/.github/blob/main/rulesets/tags.json) prevents updating or deleting release tags: `ts/v*`, `go/v*` and the earlier `v0.1.0`.
 It permits creation, so verify the target commit first.
 
-[CI](workflows/ci.yml) runs on every PR and push to main. The required
+[CI](workflows/ci.yml) runs on every PR and push to dev. The required
 `ci` job depends on `unit` on Linux and macOS, the Go client (`go`) on
 Linux, macOS and Windows, the Rust example
 (`e2e`), workflow and shell `lint`, and `audit`: a full-history secret scan and
@@ -21,7 +21,7 @@ Review workflow changes carefully.
 
 ## Live settings
 
-Ai owns the [default branch policy](rulesets/main.json) and inherits the
+Ai owns the [default branch policy](rulesets/dev.json) and inherits the
 [release tag policy](https://github.com/arocomputer/.github/blob/main/rulesets/tags.json) from Aro, kept with Aro's other rulesets. Editing
 JSON has no effect on GitHub. From a trusted checkout, an administrator can
 compare the policy with its live ruleset without changing it.
@@ -48,8 +48,8 @@ Other workflows and Bun development dependencies have separate groups.
 ## Publishing guides
 
 The [docs](workflows/docs.yml) workflow asks the site to sync when a push to
-`main` changes `docs/` or `CHANGELOG.md`. The `Automations` environment
-allows only `main` and supplies the bot's `BOT_TOKEN` for the dispatch.
+`dev` changes `docs/` or `CHANGELOG.md`. The `Automations` environment
+allows only `dev` and supplies the bot's `BOT_TOKEN` for the dispatch.
 For a missed update, run **sync** in [the site repository](https://github.com/arocomputer/www/actions/workflows/sync.yml).
 
 ## Releases
@@ -66,7 +66,7 @@ The two clients release on their own. Each has its own version, its own tag
    opens that moves that client's Unreleased notes under a dated heading, such
    as `## go/vX.Y.Z · DATE`. For TypeScript it also sets `package.json` to the
    version. Run it again with the same version to include later changes.
-2. The owner reviews and merges it. That is the release: once CI passes on main,
+2. The owner reviews and merges it. That is the release: once CI passes on dev,
    `thearobot` tags the commit from the `Automations` environment, and the tag
    starts the workflow again.
 3. **For a `ts/` tag**, **verify** reruns the checks, confirms `package.json`

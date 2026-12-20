@@ -1,7 +1,7 @@
 name: ci
 on:
   push:
-    branches: [main]
+    branches: [dev]
   pull_request:
   workflow_dispatch:
 
@@ -160,7 +160,7 @@ jobs:
           GOBIN="$RUNNER_TEMP/bin" go install golang.org/x/vuln/cmd/govulncheck@v1.9.0
           "$RUNNER_TEMP/bin/govulncheck" ./...
 
-  # The one check main's ruleset requires: it passes only when every job above did.
+  # The one check dev's ruleset requires: it passes only when every job above did.
   gate:
     name: ci
     needs: [unit, go, e2e, lint, audit]

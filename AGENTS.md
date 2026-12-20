@@ -54,7 +54,7 @@ directly. The separate `@arocomputer/ai/chatgpt` entry point maps to
 ## Working rules
 
 - Preserve unrelated work. Use a descriptive `<type>/<slug>` branch from
-  `main`, stage explicit paths and sign off commits. Ship through a PR.
+  `dev`, stage explicit paths and sign off commits. Ship through a PR.
   Leave merging to the owner unless they explicitly authorize it.
 - Write the product name **Ai**. Keep the npm scope and imports lowercase.
   Each client installs by the product's plain name in its ecosystem's form:

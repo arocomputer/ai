@@ -1,6 +1,6 @@
 name: report
 
-# Keeps one issue open while a workflow below is failing on main, and closes it once
+# Keeps one issue open while a workflow below is failing on dev, and closes it once
 # that workflow passes again. A failed release has its own issue, open until one succeeds.
 # Add a workflow here when it should be watched.
 on:
