@@ -63,7 +63,8 @@ export function retry(p: Provider, options: Partial<RetryPolicy> = {}): Provider
 function transient(e: ProviderError): boolean {
   if (e.code.endsWith("_limit") && e.status === 0) return false
   if (e.code.startsWith("subscription_sharing_")) return e.code.endsWith("_unavailable")
-  if (["insufficient_quota", "billing_hard_limit_reached"].includes(e.code)) return false
+  if (["insufficient_quota", "billing_hard_limit_reached", "usage_limit_reached"].includes(e.code))
+    return false
   if (e.status === 200) return /overloaded|server_error|rate_limit|timeout/i.test(e.code)
   return e.status === 0 || e.status === 408 || e.status === 429 || e.status >= 500
 }

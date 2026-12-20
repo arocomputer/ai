@@ -103,7 +103,7 @@ func transient(e *Error) bool {
 		return false
 	case strings.HasPrefix(e.Code, "subscription_sharing_"):
 		return strings.HasSuffix(e.Code, "_unavailable")
-	case e.Code == "insufficient_quota" || e.Code == "billing_hard_limit_reached":
+	case e.Code == "insufficient_quota" || e.Code == "billing_hard_limit_reached" || e.Code == "usage_limit_reached":
 		return false
 	case e.Status == 200:
 		return transientCode.MatchString(e.Code)
