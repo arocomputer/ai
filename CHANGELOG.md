@@ -4,14 +4,9 @@
 
 Ai speaks Go
 
-Ai has a second native client. A Go program now gets the same turn as a
-TypeScript one: the same validation before a tool call reaches you, the same
-errors, the same limits. Nothing runs beside it and nothing sits under it but
-Go's standard library. Both clients run one shared set of fixtures, so a
-stream one accepts, the other accepts too. Install it with
-`go get aro.computer/ai`. TypeScript didn't sit still either: turns stream
-through an async iterator, models can be discovered and probed, and there are
-more ways to connect.
+Ai now has a Go client. Install it with `go get aro.computer/ai`. It needs only
+Go's standard library, and it checks every tool call before your code sees it,
+as the TypeScript client does.
 
 ### New
 
