@@ -63,7 +63,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: arocomputer/actions/release/prepare@67f8b3af1faeab762e1f272242a28c60f14d8fc1 # release/prepare/v1.3.0
+      - uses: arocomputer/actions/release/prepare@e7fef4c93dd4a2f2096cee6c1344d5a8a5de5cd7 # release/prepare/v1.3.1
         with:
           tag: ${{ inputs.client }}/${{ inputs.version }}
           manifest: ${{ inputs.client == 'ts' && 'package.json' || '' }}
