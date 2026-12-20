@@ -64,11 +64,11 @@ These limits measure bytes independently of the model's context window.
 
 Check that the model supports the requested schema. Ask the model
 for plain JSON when using `parse`. Markdown fences and duplicate keys
-can cause Ai to reject an answer before your parser runs. Either way you get
+can cause Ai to reject an answer before your validator runs. Either way you get
 an `AnswerError`. Its `reply` holds the rejected reply and the tokens it
-used. If your parser threw, `cause` holds the original error. If the parser itself throws,
-test it with a known valid value and a value that violates your domain
-rules. The [port example](structured.md#test-a-failure-offline) exercises
+used. The message names each field your schema rejected. If your own `parse`
+threw, `cause` holds its error. Test it with a known valid value and a value
+that violates your domain rules. The [port example](structured.md#test-a-failure-offline) exercises
 both paths offline.
 
 ## Usage is missing

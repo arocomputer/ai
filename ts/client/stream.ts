@@ -1,50 +1,49 @@
-// A single consumer sees provisional text followed by the validated turn.
+// A single consumer reads provisional text while the validated reply settles beside it.
 import type { Reply, Request, Turn } from "../turn.ts"
 
-export type StreamEvent = { type: "text"; text: string } | { type: "done"; reply: Reply }
+/** Text as it arrives, for one loop. Breaking the loop cancels the request and rejects `reply`. */
+export type Stream = AsyncGenerator<string, void, void> & { readonly reply: Promise<Reply> }
 
-/** Coalesce unread deltas. Breaking the loop cancels the request. */
-export async function* streamTurn(
+/** Start the request and coalesce text the consumer hasn't read yet. */
+export function stream(
   generate: (input: Turn & Pick<Request, "onText">) => Promise<Reply>,
   input: Turn,
-): AsyncGenerator<StreamEvent> {
+): Stream {
   const stop = new AbortController()
   const signal = input.signal ? AbortSignal.any([input.signal, stop.signal]) : stop.signal
   let wake = Promise.withResolvers<void>()
-  let text = ""
+  let unread = ""
   let settled = false
-  const outcome = generate({
+  const reply = generate({
     ...input,
     signal,
     onText(delta) {
-      text += delta
+      unread += delta
       wake.resolve()
     },
+  }).finally(() => {
+    settled = true
+    wake.resolve()
   })
-    .then(
-      (reply) => ({ reply }),
-      (error: unknown) => ({ error }),
-    )
-    .finally(() => {
-      settled = true
-      wake.resolve()
-    })
-  try {
-    while (!settled || text) {
-      if (!text) await wake.promise
-      signal.throwIfAborted()
-      if (text) {
-        const delta = text
-        text = ""
-        wake = Promise.withResolvers<void>()
-        yield { type: "text", text: delta }
+  // The loop throws the same failure, so a caller who reads only the text has already seen it.
+  reply.catch(() => {})
+  async function* text() {
+    try {
+      while (!settled || unread) {
+        if (!unread) await wake.promise
+        signal.throwIfAborted()
+        if (unread) {
+          const delta = unread
+          unread = ""
+          wake = Promise.withResolvers<void>()
+          yield delta
+        }
       }
+      await reply
+      signal.throwIfAborted()
+    } finally {
+      if (!settled) stop.abort()
     }
-    const result = await outcome
-    signal.throwIfAborted()
-    if ("error" in result) throw result.error
-    yield { type: "done", reply: result.reply }
-  } finally {
-    if (!settled) stop.abort()
   }
+  return Object.assign(text(), { reply })
 }

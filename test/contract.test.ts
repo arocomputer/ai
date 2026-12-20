@@ -91,7 +91,7 @@ for (const fixture of boundaries) {
     const stop = new AbortController()
     if (fixture.expected === "cancelled") {
       const events = client.stream({ ...input, signal: stop.signal })
-      assert.equal((await events.next()).value?.type, "text")
+      assert.ok((await events.next()).value)
       stop.abort()
       return assert.rejects(events.next(), { name: "AbortError" })
     }

@@ -82,39 +82,32 @@ with a weaker choice.
 
 ## Parse a typed batch
 
-In the current source build, define a parser alongside the schema. The
-schema tells the model what to send. Your synchronous parser checks the
-actual value and determines the TypeScript type of `args`.
+Wrap a tool in `tool` to have its arguments checked and typed. With a
+schema from [Zod or a similar library](structured.md#choose-a-validator), one
+definition tells the model what to send, checks what came back and gives
+`args` its type.
 
 ```ts
 import { decode, tool, type Call } from "@arocomputer/ai"
+import { z } from "zod"
 
 const lookup = tool({
   name: "preview_port",
   description: "Read a project’s preview port.",
-  schema: {
-    type: "object",
-    properties: { project: { type: "string" } },
-    required: ["project"],
-    additionalProperties: false,
-  },
-  parse(value) {
-    if (!value || typeof value !== "object" || Object.keys(value).length !== 1 ||
-        !("project" in value) || typeof value.project !== "string" || !value.project.trim())
-      throw new Error("Expected a project name")
-    return value.project
-  },
+  schema: z.object({ project: z.string().min(1) }),
 })
 
 export function projects(calls: Call[]) {
-  return decode(calls, [lookup]).map(call => call.args)
+  return decode(calls, [lookup]).map(call => call.args.project)
 }
 ```
 
 Pass `tools: [lookup]` to `generate`. For a tools outcome, pass
 `reply.calls` to `projects`. The result is a string array.
 `decode` throws on duplicate JSON keys, duplicate call IDs, unknown
-tools or parser errors. Keep parsers free of side effects. Authorize each
+tools or arguments that fail the schema. Validation must be synchronous and
+free of side effects. With plain JSON Schema, add a `parse` function that
+returns the arguments or throws. Authorize each
 project before running any tool. The [offline example](../test/consumer/tools.ts)
 uses the same helpers with a tool that takes no arguments.
 The [order lookup example](../examples/orders.ts) shows how to restrict

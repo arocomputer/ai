@@ -49,13 +49,13 @@ func main() {
 	})
 	reply, err := client.Generate(context.Background(), ai.Turn{
 		Messages: []ai.Message{{Role: "user", Text: "Which port is the preview on?"}},
-		Tools:    []ai.Tool{tool.Tool},
+		Tools:    []ai.Tool{tool},
 		Choice:   ai.Named("port"),
 	})
 	if err != nil {
 		log.Fatal(err)
 	}
-	calls, err := ai.Decode(reply.Calls, []ai.TypedTool{tool})
+	calls, err := ai.Decode(reply.Calls, []ai.Tool{tool})
 	if err != nil {
 		log.Fatal(err)
 	}

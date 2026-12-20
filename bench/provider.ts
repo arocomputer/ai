@@ -194,8 +194,7 @@ async function structured() {
 
 try {
   let text = ""
-  let reply: Reply | undefined
-  for await (const event of ai.stream({
+  const stream = ai.stream({
     ...base,
     messages: [
       {
@@ -203,11 +202,10 @@ try {
         text: "In one sentence explain why JSON.stringify({port:undefined}) returns an empty object.",
       },
     ],
-  })) {
-    if (event.type === "text") text += event.text
-    else reply = event.reply
-  }
-  assert.ok(reply?.outcome === "text")
+  })
+  for await (const delta of stream) text += delta
+  const reply = await stream.reply
+  assert.equal(reply.outcome, "text")
   assert.ok(text && text === reply.text)
   await verify(reply)
   if (flags.includes("--suite") || named) {

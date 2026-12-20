@@ -15,7 +15,8 @@ import {
 import { parseUnique } from "./parse.ts"
 import { probe, type ProbeOptions } from "./probe.ts"
 import { retry } from "./retry.ts"
-import { streamTurn } from "./stream.ts"
+import { check, describe, standard, type JSONSchema, type Schema } from "../schema.ts"
+import { stream } from "./stream.ts"
 
 /** How to reach a provider. `key` is explicit, and a custom provider also needs a trusted `url`. */
 export type Options = {
@@ -84,7 +85,7 @@ export function connect(id: `${ProviderName}/${string}`, options: Options) {
   async function run(input: Turn & Pick<Request, "onText">): Promise<Reply> {
     if (provider === "opencode-go" && !input.session?.trim())
       throw new Error("OpenCode Go requires a stable session ID per conversation")
-    const request = { instructions: "", tools: [], ...input, model }
+    const request = { ...input, instructions: input.instructions ?? "", tools: input.tools ?? [], model }
     if (!total) return runner.generate(request)
     const clock = deadline(input.signal)
     clock.start(total)
@@ -95,46 +96,50 @@ export function connect(id: `${ProviderName}/${string}`, options: Options) {
     }
   }
 
+  type Question = Omit<Turn, "schema" | "tools" | "choice" | "strict"> & { mode?: "native" | "prompt" }
+  /**
+   * Ask for one JSON answer and validate it. Pass a Standard Schema, or a JSON Schema with a `parse`
+   * that throws on invalid values. An AnswerError keeps the rejected reply.
+   */
+  async function parse<T>(input: Question & { schema: Schema<T> }): Promise<{ value: T; reply: Reply }>
+  async function parse<T>(
+    input: Question & { schema: JSONSchema; parse: (value: unknown) => T },
+  ): Promise<{ value: T; reply: Reply }>
+  async function parse(
+    input: Question & { schema: object; parse?: (value: unknown) => unknown },
+  ): Promise<{ value: unknown; reply: Reply }> {
+    const { schema, parse, mode = "native", ...rest } = input
+    const validate = standard(schema) ? (value: unknown) => check(schema, value) : parse
+    if (!validate) throw new TypeError("A JSON Schema needs a parse function to validate the answer")
+    const reply = await run(
+      mode === "native"
+        ? { ...rest, schema, strict: true }
+        : {
+            ...rest,
+            instructions:
+              (rest.instructions ?? "") + "\nReturn only JSON matching " + JSON.stringify(describe(schema)),
+          },
+    )
+    if (reply.outcome !== "text")
+      throw new AnswerError("Expected a complete JSON answer, received " + reply.outcome, reply)
+    let value: unknown
+    try {
+      value = parseUnique(reply.text)
+    } catch {
+      throw new AnswerError("Invalid JSON answer", reply)
+    }
+    try {
+      return { value: await validate(value), reply }
+    } catch (error) {
+      throw new AnswerError(error instanceof Error ? error.message : "Rejected answer", reply, error)
+    }
+  }
   return {
     /** Wait for one validated turn. */
     generate: (input: Turn): Promise<Reply> => run(input),
-    /** Read text as it arrives, then the validated turn. */
-    stream: (input: Turn) => streamTurn(run, input),
+    /** Send now and read text as it arrives. `reply` resolves to the validated turn. */
+    stream: (input: Turn) => stream(run, input),
     probe: (options: ProbeOptions) => probe(run, options, namespace ? undefined : 256),
-    /**
-     * Ask for one JSON answer and validate it. The caller's parser must throw on invalid values.
-     * An AnswerError keeps the rejected reply.
-     */
-    async parse<T>(
-      input: Omit<Turn, "schema" | "tools" | "choice" | "strict"> & {
-        schema: object
-        mode?: "native" | "prompt"
-        parse: (value: unknown) => T
-      },
-    ): Promise<{ value: T; reply: Reply }> {
-      const { schema, parse, mode = "native", ...rest } = input
-      const reply = await run(
-        mode === "native"
-          ? { ...rest, schema, strict: true }
-          : {
-              ...rest,
-              instructions:
-                (rest.instructions ?? "") + "\nReturn only JSON matching " + JSON.stringify(schema),
-            },
-      )
-      if (reply.outcome !== "text")
-        throw new AnswerError("Expected a complete JSON answer, received " + reply.outcome, reply)
-      let value: unknown
-      try {
-        value = parseUnique(reply.text)
-      } catch {
-        throw new AnswerError("Invalid JSON answer", reply)
-      }
-      try {
-        return { value: parse(value), reply }
-      } catch (error) {
-        throw new AnswerError(error instanceof Error ? error.message : "Rejected answer", reply, error)
-      }
-    },
+    parse,
   }
 }

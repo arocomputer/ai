@@ -49,14 +49,15 @@ import { connect, user } from "@arocomputer/ai"
 
 const ai = connect(`openai/${process.env.MODEL}`, { key: process.env.OPENAI_API_KEY! })
 
-for await (const event of ai.stream({
+const stream = ai.stream({
   instructions: "Explain the log in one sentence. Include the URL.",
   messages: [user("Port 4173 in use. Listening at http://localhost:4174")],
   signal: AbortSignal.timeout(30_000),
-})) {
-  if (event.type === "text") process.stdout.write(event.text)
-  else if (event.reply.outcome !== "text") throw new Error(event.reply.outcome)
-}
+})
+for await (const text of stream) process.stdout.write(text)
+
+const { outcome } = await stream.reply
+if (outcome !== "text") throw new Error(outcome)
 ```
 
 Here's one possible reply.

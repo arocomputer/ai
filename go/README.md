@@ -113,9 +113,9 @@ Set `Choice` to `ai.Auto`, `ai.Required`, `ai.None` or
   turn without tools and returns its JSON answer as `T`. It rejects prose,
   truncation, refusals and repeated keys. Supply `Parse` to check ranges. Set
   `Prompt` for servers without native schema support.
-- `ai.Decode(reply.Calls, tools)` decodes a whole batch with
-  `ai.TypedTool` decoders before you act on any call. `ai.JSONTool[T]`
-  builds a decoder that rejects unknown fields.
+- `ai.Decode(reply.Calls, turn.Tools)` checks a whole batch with each tool's
+  `Parse` before you act on any call. `ai.JSONTool[T](tool)` sets a `Parse`
+  that decodes into `T` and rejects unknown fields.
 - `client.Probe(ctx, ai.ProbeOptions{Streaming: true, Tools: true})` sends
   small synthetic turns to check streaming and tool choice.
   [Other checks](../docs/evaluate.md) cover instructions, structured replies,

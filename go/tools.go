@@ -8,24 +8,17 @@ import (
 	"aro.computer/ai/internal/js"
 )
 
-// TypedTool pairs a wire schema with a local decoder. Parse receives the
-// call's JSON object and must return an error for invalid arguments. It
-// should have no side effects.
-type TypedTool struct {
-	Tool
-	Parse func(arguments []byte) (any, error)
-}
-
-// JSONTool decodes arguments into T and rejects unknown fields. Add your own
+// JSONTool sets a Parse that decodes arguments into T and rejects unknown fields. Add your own
 // range and permission checks to the decoded value.
-func JSONTool[T any](tool Tool) TypedTool {
-	return TypedTool{Tool: tool, Parse: func(arguments []byte) (any, error) {
+func JSONTool[T any](tool Tool) Tool {
+	tool.Parse = func(arguments []byte) (any, error) {
 		var value T
 		dec := json.NewDecoder(bytes.NewReader(arguments))
 		dec.DisallowUnknownFields()
 		err := dec.Decode(&value)
 		return value, err
-	}}
+	}
+	return tool
 }
 
 // ParsedCall is a call whose arguments passed its tool's decoder. Pass its
@@ -39,8 +32,8 @@ type ParsedCall struct {
 // fails on an unknown tool, a repeated or blank call ID, a repeated JSON key
 // or arguments the tool's decoder rejects. Plain callers can skip this and
 // use Call.Arguments directly.
-func Decode(calls []Call, tools []TypedTool) ([]ParsedCall, error) {
-	byName := make(map[string]TypedTool, len(tools))
+func Decode(calls []Call, tools []Tool) ([]ParsedCall, error) {
+	byName := make(map[string]Tool, len(tools))
 	for _, tool := range tools {
 		if tool.Parse == nil {
 			return nil, errors.New("ai: tool " + tool.Name + " has no decoder")

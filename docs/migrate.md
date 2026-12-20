@@ -25,6 +25,7 @@ Go 1.27.
 | `complete` | `generate` | `Complete` | `Generate` |
 | `structured` | `parse` | `ai.Structured`, `ai.Answer` | `client.Parse`, `ai.JSON` |
 | `parseCalls` | `decode` | `ai.ParseCalls` | `ai.Decode` |
+| `ToolSpec` | `Tool` | `ai.TypedTool` | `ai.Tool` |
 | `Connection` | `Options` | `Connection` | `Options` |
 | `Response` | `Reply` | `Response` | `Reply` |
 | `Diagnostics`, `onDiagnostics` | `Stats`, `onStats` | `Diagnostics`, `OnDiagnostics` | `Stats`, `OnStats` |
@@ -80,8 +81,13 @@ Go's protocol clients stay in `aro.computer/ai`.
   nil in Go when the provider didn't report it.
 - **Retry waits.** `delayMs` and `retryAfter` are both `wait`. In TypeScript
   `retryAfter` was in seconds, and `wait` is in milliseconds.
-- **Results.** `parse` returns `{ value, reply }`, and a stream's last event
-  carries `reply`. Both used to say `response`.
+- **Results.** `parse` returns `{ value, reply }` instead of `{ value, response }`.
+- **Streams.** In TypeScript the loop gives you text instead of events, and the
+  completed turn is `await stream.reply`. The request now starts when you call
+  `stream`, before the loop. Go still yields events, and the last one carries
+  `Reply`.
+- **Tools in Go.** `Decode` takes the same `[]ai.Tool` as the turn, so pass the
+  tool itself where you passed its `Tool` field.
 - **Your own errors.** `new ProviderError(message, { status, code, wait })`
   takes its details by name.
 - **ChatGPT plans.** They set their own output limit. `max` is now an error

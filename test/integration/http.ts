@@ -54,18 +54,17 @@ async function run(id: number) {
   const deltas: string[] = []
   let finished = false
   try {
-    for await (const event of ai.stream(input)) {
-      if (event.type === "text") {
-        deltas.push(event.text)
-        if (cancel) stop.abort()
-      } else {
-        assert.equal(event.reply.requestId, String(id))
-        assert.equal(event.reply.text, "🌍" + id)
-        assert.deepEqual(event.reply.usage, { input: 12, output: 4, cached: 2 })
-        finished = true
-      }
+    const stream = ai.stream(input)
+    for await (const text of stream) {
+      deltas.push(text)
+      if (cancel) stop.abort()
     }
     assert.ok(!cancel)
+    const reply = await stream.reply
+    assert.equal(reply.requestId, String(id))
+    assert.equal(reply.text, "🌍" + id)
+    assert.deepEqual(reply.usage, { input: 12, output: 4, cached: 2 })
+    finished = true
   } catch (error) {
     if (!cancel || !(error instanceof Error) || error.name !== "AbortError") throw error
   }
