@@ -84,8 +84,8 @@ If a completed reply violates an explicit choice, Ai rejects it with
 exposes no calls. Always check the outcome before running a tool.
 
 Give every tool a unique name. Required and named choices need matching
-definitions. When you enable manual extended thinking, the Messages API
-allows only automatic or disabled tool use.
+definitions. Some Claude models reject a required or named choice. Others
+answer it without thinking first.
 
 For a named choice on the Responses API, Ai offers only the selected
 function and requires a call when you use a namespace or the `llama.cpp`

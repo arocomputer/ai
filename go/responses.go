@@ -407,15 +407,15 @@ func decodeResponses(stream *events, onText func(string), namespace string) (Res
 }
 
 // streamError reports a failure the provider sent inside an HTTP 200 stream.
-func streamError(message any, fallback string, code any) *Error {
-	e := &Error{Message: fallback, Status: 200}
+func streamError(message any, summary string, code any) *Error {
+	var id, detail string
 	if truthy(message) {
-		e.Message = text(message)
+		detail = text(message)
 	}
 	if !absent(code) {
-		e.Code = text(code)
+		id = text(code)
 	}
-	return e
+	return failed(summary, 200, id, detail)
 }
 
 func firstTruthy(values ...any) any {

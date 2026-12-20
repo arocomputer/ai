@@ -61,7 +61,7 @@ export type Request = {
   strictSchema?: boolean
   onRetry?: (event: RetryEvent) => void
   onDiagnostics?: (stats: Diagnostics) => void
-  /** Requested output tokens. Anthropic thinking can raise the minimum. Namespaced Responses omits this field. */
+  /** Requested output tokens, including thinking. Namespaced Responses omits this field. */
   maxOutput?: number
   /** A stable id for the conversation, which gateways use to route and cache. */
   session?: string
@@ -89,18 +89,34 @@ export type Response = {
 /** Completes one model turn. Implementations retry nothing; see `withRetries`. */
 export type Provider = { complete(req: Request): Promise<Response> }
 
-/** Provider or transport failure. Local failures use status 0. */
+/**
+ * Provider or transport failure. Local failures use status 0. The message never quotes the provider,
+ * so it's safe to log. `detail` does, and can echo the prompt.
+ */
 export class ProviderError extends Error {
   status: number
   code: string
+  /** The provider's own explanation. Treat it as untrusted and private. */
+  detail?: string
   /** Seconds the provider asked to wait before retrying, from Retry-After. */
   retryAfter?: number
-  constructor(message: string, status = 0, code = "", retryAfter?: number) {
+  constructor(message: string, status = 0, code = "", retryAfter?: number, detail?: string) {
     super(message)
     this.name = "ProviderError"
     this.status = status
     this.code = code
     this.retryAfter = retryAfter
+    this.detail = detail
+  }
+}
+
+/** A finished reply that isn't the JSON answer requested. `response` keeps the reply and its usage. */
+export class AnswerError extends Error {
+  response: Response
+  constructor(message: string, response: Response, cause?: unknown) {
+    super(message, { cause })
+    this.name = "AnswerError"
+    this.response = response
   }
 }
 

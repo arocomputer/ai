@@ -68,8 +68,8 @@ Set `Protocol` to `ai.ProtocolResponses`, `ai.ProtocolChat` or
 `opencode-go` needs a `UserAgent` and a `Session` on every turn.
 
 Set `APIKey` or use `KeyFunc` to supply a token per request. After an HTTP
-401, Ai calls `KeyFunc` once to renew the token. Leave both empty for an
-anonymous local server.
+401, Ai calls `KeyFunc` once to renew the token. Leave both empty for your own
+server without authentication. Hosted providers need one of them.
 
 Remote credentials need HTTPS. Plain HTTP works for `localhost` or a
 loopback address, or without a key. Most named providers accept only their
@@ -187,8 +187,8 @@ access token to `ai.Connect` with `Provider: "chatgpt"` and your own `Namespace`
 ## Handle a failure
 
 A provider or transport failure is an `*ai.Error` with `Status`, `Code`,
-`Message` and an optional `RetryAfter`. Log `Status` and `Code` because
-`Message` can include request content that the provider echoed. Local
+`Message`, `Detail` and an optional `RetryAfter`. `Message` is safe to log.
+`Detail` is the provider's own explanation and can repeat the prompt. Local
 transport failures use status 0 and codes such as `stream_interrupted`,
 `response_limit` and `idle_timeout`.
 A stream that completes but breaks the turn contract has code `invalid_turn`.

@@ -14,7 +14,7 @@ and [turn types](../ts/turn.ts) for the TypeScript definitions.
 | --- | --- |
 | `provider` | [Provider preset](providers.md) or `custom` |
 | `model` | Required provider model ID |
-| `apiKey` | String or async function receiving a renewal flag. Use `""` for an unauthenticated server. |
+| `apiKey` | String or async function receiving a renewal flag. Use `""` for your own server without authentication. Hosted providers need a key. |
 | `baseURL` | Trusted API root, required for custom servers, Azure and Bedrock |
 | `protocol` | `responses`, `chat` or `anthropic` override for custom, llama.cpp, OpenAI, Anthropic and OpenCode Go routes |
 | `namespace` | Tool namespace for Responses, required for `chatgpt` |
@@ -57,7 +57,7 @@ every turn. All other fields below are optional.
 | `onDiagnostics` | Synchronous callback for [attempt metrics](limits.md#measure-latency) |
 | `signal` | Abort signal for cancellation or a deadline |
 | `maxOutput` | Requested maximum output tokens |
-| `effort` | Provider-specific reasoning setting |
+| `effort` | Reasoning level, passed to the provider unchanged. [Claude models before Opus 4.6](providers.md#set-the-effort-on-claude) don't accept one |
 | `session` | Conversation ID for gateway routing or caching |
 | `schema`, `strictSchema` | Request a schema and optionally require native support. The caller validates the response. |
 
@@ -107,5 +107,5 @@ optional `userAgent`, `limits`, `fetch`, `firstByteTimeout` and `idleTimeout`. P
 `tools` and `messages` on every `complete` call at this level.
 
 Use `withRetries` to [retry transient errors](limits.md#retry-a-transient-failure).
-Inspect `ProviderError` and `overflowed` when
+Inspect `ProviderError`, `AnswerError` and `overflowed` when
 [handling failures](errors.md).

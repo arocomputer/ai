@@ -57,8 +57,9 @@ Each row of [errors.json](errors.json) is one failed turn on a custom
 connection with key `k`. Reply with `status`, `headers` and `body`, or with
 HTTP 200 and the `chunks` joined, or the bytes in `hex`.
 
-- Compare the error's `status`, `code`, `message` and `retryAfter` in seconds
-  with `expected`. A missing `retryAfter` means the error carries none.
+- Compare the error's `status`, `code`, `message`, `detail` and `retryAfter`
+  in seconds with `expected`. A missing `detail` or `retryAfter` means the error
+  carries none. `message` never quotes the provider.
 - `overflowed` is the answer to "did the conversation exceed the context window?"
 - For `retried`, allow one retry and cancel inside the retry notification.
   A transient failure reaches the notification. A permanent one never does.

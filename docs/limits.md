@@ -27,8 +27,8 @@ and call `controller.abort()` when the user cancels. Combine signals with
 `AbortSignal.any` when either event should stop the request.
 
 Use a positive integer `maxOutput` to request an output token budget.
-Chat Completions sends `max_tokens`. Messages can raise `max_tokens` to
-cover a thinking budget. Responses sends `max_output_tokens` and omits
+Chat Completions and Messages send `max_tokens`. On Claude it covers thinking
+as well as the answer, so leave room for both. Responses sends `max_output_tokens` and omits
 it for namespaced requests such as ChatGPT plan access. Enforce hard
 spending limits in your application.
 
@@ -98,8 +98,9 @@ By default, `withRetries` allows four attempts, a 60-second retry budget and a
 20-second threshold for a slow attempt. If the provider sends a valid
 `Retry-After` delay or date, Ai waits that long or stops if the wait
 exceeds the remaining budget. Use whole seconds or an HTTP date.
-With a missing or malformed header, the wait starts at one second and
-doubles up to 30 seconds. Errors with code `insufficient_quota` or
+With a missing or malformed header, the wait starts at up to one second and
+doubles up to 30 seconds. Ai shortens each of these waits by a random amount,
+at most half, so clients that failed together don't all return together. Errors with code `insufficient_quota` or
 `billing_hard_limit_reached` stop immediately, even on HTTP 429.
 
 Once `onText` receives any text, Ai won't replay the request.

@@ -67,7 +67,8 @@ Ai includes the schema in the instructions. Both modes reject incomplete
 turns, tool calls and invalid JSON before calling `parse`. The current
 source build also rejects duplicate keys in any object, including keys
 written with equivalent Unicode escapes. Throw from `parse` whenever a
-value violates your application's rules.
+value violates your application's rules. A rejected answer throws an
+`AnswerError` whose `response` still carries the reply and its usage.
 
 For a second example, [route a support ticket](../examples/triage.ts).
 The app checks a proposed queue against a list and verifies the model's

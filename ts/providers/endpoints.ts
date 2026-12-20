@@ -23,8 +23,16 @@ const defaults = {
 
 export type ProviderName = keyof typeof defaults
 
+/** True for a hosted service at its own address. A caller's own server may allow anonymous requests. */
+export function needsKey(provider: ProviderName, baseURL: string) {
+  if (provider === "openai" || provider === "anthropic")
+    return baseURL.replace(/\/+$/, "") === endpoints[provider]
+  return provider !== "custom" && provider !== "llama.cpp" && provider !== "ollama"
+}
+
 export function destination(provider: ProviderName, url?: string, override?: Protocol) {
-  if (!Object.hasOwn(defaults, provider)) throw new Error("Unknown provider")
+  if (!Object.hasOwn(defaults, provider))
+    throw new Error(`Unknown provider "${provider}". Use ${Object.keys(defaults).join(", ")}`)
   const [root, protocol] = defaults[provider]
   if (provider === "opencode-go") {
     const baseURL = override === "anthropic" ? "https://opencode.ai/inference/go/anthropic/v1" : root

@@ -17,7 +17,8 @@ type Connection struct {
 	// llama.cpp, ollama, ollama-cloud, azure, amazon-bedrock or custom.
 	Provider string
 	Model    string
-	// APIKey is a fixed credential. Leave APIKey and KeyFunc empty for anonymous access.
+	// APIKey is a fixed credential. Leave APIKey and KeyFunc empty only for
+	// anonymous access to your own server.
 	APIKey string
 	// KeyFunc supplies a credential per request and renews it once after HTTP 401.
 	KeyFunc  func(ctx context.Context, renew bool) (string, error)
@@ -70,6 +71,9 @@ func Connect(settings Connection) (*Client, error) {
 		} else if err := checkGoKey(settings.APIKey); err != nil {
 			return nil, err
 		}
+	}
+	if settings.KeyFunc == nil && blank(settings.APIKey) && needsKey(settings.Provider, baseURL) {
+		return nil, errors.New("ai: set APIKey or KeyFunc for " + settings.Provider + ", whose public endpoint rejects anonymous requests")
 	}
 	endpoint := Endpoint{
 		BaseURL:          baseURL,

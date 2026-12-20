@@ -2,9 +2,9 @@ import { anthropic } from "../protocols/anthropic.ts"
 import { chat } from "../protocols/chat.ts"
 import { responsesProvider } from "../protocols/responses.ts"
 import { goKey } from "../providers/opencode.ts"
-import { destination, endpoints, type ProviderName } from "../providers/endpoints.ts"
+import { destination, endpoints, needsKey, type ProviderName } from "../providers/endpoints.ts"
 import { deadline, duration } from "../transport/deadline.ts"
-import type { Endpoint, Protocol, Provider, Response, Turn } from "../turn.ts"
+import { AnswerError, type Endpoint, type Protocol, type Provider, type Response, type Turn } from "../turn.ts"
 import { parseUnique } from "./parse.ts"
 import { probe, type ProbeOptions } from "./probe.ts"
 import { withRetries } from "./retry.ts"
@@ -34,6 +34,11 @@ export function connect(settings: Connection) {
   if (provider === "chatgpt" && !namespace?.trim())
     throw new Error("ChatGPT requires the public Responses endpoint and an application namespace")
   const { baseURL, protocol } = destination(provider, settings.baseURL, settings.protocol)
+  if (typeof apiKey !== "string" && typeof apiKey !== "function")
+    throw new TypeError(`Set apiKey for ${provider}. Use "" only for a server without authentication`)
+  const key = provider === "opencode-go" ? goKey(apiKey) : apiKey
+  if (typeof key === "string" && !key.trim() && needsKey(provider, baseURL))
+    throw new Error(`Set apiKey for ${provider}. Its public endpoint rejects anonymous requests`)
   const { retries = 0, userAgent } = settings
   const timeout = duration(settings.timeout)
   if (!Number.isSafeInteger(retries) || retries < 0) throw new RangeError("Invalid retry count")
@@ -41,7 +46,7 @@ export function connect(settings: Connection) {
     throw new Error("OpenCode Go requires your application's userAgent")
   const endpoint = {
     baseURL,
-    key: provider === "opencode-go" ? goKey(apiKey) : apiKey,
+    key,
     fetch: settings.fetch,
     limits: settings.limits,
     userAgent,
@@ -77,7 +82,7 @@ export function connect(settings: Connection) {
     complete,
     probe: (options: ProbeOptions) => probe(complete, options),
     stream: (input: Omit<Turn, "onText">) => streamTurn(complete, input),
-    /** Parse and validate one final JSON answer. The caller's parser must throw on invalid values. */
+    /** Parse and validate one final JSON answer. The caller's parser must throw on invalid values. An AnswerError keeps the rejected reply. */
     async structured<T>(
       input: Omit<Turn, "schema" | "tools" | "toolChoice" | "strictSchema"> & {
         schema: object
@@ -97,14 +102,18 @@ export function connect(settings: Connection) {
             },
       )
       if (response.outcome !== "text" || response.incomplete || response.message.calls.length)
-        throw new Error("Expected a complete JSON answer, received " + response.outcome)
+        throw new AnswerError("Expected a complete JSON answer, received " + response.outcome, response)
       let value: unknown
       try {
         value = parseUnique(response.message.text)
       } catch {
-        throw new Error("Invalid JSON answer")
+        throw new AnswerError("Invalid JSON answer", response)
       }
-      return { value: parse(value), response }
+      try {
+        return { value: parse(value), response }
+      } catch (error) {
+        throw new AnswerError(error instanceof Error ? error.message : "Rejected answer", response, error)
+      }
     },
   }
 }

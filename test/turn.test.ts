@@ -1,7 +1,7 @@
 // Exercise the public protocol clients with synthetic, fragmented events.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { connect, type Endpoint } from "../ts/index.ts"
+import { AnswerError, connect, type Endpoint } from "../ts/index.ts"
 import { stream } from "./stream.ts"
 
 const input = { messages: [{ role: "user" as const, text: "hello" }] }
@@ -49,7 +49,7 @@ test("Chat Completions joins tool fragments and streams UTF-8 text", async () =>
 
 test("Messages preserves ambiguous tool input for the application's strict decoder", async () => {
   const args = '{"side":1,"side":2}'
-  const client = connect({ provider: "anthropic", model: "m", apiKey: "", fetch: async () => stream(
+  const client = connect({ provider: "anthropic", model: "m", apiKey: "k", fetch: async () => stream(
     { type: "content_block_start", index: 0, content_block: { type: "tool_use", name: "read", id: "a" } },
     { type: "content_block_delta", index: 0, delta: { type: "input_json_delta", partial_json: args } },
     { type: "content_block_stop", index: 0 },
@@ -75,7 +75,7 @@ test("Messages retains cache components when a later event repeats only the unca
   const client = connect({
     provider: "anthropic",
     model: "m",
-    apiKey: "",
+    apiKey: "k",
     fetch: async () =>
       stream(
         {
@@ -103,7 +103,7 @@ test("structured validates the final value and never silently downgrades native 
   const client = connect({
     provider: "anthropic",
     model: "m",
-    apiKey: "",
+    apiKey: "k",
     fetch: async (_, init) => {
       body = JSON.parse(String(init.body))
       return stream(
@@ -140,7 +140,10 @@ test("structured validates the final value and never silently downgrades native 
         throw Error("invalid result")
       },
     }),
-    /invalid result/,
+    (error: unknown) =>
+      error instanceof AnswerError &&
+      error.message === "invalid result" &&
+      error.response.message.text === '{"port":4173}',
   )
   assert.ok(!body.output_config && body.system[0].text.includes("port"))
 })
@@ -160,7 +163,7 @@ test("structured rejects invalid JSON, duplicate keys and refusals before callin
     })
     await assert.rejects(
       client.structured({ messages: input.messages, schema: {}, parse: () => assert.fail("unexpected parse") }),
-      "content" in delta ? /Invalid JSON/ : /refused/,
+      { name: "AnswerError", message: "content" in delta ? /Invalid JSON/ : /refused/ },
     )
   }
 })

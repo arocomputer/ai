@@ -38,8 +38,9 @@ Never reconstruct a tool call from partial text.
 
 Handle cancellation first. Then check `ProviderError.status` and `code`.
 Local failures use status zero. A provider can report an error inside
-an HTTP 200 stream. Avoid logging raw error messages that may include
-private input.
+an HTTP 200 stream. Error messages give the status and code and are safe
+to log. The provider's own explanation is in `detail`. It can repeat the
+user's input, so keep it out of logs.
 
 ```ts
 import { overflowed, ProviderError } from "@arocomputer/ai"
@@ -64,7 +65,9 @@ These limits measure bytes independently of the model's context window.
 
 Check that the model supports the requested schema. Ask the model
 for plain JSON when using `structured`. Markdown fences and duplicate keys
-can cause Ai to reject an answer before your parser runs. If the parser itself throws,
+can cause Ai to reject an answer before your parser runs. Either way you get
+an `AnswerError`. Its `response` holds the rejected reply and the tokens it
+used. If your parser threw, `cause` holds the original error. If the parser itself throws,
 test it with a known valid value and a value that violates your domain
 rules. The [port example](structured.md#test-a-failure-offline) exercises
 both paths offline.

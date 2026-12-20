@@ -1,8 +1,7 @@
 // Stateless Responses turns replay encrypted reasoning from the caller’s transcript.
-import { interrupted, send, type Stream } from "../transport/sse.ts"
+import { failure, interrupted, send, type Stream } from "../transport/sse.ts"
 import { result, invalid } from "./result.ts"
 import {
-  ProviderError,
   type Call,
   type Endpoint,
   type Message,
@@ -256,16 +255,18 @@ async function decode(
         })
       }
       case "response.failed":
-        throw new ProviderError(
-          data.response?.error?.message || "the response failed",
+        throw failure(
+          "the response failed",
           200,
-          String(data.response?.error?.code ?? ""),
+          data.response?.error?.code,
+          data.response?.error?.message,
         )
       case "error":
-        throw new ProviderError(
-          data.message || data.error?.message || "the provider reported an error",
+        throw failure(
+          "the provider reported an error",
           200,
-          String(data.code ?? data.error?.code ?? ""),
+          data.code ?? data.error?.code,
+          data.message || data.error?.message,
         )
     }
   }

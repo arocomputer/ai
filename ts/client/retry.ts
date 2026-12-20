@@ -45,8 +45,9 @@ export function withRetries(
             req.signal?.aborted
           )
             throw err
-          const wait =
-            err.retryAfter !== undefined ? err.retryAfter * 1000 : Math.min(2 ** (attempt - 1) * 1000, 30_000)
+          // Spread out our own backoff so clients that failed together don't return together.
+          const backoff = Math.min(2 ** (attempt - 1) * 1000, 30_000) * (0.5 + Math.random() / 2)
+          const wait = err.retryAfter !== undefined ? err.retryAfter * 1000 : backoff
           if (
             performance.now() - began > policy.slow ||
             performance.now() - start + wait > policy.budget ||
@@ -92,7 +93,7 @@ export function overflowed(err: unknown): boolean {
   if (!(err instanceof ProviderError)) return false
   if (err.code === "context_length_exceeded") return true
   if (err.status !== 400) return false
-  const message = err.message
+  const message = err.detail ?? err.message
   return (
     /\bmaximum context length\b|\bcontext (?:length|window) (?:is )?exceeded\b/i.test(message) ||
     /\bexceeds? (?:the )?(?:model['’]s )?(?:maximum )?context (?:length|window)\b/i.test(message) ||

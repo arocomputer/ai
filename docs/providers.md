@@ -48,6 +48,16 @@ Keep keys on the server or in a local user's secure store. For ChatGPT plan
 access, [add ChatGPT sign-in](chatgpt.md). The Anthropic connection requires
 an API key. Claude subscription tokens are unsupported.
 
+### Set the effort on Claude
+
+`effort` takes the level your model supports, such as `low`, `high` or
+`max`. Ai sends it unchanged with adaptive thinking turned on, so Claude
+decides how much to think. Thinking counts toward `maxOutput`.
+
+This needs Claude Opus 4.6, Sonnet 4.6 or a later model. Earlier ones reject
+the request, so leave `effort` out. See [Anthropic's effort
+levels](https://platform.claude.com/docs/en/build-with-claude/effort).
+
 ## Local servers
 
 To use [llama.cpp](https://github.com/ggml-org/llama.cpp/tree/master/tools/server),

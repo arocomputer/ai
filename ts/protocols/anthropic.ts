@@ -1,5 +1,5 @@
 // Anthropic Messages replays signed thinking blocks and groups tool results into user turns.
-import { interrupted, send, type Stream } from "../transport/sse.ts"
+import { failure, interrupted, send, type Stream } from "../transport/sse.ts"
 import { isObject } from "../transport/json.ts"
 import { result, invalid } from "./result.ts"
 import {
@@ -11,24 +11,23 @@ import {
   type Response,
 } from "../turn.ts"
 
-const budgets: Record<string, number> = { minimal: 1024, low: 4096, medium: 16384, high: 32768 }
-
 export function anthropic(endpoint: Endpoint): Provider {
   return {
     async complete(req) {
       let system = req.instructions
       if (req.schema && !req.strictSchema) system += `\n\nThe required schema:\n${JSON.stringify(req.schema)}`
-      const budget = req.effort && Object.hasOwn(budgets, req.effort) ? budgets[req.effort] : undefined
       const body: Record<string, unknown> = {
         model: req.model,
-        max_tokens: budget ? Math.max(req.maxOutput ?? 32000, budget + 4096) : (req.maxOutput ?? 32000),
+        max_tokens: req.maxOutput ?? 32000,
         stream: true,
         messages: encode(req.messages),
       }
-      if (req.schema && req.strictSchema)
-        body.output_config = { format: { type: "json_schema", schema: req.schema } }
+      const format = req.schema && req.strictSchema && { type: "json_schema", schema: req.schema }
+      if (format || req.effort)
+        body.output_config = { ...(format ? { format } : {}), ...(req.effort ? { effort: req.effort } : {}) }
       if (system) body.system = [{ type: "text", text: system, cache_control: { type: "ephemeral" } }]
-      if (budget) body.thinking = { type: "enabled", budget_tokens: budget }
+      // Opus 4.6 to 4.8 think only when asked. Later models always accept adaptive thinking.
+      if (req.effort) body.thinking = { type: "adaptive" }
       if (req.tools.length)
         body.tools = req.tools.map((t) => ({
           name: t.name,
@@ -36,14 +35,11 @@ export function anthropic(endpoint: Endpoint): Provider {
           input_schema: t.parameters,
         }))
       const choice = req.toolChoice
-      if (choice && req.tools.length) {
-        if (budget && (choice === "required" || typeof choice === "object"))
-          throw new TypeError("Messages cannot force tool use with extended thinking")
+      if (choice && req.tools.length)
         body.tool_choice =
           typeof choice === "object"
             ? { type: "tool", name: choice.name, disable_parallel_tool_use: true }
             : { type: choice === "required" ? "any" : choice }
-      }
       return send(
         endpoint,
         "/messages",
@@ -152,11 +148,7 @@ async function decode(events: Stream, onText?: (delta: string) => void): Promise
         Object.assign(usage, data.usage)
         break
       case "error":
-        throw new ProviderError(
-          data.error?.message || "the provider reported an error",
-          200,
-          String(data.error?.type ?? ""),
-        )
+        throw failure("the provider reported an error", 200, data.error?.type, data.error?.message)
       case "message_stop": {
         if (open.size) invalid("unfinished content block")
         if (
