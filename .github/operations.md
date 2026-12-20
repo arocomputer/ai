@@ -67,9 +67,6 @@ The two clients release on their own. Each has its own version, its own tag
    opens that moves that client's Unreleased notes under a dated heading, such
    as `## go/vX.Y.Z · DATE`. For TypeScript it also sets `package.json` to the
    version. Run it again with the same version to include later changes.
-   The workflow puts a Go release between the two Unreleased headings. Move it
-   below `## ts/Unreleased` on the pull request's branch, so the file stays
-   newest first. Running the workflow again undoes that move.
 2. The owner reviews and merges it. That is the release: once CI passes on dev,
    `thearobot` tags the commit from the `Automations` environment, and the tag
    starts the workflow again.
