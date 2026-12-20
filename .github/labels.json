@@ -2,7 +2,7 @@
   "areas": {
     "ts: client": {
       "description": "TypeScript: connect, streaming, retries, typed tools and probes",
-      "paths": ["ts/client/**", "ts/index.ts", "ts/turn.ts"]
+      "paths": ["ts/client/**", "ts/index.ts", "ts/turn.ts", "ts/schema.ts", "ts/script.ts"]
     },
     "ts: protocols": {
       "description": "TypeScript: the three protocols and their transport",
@@ -18,19 +18,19 @@
     },
     "go: client": {
       "description": "Go: connect, streaming, retries, typed tools and probes",
-      "paths": ["go/connect.go", "go/turn.go", "go/errors.go", "go/retry.go", "go/stream.go", "go/tools.go", "go/parse.go", "go/probe.go", "go/go.mod"]
+      "paths": ["go/connect.go", "go/turn.go", "go/errors.go", "go/retry.go", "go/stream.go", "go/tools.go", "go/parse.go", "go/probe.go", "go/aitest/**", "go/go.mod"]
     },
     "go: protocols": {
       "description": "Go: the three protocols and their transport",
-      "paths": ["go/responses.go", "go/chat.go", "go/anthropic.go", "go/result.go", "go/send.go", "go/sse.go", "go/json.go", "go/url.go"]
+      "paths": ["go/responses.go", "go/chat.go", "go/anthropic.go", "go/result.go", "go/send.go", "go/sse.go", "go/fetch.go", "go/internal/js/**", "go/url.go"]
     },
     "go: models": {
       "description": "Go: catalog, cost, budgets and discovery",
-      "paths": ["go/catalog.go", "go/cost.go", "go/budget.go", "go/discover.go"]
+      "paths": ["go/models/**"]
     },
     "go: accounts": {
       "description": "Go: provider endpoints, account sign-in and key checks",
-      "paths": ["go/endpoints.go", "go/opencode.go", "go/openrouter.go", "go/chatgpt/**", "go/credentials/**"]
+      "paths": ["go/endpoints.go", "go/internal/gokey/**", "go/opencode/**", "go/openrouter/**", "go/chatgpt/**", "go/credentials/**"]
     },
     "fixtures": {
       "description": "The portable fixtures both clients run",

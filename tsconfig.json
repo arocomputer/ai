@@ -14,6 +14,7 @@
       "@arocomputer/ai/protocols": ["./ts/protocols/index.ts"],
       "@arocomputer/ai/openrouter": ["./ts/providers/openrouter.ts"],
       "@arocomputer/ai/opencode": ["./ts/providers/opencode.ts"],
+      "@arocomputer/ai/test": ["./ts/script.ts"],
       "@arocomputer/ai/chatgpt": ["./ts/providers/chatgpt.ts"]
     },
     "types": [

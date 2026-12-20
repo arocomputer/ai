@@ -6,6 +6,7 @@ Short names, Claude effort levels and safer errors
 
 ### New
 
+- [Test your app without a model](docs/testing.md). `aitest.Script` answers a client offline with the text, tool calls and failures you choose.
 - `ai.User` and `ai.Answer` build the messages you send, and `reply.Text` and `reply.Calls` read the ones you get back.
 
 ### Improved
@@ -53,6 +54,7 @@ Short names, Claude effort levels and safer errors
 ### New
 
 - `parse` and `tool` accept schemas from [Zod, ArkType or Valibot](docs/structured.md#choose-a-validator). One schema tells the model what to send, checks the result and gives it a type. Ai still has no dependencies.
+- [Test your app without a model](docs/testing.md). `script` from `@arocomputer/ai/test` answers a client offline with the text, tool calls and failures you choose.
 - `user` and `answer` build the messages you send, and `reply.text` and `reply.calls` read the ones you get back.
 - A rejected structured answer throws an [`AnswerError`](docs/structured.md#choose-how-to-request-json) that keeps the reply and its token usage.
 

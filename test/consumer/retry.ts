@@ -1,15 +1,12 @@
 // Retry a temporary failure before any text is visible, within a deadline.
 import { chat, retry } from "@arocomputer/ai/protocols"
-import { events } from "./fixture.ts"
+import { script } from "@arocomputer/ai/test"
 
-let attempts = 0
+const model = script({ status: 503 }, "Ready")
 const provider = chat({
   url: "https://example.invalid/v1",
   key: "",
-  async fetch() {
-    if (++attempts === 1) return new Response("", { status: 503, headers: { "retry-after": "0" } })
-    return events({ choices: [{ delta: { content: "Ready" }, finish_reason: "stop" }] })
-  },
+  fetch: model,
 })
 
 const client = retry(provider, { budget: 3000, slow: 1000 })
@@ -21,4 +18,4 @@ const turn = await client.generate({
   messages: [{ role: "user", text: "Status?" }],
 })
 if (turn.outcome !== "text") throw new Error(turn.outcome)
-console.log(turn.text, attempts)
+console.log(turn.text, model.requests.length)

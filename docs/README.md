@@ -23,6 +23,7 @@ have a project, pick the task you need.
 - [Probe a model](evaluate.md) — Measure tool use, recovery, streaming and instruction following.
 - [Check models and costs](catalog.md) — Check tool support and estimate the price of a reply.
 - [Set limits and retries](limits.md) — Cancel slow requests and avoid replaying text.
+- [Test without a model](testing.md) — Script the replies your tests need.
 - [Troubleshoot a request](errors.md) — Diagnose missing text, rejected calls and invalid JSON.
 
 ## Reference

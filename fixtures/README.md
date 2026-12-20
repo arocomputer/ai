@@ -70,6 +70,14 @@ For each row of [answers.json](answers.json), return `text` as the whole reply
 of a structured turn. The turn succeeds only when `accepted` is true. A
 rejected row must fail before the application's parser runs.
 
+## Scripted models
+
+Each row of [script.json](script.json) is one `step` for the test helper, in
+`@arocomputer/ai/test` and `aro.computer/ai/aitest`. Script it, send any turn in
+each of the three protocols and compare the reply with `expected`. A null `usage`
+means the reply must not report any. A row with `status` fails with that status
+and `code`.
+
 ## Catalog, cost and discovery
 
 [catalog.json](catalog.json) holds a small models.dev snapshot in `catalog`

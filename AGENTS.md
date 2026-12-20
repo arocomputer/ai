@@ -39,6 +39,7 @@ See [verification](bench/README.md) for commands and scope.
 | Protocol encoders, decoders and turn validation | `ts/protocols/` |
 | Trusted endpoints and account connections | `ts/providers/` |
 | HTTP, SSE, JSON, deadlines and byte limits | `ts/transport/` |
+| Validator schemas and the scripted test model | `ts/schema.ts`, `ts/script.ts`, `go/aitest/` |
 | Public guide and identity | [Docs](docs/README.md), [brand assets](.github/brand) |
 | Application examples | [Examples](examples/README.md) |
 | Protocol fixtures and packed examples | [Fixtures](fixtures/README.md), [consumer](test/consumer/README.md) |
@@ -49,8 +50,9 @@ See [verification](bench/README.md) for commands and scope.
 
 Keep `ts/index.ts` for package exports. Internal modules import their dependencies
 directly. The topic entry points map to `ts/models/index.ts`,
-`ts/protocols/index.ts` and `openrouter.ts`, `opencode.ts` and `chatgpt.ts` in
-`ts/providers/`. Go has a package for each topic except protocols.
+`ts/protocols/index.ts`, `ts/script.ts` for `/test`, and `openrouter.ts`,
+`opencode.ts` and `chatgpt.ts` in `ts/providers/`. Go has a package for each
+topic except protocols, and calls its test package `aitest`.
 
 ## Working rules
 

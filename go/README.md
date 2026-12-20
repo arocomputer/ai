@@ -124,6 +124,23 @@ Set `Choice` to `ai.Auto`, `ai.Required`, `ai.None` or
 See the [runnable examples](example_test.go) for a tool round trip, a stream
 and a structured answer. `go test -run Example` runs them offline.
 
+## Test without a model
+
+`aitest.Script` answers a client offline with the replies you choose, in any
+protocol. `model.Requests()` returns what your code sent.
+
+```go
+model := aitest.Script(
+    aitest.Reply{Calls: []ai.Call{{Name: "preview_port"}}},
+    aitest.Reply{Text: "It's on port 4173."},
+)
+client, err := ai.Connect("openai/test", ai.Options{Key: "test", HTTPClient: model.Client()})
+```
+
+Set `Outcome` to `ai.OutcomeRefused` or `ai.OutcomeTruncated` for an unfinished
+reply, or `Status` for an HTTP error. [The testing guide](../docs/testing.md)
+covers the details.
+
 ## Choose a model
 
 The [catalog guide](../docs/catalog.md) explains how to compare models.

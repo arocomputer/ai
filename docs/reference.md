@@ -10,6 +10,7 @@ else has its own import.
 | `/openrouter` | [`begin` an OpenRouter sign-in](accounts.md#sign-in-with-openrouter) |
 | `/opencode` | [Read OpenCode Go `usage`](accounts.md#use-opencode-go) |
 | `/chatgpt` | [ChatGPT sign-in](chatgpt.md) |
+| `/test` | [`script` a model's replies](testing.md) in your tests |
 
 See the
 [public exports](../ts/index.ts), [client options](../ts/client/connect.ts)

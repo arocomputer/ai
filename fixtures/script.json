@@ -1,0 +1,38 @@
+[
+  {
+    "name": "text with usage",
+    "step": { "text": "Port 4173 🌍", "usage": { "input": 12, "output": 4, "cached": 2 } },
+    "expected": { "outcome": "text", "text": "Port 4173 🌍", "calls": [], "usage": { "input": 12, "output": 4, "cached": 2 } }
+  },
+  {
+    "name": "two calls after text",
+    "step": {
+      "text": "Checking.",
+      "calls": [{ "name": "port", "arguments": "{\"service\":\"web\"}" }, { "id": "mine", "name": "stop" }]
+    },
+    "expected": {
+      "outcome": "tools",
+      "text": "Checking.",
+      "calls": [
+        { "id": "call_1", "name": "port", "arguments": "{\"service\":\"web\"}" },
+        { "id": "mine", "name": "stop", "arguments": "{}" }
+      ],
+      "usage": null
+    }
+  },
+  {
+    "name": "a truncated reply withholds its call",
+    "step": { "text": "Port", "calls": [{ "name": "port" }], "outcome": "truncated" },
+    "expected": { "outcome": "truncated", "text": "Port", "calls": [], "usage": null }
+  },
+  {
+    "name": "a refusal",
+    "step": { "outcome": "refused" },
+    "expected": { "outcome": "refused", "text": "", "calls": [], "usage": null }
+  },
+  {
+    "name": "an HTTP failure",
+    "step": { "status": 429 },
+    "expected": { "status": 429, "code": "scripted" }
+  }
+]

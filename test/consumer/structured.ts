@@ -1,13 +1,11 @@
 // Validate an offline Chat Completions answer before using it as a port number.
 import { connect } from "@arocomputer/ai"
-import { events } from "./fixture.ts"
+import { script } from "@arocomputer/ai/test"
 
 const ai = connect("custom/fixture", {
   url: "https://example.invalid/v1",
   key: "",
-  fetch: async () => events({
-    choices: [{ delta: { content: '{"port":4173}' }, finish_reason: "stop" }],
-  }),
+  fetch: script('{"port":4173}'),
 })
 
 const { value } = await ai.parse({

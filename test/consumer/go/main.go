@@ -7,12 +7,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"log"
-	"net/http"
-	"strings"
 
 	"aro.computer/ai"
+	"aro.computer/ai/aitest"
 	"aro.computer/ai/chatgpt"
 	"aro.computer/ai/credentials"
 	"aro.computer/ai/models"
@@ -20,23 +18,12 @@ import (
 	"aro.computer/ai/openrouter"
 )
 
-// scripted answers every request with one synthetic Chat Completions stream.
-type scripted string
-
-func (s scripted) RoundTrip(*http.Request) (*http.Response, error) {
-	return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(string(s)))}, nil
-}
-
-const stream = `data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"port","arguments":"{\"service\":\"preview\"}"}}]},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":12,"completion_tokens":5}}
-
-data: [DONE]
-
-`
-
 func main() {
-	client, err := ai.Connect("custom/fixture", ai.Options{URL: "https://example.invalid/v1", Key: "offline",
-		HTTPClient: &http.Client{Transport: scripted(stream)},
+	model := aitest.Script(aitest.Reply{
+		Calls: []ai.Call{{Name: "port", Arguments: `{"service":"preview"}`}},
+		Usage: &ai.Usage{Input: 12, Output: 5},
 	})
+	client, err := ai.Connect("custom/fixture", ai.Options{URL: "https://example.invalid/v1", Key: "offline", HTTPClient: model.Client()})
 	if err != nil {
 		log.Fatal(err)
 	}
