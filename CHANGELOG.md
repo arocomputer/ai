@@ -2,6 +2,8 @@
 
 ## go/Unreleased
 
+## go/v0.1.1 · 2026-12-20
+
 Ai speaks Go
 
 Ai now has a Go client. Install it with `go get aro.computer/ai`. It needs only
@@ -22,6 +24,8 @@ as the TypeScript client does.
 - Go applications no longer need the Node bridge example. It remains for Rust.
 
 ## ts/Unreleased
+
+## ts/v0.1.1 · 2026-12-20
 
 Streaming, model discovery and more ways to connect
 
