@@ -66,12 +66,10 @@ func (e *Error) Error() string { return e.Message }
 
 // Options starts a sign-in. App names the application to the user. HostID is
 // a stable identifier for this installation. Previous renews an existing
-// registration instead of creating one. TestOrigin replaces OpenAI with a
-// loopback issuer, for tests only.
+// registration instead of creating one.
 type Options struct {
 	App, HostID string
 	Previous    *Account
-	TestOrigin  string
 }
 
 // Attempt is one sign-in in progress. Open URL in a browser, wait for
@@ -83,7 +81,7 @@ type Attempt struct {
 	// loopback listener with this attempt's state.
 	Callback <-chan string
 
-	origin, redirect       string
+	redirect               string
 	state, nonce, verifier string
 	previous               *Account
 	server                 *http.Server
@@ -98,17 +96,6 @@ type clientKey struct{}
 // honors the proxy environment variables. Redirects are never followed.
 func WithHTTPClient(ctx context.Context, client *http.Client) context.Context {
 	return context.WithValue(ctx, clientKey{}, client)
-}
-
-func authority(testOrigin string) (string, error) {
-	if testOrigin == "" {
-		return issuer, nil
-	}
-	origin, err := url.Parse(testOrigin)
-	if err != nil || origin.Scheme != "http" || origin.Hostname() != "127.0.0.1" || origin.Scheme+"://"+origin.Host != testOrigin {
-		return "", errors.New("the test issuer must be a loopback origin")
-	}
-	return testOrigin, nil
 }
 
 func random(size int) string {
@@ -136,10 +123,6 @@ func Begin(options Options) (*Attempt, error) {
 	if strings.TrimSpace(options.App) == "" || strings.TrimSpace(options.HostID) == "" {
 		return nil, errors.New("an application name and stable host ID are required")
 	}
-	origin, err := authority(options.TestOrigin)
-	if err != nil {
-		return nil, err
-	}
 	listener, err := net.Listen("tcp", "127.0.0.1:1455")
 	if err != nil {
 		if listener, err = net.Listen("tcp", "127.0.0.1:0"); err != nil {
@@ -148,7 +131,7 @@ func Begin(options Options) (*Attempt, error) {
 	}
 	landed := make(chan string, 1)
 	a := &Attempt{
-		Port: listener.Addr().(*net.TCPAddr).Port, Callback: landed, origin: origin,
+		Port: listener.Addr().(*net.TCPAddr).Port, Callback: landed,
 		state: random(24), nonce: random(24), verifier: random(48), previous: options.Previous,
 	}
 	a.redirect = fmt.Sprintf("http://127.0.0.1:%d/auth/callback", a.Port)
@@ -188,7 +171,7 @@ func Begin(options Options) (*Attempt, error) {
 			params.Set("login_hint", previous.Email)
 		}
 	}
-	a.URL = origin + "/api/accounts/authorize?" + params.Encode()
+	a.URL = issuer + "/api/accounts/authorize?" + params.Encode()
 	return a, nil
 }
 
@@ -235,14 +218,14 @@ func (a *Attempt) Finish(ctx context.Context, address string) (Account, error) {
 		return Account{}, errors.New("the sign-in came back for a different registration; try again")
 	}
 	a.used = true
-	granted, err := exchange(ctx, a.origin, url.Values{
+	granted, err := exchange(ctx, url.Values{
 		"grant_type": {"authorization_code"}, "client_id": {client}, "code": {q.Get("code")},
 		"code_verifier": {a.verifier}, "redirect_uri": {a.redirect}, "resource": {resource},
 	})
 	if err != nil {
 		return Account{}, err
 	}
-	subject, email, err := checkIDToken(ctx, a.origin, value(granted.IDToken), client, a.nonce)
+	subject, email, err := checkIDToken(ctx, value(granted.IDToken), client, a.nonce)
 	if err != nil {
 		return Account{}, err
 	}
@@ -337,8 +320,8 @@ func do(ctx context.Context, timeout time.Duration, method, address string, form
 func ok(status int) bool { return status >= 200 && status <= 299 }
 
 // exchange posts a grant to the token endpoint.
-func exchange(ctx context.Context, origin string, form url.Values) (tokens, error) {
-	status, data, err := do(ctx, 30*time.Second, http.MethodPost, origin+"/api/accounts/oauth/token", form, "")
+func exchange(ctx context.Context, form url.Values) (tokens, error) {
+	status, data, err := do(ctx, 30*time.Second, http.MethodPost, issuer+"/api/accounts/oauth/token", form, "")
 	if err != nil {
 		return tokens{}, err
 	}
@@ -374,7 +357,7 @@ func exchange(ctx context.Context, origin string, form url.Values) (tokens, erro
 // checkIDToken verifies the RS256 signature against the issuer's published
 // keys, then the issuer, audience, nonce and expiry. It returns the subject
 // and the email, if any.
-func checkIDToken(ctx context.Context, origin, jwt, client, nonce string) (subject, email string, err error) {
+func checkIDToken(ctx context.Context, jwt, client, nonce string) (subject, email string, err error) {
 	parts := strings.Split(jwt, ".")
 	if len(parts) != 3 {
 		return "", "", errors.New("OpenAI's answer had no ID token")
@@ -393,7 +376,7 @@ func checkIDToken(ctx context.Context, origin, jwt, client, nonce string) (subje
 	if header["alg"] != "RS256" {
 		return "", "", errors.New("the ID token isn't signed as expected")
 	}
-	status, data, err := do(ctx, 30*time.Second, http.MethodGet, origin+"/.well-known/jwks.json", nil, "")
+	status, data, err := do(ctx, 30*time.Second, http.MethodGet, issuer+"/.well-known/jwks.json", nil, "")
 	if err != nil {
 		return "", "", err
 	}
@@ -441,16 +424,12 @@ func checkGrant(account Account) error {
 
 // Refresh renews the access token. Call it under the caller's account lock
 // and persist the returned account before reusing it, because the refresh
-// token rotates. An empty testOrigin means OpenAI.
-func Refresh(ctx context.Context, account Account, testOrigin string) (Account, error) {
+// token rotates.
+func Refresh(ctx context.Context, account Account) (Account, error) {
 	if account.RefreshToken == "" {
 		return Account{}, errors.New("ChatGPT sign-in is required")
 	}
-	origin, err := authority(testOrigin)
-	if err != nil {
-		return Account{}, err
-	}
-	granted, err := exchange(ctx, origin, url.Values{
+	granted, err := exchange(ctx, url.Values{
 		"grant_type": {"refresh_token"}, "client_id": {account.ClientID},
 		"refresh_token": {account.RefreshToken}, "resource": {resource},
 	})
@@ -474,11 +453,7 @@ func Refresh(ctx context.Context, account Account, testOrigin string) (Account, 
 // Revoke revokes the rotating refresh token, retrying server errors twice.
 // It reports whether OpenAI confirmed. The caller should discard its stored
 // tokens either way.
-func Revoke(ctx context.Context, account Account, testOrigin string) bool {
-	origin, err := authority(testOrigin)
-	if err != nil {
-		return false
-	}
+func Revoke(ctx context.Context, account Account) bool {
 	if account.RefreshToken == "" {
 		return true
 	}
@@ -492,7 +467,7 @@ func Revoke(ctx context.Context, account Account, testOrigin string) bool {
 			}
 		}
 		attemptCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
-		status, _, err := do(attemptCtx, 0, http.MethodPost, origin+"/api/accounts/oauth/revoke", form, "")
+		status, _, err := do(attemptCtx, 0, http.MethodPost, issuer+"/api/accounts/oauth/revoke", form, "")
 		cancel()
 		if err == nil && ok(status) {
 			return true
@@ -508,16 +483,8 @@ func Revoke(ctx context.Context, account Account, testOrigin string) bool {
 type Model struct{ Slug, Name string }
 
 // Models lists the models visible to this account, in the service's order.
-// An empty testOrigin means OpenAI.
-func Models(ctx context.Context, accessToken, testOrigin string) ([]Model, error) {
-	base := "https://api.openai.com"
-	if testOrigin != "" {
-		var err error
-		if base, err = authority(testOrigin); err != nil {
-			return nil, err
-		}
-	}
-	status, data, err := do(ctx, 30*time.Second, http.MethodGet, base+"/v1/models", nil, accessToken)
+func Models(ctx context.Context, accessToken string) ([]Model, error) {
+	status, data, err := do(ctx, 30*time.Second, http.MethodGet, "https://api.openai.com/v1/models", nil, accessToken)
 	if err != nil {
 		return nil, err
 	}

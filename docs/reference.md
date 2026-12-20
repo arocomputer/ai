@@ -12,7 +12,9 @@ else has its own import.
 | `/chatgpt` | [ChatGPT sign-in](chatgpt.md) |
 | `/test` | [`script` a model's replies](testing.md) in your tests |
 
-See the
+Import a topic as a namespace, such as
+`import * as models from "@arocomputer/ai/models"`, so short names like
+`models.load` stay clear. See the
 [public exports](../ts/index.ts), [client options](../ts/client/connect.ts)
 and [turn types](../ts/turn.ts) for the TypeScript definitions. If you wrote
 code for 0.1, [move to the short names](migrate.md).
@@ -47,7 +49,7 @@ every turn. All other fields below are optional.
 | `instructions` | Instructions for this request, empty by default |
 | `tools` | List of tool names, descriptions and argument schemas, empty by default |
 | `choice` | [Allow, require or disable tools](tools.md#choose-a-tool) or select one by name |
-| `max` | Most tokens to generate, including thinking. ChatGPT plans reject it. |
+| `maxTokens` | Most tokens to generate, including thinking. ChatGPT plans reject it. |
 | `effort` | Reasoning level, passed to the provider unchanged. [Claude models before Opus 4.6](providers.md#set-the-effort-on-claude) don't accept one |
 | `session` | Conversation ID for gateway routing or caching |
 | `schema`, `strict` | Request a JSON Schema or validator schema and optionally require native support. The caller validates the reply. |
@@ -117,6 +119,8 @@ get a `Provider`. An `Endpoint` takes `url` and `key`, plus
 optional `app`, `limits`, `fetch` and `timeout: { first, idle }`. Pass `model`,
 `instructions`, `tools` and `messages` on every `generate` call at this level.
 These clients also accept `onText`, a synchronous callback for live text.
+`responses` takes a second argument with `reasoning`, `namespace` and
+`isolateNamedTool`, which adjust the request for a server.
 
 Use `retry` from the same import to [retry transient errors](limits.md#retry-a-transient-failure).
 Inspect `ProviderError`, `AnswerError` and `overflowed` when

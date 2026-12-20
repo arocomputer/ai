@@ -14,9 +14,10 @@ Short names, Claude effort levels and safer errors
 - **Breaking:** names are shorter, and you connect with `ai.Connect("openai/gpt-5", ai.Options{Key: key})`. [Update your code](docs/migrate.md). Saved messages still work.
 - The catalog, OpenRouter sign-in and OpenCode Go usage have [their own packages](docs/migrate.md#import-by-topic): `models`, `openrouter` and `opencode`.
 - `ai.Tool` replaces `ai.TypedTool`, so a turn and `ai.Decode` take the same tools.
+- ChatGPT sign-in no longer takes a test origin. `chatgpt.WithHTTPClient` covers it.
 - `client.Parse` replaces `ai.Structured`. Ai now needs Go 1.27.
 - `reply.Usage` is nil when the provider didn't report it.
-- `Connect` rejects a `Namespace` outside Responses, and ChatGPT plans reject `Max`. Ai used to ignore both.
+- `Connect` rejects a `Namespace` outside Responses, and ChatGPT plans reject `MaxTokens`. Ai used to ignore both.
 - Error messages no longer quote the provider. Its explanation, which can repeat your prompt, moved to `Detail`.
 - `Connect` names the valid providers when it doesn't recognize one, and asks for a key when a hosted provider has none.
 - Waits between retries vary, so clients that failed together don't all return together.
@@ -63,8 +64,9 @@ Short names, Claude effort levels and safer errors
 - **Breaking:** names are shorter, and you connect with `connect("openai/gpt-5", { key })`. [Update your code](docs/migrate.md). Saved messages still work.
 - The catalog, protocol clients, OpenRouter sign-in and OpenCode Go usage have [their own imports](docs/migrate.md#import-by-topic), such as `@arocomputer/ai/models`.
 - [`stream`](docs/stream.md) gives you plain text, and `await stream.reply` the completed reply. It replaces `onText` on a connected client. `onText` remains on the protocol clients.
+- ChatGPT sign-in accepts your own `fetch`, for example to control proxies. It replaces the test origin.
 - `reply.usage` is absent when the provider didn't report it.
-- `connect` rejects a `namespace` outside Responses, and ChatGPT plans reject `max`. Ai used to ignore both.
+- `connect` rejects a `namespace` outside Responses, and ChatGPT plans reject `maxTokens`. Ai used to ignore both.
 - Error messages no longer quote the provider. Its explanation, which can repeat your prompt, moved to `detail`.
 - `connect` names the valid providers when it doesn't recognize one, and asks for a key when you forget it. A missing key used to fail on the first request.
 - Waits between retries vary, so clients that failed together don't all return together.

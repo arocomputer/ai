@@ -67,8 +67,8 @@ func (c chatClient) Generate(ctx context.Context, req Request) (Reply, error) {
 	if req.Effort != "" {
 		body["reasoning_effort"] = req.Effort
 	}
-	if req.Max > 0 {
-		body["max_tokens"] = req.Max
+	if req.MaxTokens > 0 {
+		body["max_tokens"] = req.MaxTokens
 	}
 	if len(req.Tools) > 0 {
 		tools := make([]js.Object, len(req.Tools))

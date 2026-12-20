@@ -136,8 +136,8 @@ func send(ctx context.Context, endpoint Endpoint, path string, auth func(key str
 	if err := endpoint.Timeout.check(); err != nil {
 		return Reply{}, err
 	}
-	if req.Max < 0 {
-		return Reply{}, errors.New("ai: Max must not be negative")
+	if req.MaxTokens < 0 {
+		return Reply{}, errors.New("ai: MaxTokens must not be negative")
 	}
 	limits, err := endpoint.Limits.resolved()
 	if err != nil {

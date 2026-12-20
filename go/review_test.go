@@ -92,7 +92,7 @@ func TestARepliedChoiceIsEnforced(t *testing.T) {
 
 func TestAFarRetryAfterCannotOutlastTheRetryBudget(t *testing.T) {
 	requests := 0
-	provider, err := WithRetries(providerFunc(func(context.Context, Request) (Reply, error) {
+	provider, err := Retry(providerFunc(func(context.Context, Request) (Reply, error) {
 		requests++
 		wait := time.Duration(1<<63 - 1)
 		return Reply{}, &Error{Message: "busy", Status: 429, Wait: &wait}

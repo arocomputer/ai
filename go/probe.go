@@ -46,9 +46,10 @@ type ProbeResult struct {
 	Turns      int
 	Elapsed    time.Duration
 	First      time.Duration // Zero when no text arrived.
-	// UsageKnown is true when every turn reported the token counts summed here.
-	UsageKnown                bool
-	InputTokens, OutputTokens int64
+	// Input and Output count tokens across the check. UsageKnown is true when
+	// every turn reported them.
+	UsageKnown    bool
+	Input, Output int64
 }
 
 func marker() int {
@@ -199,7 +200,7 @@ func (c *Client) Probe(ctx context.Context, options ProbeOptions) (map[ProbeChec
 			result.Turns++
 			turn.Session = options.Session
 			if !c.plan {
-				turn.Max = 256
+				turn.MaxTokens = 256
 			}
 			reply, err := c.run(ctx, turn, func(delta string) {
 				if result.First == 0 {
@@ -212,8 +213,8 @@ func (c *Client) Probe(ctx context.Context, options ProbeOptions) (map[ProbeChec
 			if err == nil && reply.Usage == nil {
 				result.UsageKnown = false
 			} else if err == nil {
-				result.InputTokens += reply.Usage.Input
-				result.OutputTokens += reply.Usage.Output
+				result.Input += reply.Usage.Input
+				result.Output += reply.Usage.Output
 			}
 			return reply, err
 		}, options.Context)
@@ -230,7 +231,7 @@ func (c *Client) Probe(ctx context.Context, options ProbeOptions) (map[ProbeChec
 			result.HTTPStatus = failure.Status
 		}
 		if err != nil || !result.UsageKnown {
-			result.UsageKnown, result.InputTokens, result.OutputTokens = false, 0, 0
+			result.UsageKnown, result.Input, result.Output = false, 0, 0
 		}
 		if err := ctx.Err(); err != nil {
 			return nil, err

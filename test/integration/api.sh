@@ -1,5 +1,5 @@
 #!/bin/sh
-# Compare the installed entry points of two trusted tarballs using Node resolution.
+# Compare every entry point of two trusted tarballs using Node resolution.
 set -eu
 if [ "$#" -ne 2 ]; then
   echo "Usage: sh test/integration/api.sh released.tgz proposed.tgz" >&2
@@ -13,27 +13,36 @@ tar -xzf "$1" --strip-components=1 -C "$work/node_modules/released"
 tar -xzf "$2" --strip-components=1 -C "$work/node_modules/proposed"
 cd "$work"
 cat > compare.mts <<'TS'
-import * as old from "released"
-import * as next from "proposed"
-import * as auth from "released/chatgpt"
-import * as login from "proposed/chatgpt"
+import type * as old from "released"
+import type * as next from "proposed"
+import type * as oldModels from "released/models"
+import type * as nextModels from "proposed/models"
 import assert from "node:assert/strict"
 
-const client: typeof old = next
-const signIn: typeof auth = login
 type Accepts<T, U extends T> = U
-type Compatible = Accepts<
-  [next.Connection, next.Request, next.Endpoint, next.RetryPolicy, next.ToolSpec, next.Message,
-   next.Model, next.Catalog, next.Provider, next.Protocol, next.Key, next.Limits, next.Call,
-   next.Usage, next.Native, next.Diagnostics, next.Outcome, next.Response, login.Account, login.Attempt],
-  [old.Connection, old.Request, old.Endpoint, old.RetryPolicy, old.ToolSpec, old.Message,
-   old.Model, old.Catalog, old.Provider, old.Protocol, old.Key, old.Limits, old.Call,
-   old.Usage, old.Native, old.Diagnostics, old.Outcome, old.Response, auth.Account, auth.Attempt]
+// Every function a released caller imports must still accept the same use.
+type Functions = Accepts<
+  [typeof import("released"), typeof import("released/models"), typeof import("released/protocols"),
+   typeof import("released/openrouter"), typeof import("released/opencode"), typeof import("released/test"),
+   typeof import("released/chatgpt")],
+  [typeof import("proposed"), typeof import("proposed/models"), typeof import("proposed/protocols"),
+   typeof import("proposed/openrouter"), typeof import("proposed/opencode"), typeof import("proposed/test"),
+   typeof import("proposed/chatgpt")]
 >
+// Every value a released caller builds must still be accepted.
+type Inputs = Accepts<
+  [next.Options, next.Turn, next.Request, next.Endpoint, next.Tool, next.Message, next.Choice, next.Key,
+   next.Limits, nextModels.Requirements, nextModels.TokenNeed],
+  [old.Options, old.Turn, old.Request, old.Endpoint, old.Tool, old.Message, old.Choice, old.Key,
+   old.Limits, oldModels.Requirements, oldModels.TokenNeed]
+>
+export type Compatible = [Functions, Inputs]
 
-for (const [before, after] of [[old, client], [auth, signIn]]) {
-  assert.deepEqual(Object.keys(before).filter(name => !Object.hasOwn(after, name)), [])
-  console.log("Preserved", Object.keys(before).length, "runtime exports")
+for (const topic of ["", "/models", "/protocols", "/openrouter", "/opencode", "/test", "/chatgpt"]) {
+  const before = Object.keys(await import("released" + topic))
+  const after = await import("proposed" + topic)
+  assert.deepEqual(before.filter((name) => !Object.hasOwn(after, name)), [])
+  console.log("Preserved", before.length, "runtime exports in", topic || "/")
 }
 TS
 "$root/node_modules/.bin/tsc" --strict --noEmit --target esnext --module nodenext \

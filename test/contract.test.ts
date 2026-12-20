@@ -43,7 +43,7 @@ for (const { protocol, path, limit, events } of cases) {
       key: "",
       fetch: async (url, init) => {
         assert.equal(new URL(url).pathname, path)
-        assert.equal(JSON.parse(String(init.body))[limit], request.max)
+        assert.equal(JSON.parse(String(init.body))[limit], request.maxTokens)
         return stream(...frames)
       },
     })

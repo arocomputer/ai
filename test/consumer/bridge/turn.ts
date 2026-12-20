@@ -26,7 +26,7 @@ const client = connect(`openai/${model}`, {
 try {
   const reply = await client.generate({
     messages: [{ role: "user", text: prompt }],
-    max: 256,
+    maxTokens: 256,
     signal: AbortSignal.timeout(30_000),
   })
   if (reply.outcome !== "text" || !reply.text) throw new Error()

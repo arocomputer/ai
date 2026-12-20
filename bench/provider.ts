@@ -110,7 +110,7 @@ const ai = connect(`${provider}/${model}`, {
   },
 })
 const session = provider === "opencode-go" ? crypto.randomUUID() : undefined
-const base = { session, max: 256 }
+const base = { session, maxTokens: 256 }
 let step = "stream"
 let started = performance.now()
 

@@ -18,14 +18,14 @@ for this installation and a way to open the system browser. Pass the
 previous account when the same user signs in again.
 
 ```ts
-import { begin, type Account } from "@arocomputer/ai/chatgpt"
+import * as chatgpt from "@arocomputer/ai/chatgpt"
 
 export async function signIn(
   hostId: string,
   openBrowser: (url: string) => Promise<void>,
-  previous?: Account,
+  previous?: chatgpt.Account,
 ) {
-  const attempt = await begin({ app: "Preview", hostId, previous })
+  const attempt = await chatgpt.begin({ app: "Preview", hostId, previous })
   try {
     await openBrowser(attempt.url)
     const address = await attempt.callback
@@ -50,12 +50,12 @@ checks the user's selection and creates a client for the current token.
 
 ```ts
 import { connect } from "@arocomputer/ai"
-import { models, type Account } from "@arocomputer/ai/chatgpt"
+import * as chatgpt from "@arocomputer/ai/chatgpt"
 
-export async function forAccount(account: Account, model: string) {
+export async function forAccount(account: chatgpt.Account, model: string) {
   const key = account.access_token
   if (!key) throw new Error("Sign in to ChatGPT")
-  const available = await models(key)
+  const available = await chatgpt.models(key)
   if (!available.some((entry) => entry.slug === model))
     throw new Error("Choose a model available to this account")
   return connect(`chatgpt/${model}`, { key, namespace: "preview" })
@@ -63,7 +63,8 @@ export async function forAccount(account: Account, model: string) {
 ```
 
 Use an app-specific tool namespace. ChatGPT requires the public Responses
-endpoint and sets its own output limit, so leave out `max`. Keep tokens within the application that obtained them.
+endpoint and sets its own output limit, so leave out `maxTokens`.
+Keep tokens within the application that obtained them.
 
 ## Refresh and sign out
 

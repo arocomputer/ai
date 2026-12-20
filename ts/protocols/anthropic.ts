@@ -39,7 +39,7 @@ export function anthropic(endpoint: Endpoint): Provider {
       if (req.schema && !req.strict) system += `\n\nThe required schema:\n${JSON.stringify(describe(req.schema))}`
       const body: Record<string, unknown> = {
         model: req.model,
-        max_tokens: req.max ?? 32000,
+        max_tokens: req.maxTokens ?? 32000,
         stream: true,
         messages: encode(req.messages),
       }

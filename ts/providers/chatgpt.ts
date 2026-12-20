@@ -3,14 +3,10 @@
 import { createHash, createPublicKey, randomBytes, verify } from "node:crypto"
 import { createServer, type Server } from "node:http"
 import type { AddressInfo } from "node:net"
+import type { Endpoint } from "../turn.ts"
 
-function authority(testOrigin?: string): string {
-  if (!testOrigin) return issuer
-  const url = new URL(testOrigin)
-  if (url.origin !== testOrigin || url.protocol !== "http:" || url.hostname !== "127.0.0.1")
-    throw new Error("The test issuer must be a loopback origin")
-  return url.origin
-}
+/** Send requests through your own transport, for example to control proxies or test offline. */
+export type Transport = { fetch?: Endpoint["fetch"] }
 
 const issuer = "https://auth.openai.com"
 const scopes = "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct"
@@ -46,15 +42,11 @@ export type Attempt = {
 export class CallbackError extends Error {}
 
 /** Starts a sign-in: listens on a loopback port and builds the authorization address. */
-export async function begin(options: {
-  app: string
-  hostId: string
-  previous?: Account
-  testOrigin?: string
-}): Promise<Attempt> {
+export async function begin(
+  options: Transport & { app: string; hostId: string; previous?: Account },
+): Promise<Attempt> {
   const { app, hostId, previous } = options
   if (!app.trim() || !hostId.trim()) throw new Error("An application name and stable host ID are required")
-  const origin = authority(options.testOrigin)
   const state = b64(randomBytes(24))
   const nonce = b64(randomBytes(24))
   const verifier = b64(randomBytes(48))
@@ -85,7 +77,7 @@ export async function begin(options: {
     code_challenge: b64(createHash("sha256").update(verifier).digest()),
   })
   return {
-    url: `${origin}/api/accounts/authorize?${params}`,
+    url: `${issuer}/api/accounts/authorize?${params}`,
     port,
     callback,
     close: () => server.close(),
@@ -119,7 +111,7 @@ export async function begin(options: {
       if (previous && q.get("client_id") && q.get("client_id") !== previous.client_id)
         throw new Error("the sign-in came back for a different registration; try again")
       used = true
-      const tokens = await token(origin, {
+      const tokens = await token(options, {
         grant_type: "authorization_code",
         client_id: client,
         code,
@@ -127,7 +119,7 @@ export async function begin(options: {
         redirect_uri: redirect,
         resource: "https://api.openai.com/v1",
       })
-      const claims = await checkIdToken(origin, tokens.id_token, client, nonce)
+      const claims = await checkIdToken(options, tokens.id_token, client, nonce)
       if (previous && previous.subject !== claims.sub)
         throw new Error("that is a different ChatGPT account; sign out first to switch accounts")
       const a: Account = {
@@ -194,8 +186,9 @@ type Tokens = {
   scope?: string
 }
 
-async function token(origin: string, form: Record<string, string>): Promise<Tokens> {
-  const res = await fetch(`${origin}/api/accounts/oauth/token`, {
+async function token(transport: Transport, form: Record<string, string>): Promise<Tokens> {
+  const send = transport.fetch ?? fetch
+  const res = await send(`${issuer}/api/accounts/oauth/token`, {
     method: "POST",
     redirect: "error",
     headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -214,7 +207,7 @@ async function token(origin: string, form: Record<string, string>): Promise<Toke
 }
 
 async function checkIdToken(
-  origin: string,
+  transport: Transport,
   jwt: string | undefined,
   client: string,
   nonce: string,
@@ -225,8 +218,9 @@ async function checkIdToken(
   const header = JSON.parse(Buffer.from(head, "base64url").toString())
   const claims = JSON.parse(Buffer.from(payload, "base64url").toString())
   if (header.alg !== "RS256") throw new Error("the ID token isn't signed as expected")
+  const send = transport.fetch ?? fetch
   const { keys } = await (
-    await fetch(`${origin}/.well-known/jwks.json`, { redirect: "error", signal: AbortSignal.timeout(30_000) })
+    await send(`${issuer}/.well-known/jwks.json`, { redirect: "error", signal: AbortSignal.timeout(30_000) })
   ).json()
   const jwk = (keys as { kid?: string }[]).find((k) => k.kid === header.kid)
   if (!jwk) throw new Error("the ID token is signed with a key OpenAI doesn't publish")
@@ -255,9 +249,9 @@ function checkGrant(account: Account) {
 }
 
 /** Refresh under the caller's account lock and persist the returned rotation before reuse. */
-export async function refresh(account: Account, testOrigin?: string): Promise<Account> {
+export async function refresh(account: Account, transport: Transport = {}): Promise<Account> {
   if (!account.refresh_token) throw new Error("ChatGPT sign-in is required")
-  const tokens = await token(authority(testOrigin), {
+  const tokens = await token(transport, {
     grant_type: "refresh_token",
     client_id: account.client_id,
     refresh_token: account.refresh_token,
@@ -276,12 +270,12 @@ export async function refresh(account: Account, testOrigin?: string): Promise<Ac
 }
 
 /** Revoke a rotating token. Forget local tokens even when OpenAI cannot confirm revocation. */
-export async function revoke(a: Account, testOrigin?: string): Promise<boolean> {
-  const origin = authority(testOrigin)
+export async function revoke(a: Account, transport: Transport = {}): Promise<boolean> {
+  const send = transport.fetch ?? fetch
   let revoked = !a.refresh_token
   for (let attempt = 0; !revoked && attempt < 3; attempt++) {
     try {
-      const res = await fetch(`${origin}/api/accounts/oauth/revoke`, {
+      const res = await send(`${issuer}/api/accounts/oauth/revoke`, {
         method: "POST",
         redirect: "error",
         headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -303,10 +297,10 @@ export async function revoke(a: Account, testOrigin?: string): Promise<boolean> 
 /** Visible models for this specific account, in the order the service provides. */
 export async function models(
   accessToken: string,
-  testOrigin?: string,
+  transport: Transport = {},
 ): Promise<{ slug: string; name: string }[]> {
-  const base = testOrigin ? authority(testOrigin) : "https://api.openai.com"
-  const res = await fetch(`${base}/v1/models`, {
+  const send = transport.fetch ?? fetch
+  const res = await send("https://api.openai.com/v1/models", {
     headers: { authorization: `Bearer ${accessToken}` },
     redirect: "error",
     signal: AbortSignal.timeout(30_000),

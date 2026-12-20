@@ -1,7 +1,7 @@
 {
   "request": {
     "model": "fixture",
-    "max": 128,
+    "maxTokens": 128,
     "messages": [{"role":"user","text":"Say hello, then look up item 7."}],
     "tools": [{
       "name":"lookup",

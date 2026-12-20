@@ -23,10 +23,10 @@ type retrying struct {
 	policy   RetryPolicy
 }
 
-// WithRetries wraps a provider for callers that can replay an entire turn. It
+// Retry wraps a provider for callers that can replay an entire turn. It
 // honors Retry-After within the budget and never retries once text has
 // reached OnText.
-func WithRetries(provider Provider, policy RetryPolicy) (Provider, error) {
+func Retry(provider Provider, policy RetryPolicy) (Provider, error) {
 	if policy.Budget < 0 || policy.Slow < 0 || policy.Attempts < 0 {
 		return nil, errors.New("ai: invalid retry policy")
 	}

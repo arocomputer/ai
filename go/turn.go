@@ -180,9 +180,9 @@ type Turn struct {
 	Schema json.RawMessage
 	// Strict requires native schema support for Schema.
 	Strict bool
-	// Max is the most tokens to generate, including thinking. Zero leaves it to
+	// MaxTokens is the most tokens to generate, including thinking. Zero leaves it to
 	// the provider. ChatGPT plans set their own and reject this.
-	Max int
+	MaxTokens int
 	// Session is a stable conversation ID that gateways use to route and cache.
 	Session string
 	OnRetry func(RetryEvent) `json:"-"`
@@ -243,7 +243,7 @@ func (t Timeout) bound(ctx context.Context) (context.Context, context.CancelFunc
 	return context.WithTimeout(ctx, t.Total)
 }
 
-// Provider generates one model turn. Implementations retry nothing; see WithRetries.
+// Provider generates one model turn. Implementations retry nothing; see Retry.
 type Provider interface {
 	Generate(ctx context.Context, req Request) (Reply, error)
 }

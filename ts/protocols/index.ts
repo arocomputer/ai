@@ -2,4 +2,4 @@
 export { retry, type RetryPolicy } from "../client/retry.ts"
 export { anthropic } from "./anthropic.ts"
 export { chat } from "./chat.ts"
-export { responses } from "./responses.ts"
+export { responses, type ResponsesOptions } from "./responses.ts"

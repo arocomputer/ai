@@ -107,7 +107,7 @@ func Connect(id string, options Options) (*Client, error) {
 		runner = Chat(endpoint)
 	}
 	if options.Retries > 0 {
-		if runner, err = WithRetries(runner, RetryPolicy{Attempts: options.Retries + 1}); err != nil {
+		if runner, err = Retry(runner, RetryPolicy{Attempts: options.Retries + 1}); err != nil {
 			return nil, err
 		}
 	}

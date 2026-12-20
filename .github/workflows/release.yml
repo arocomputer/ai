@@ -236,7 +236,7 @@ jobs:
           mkdir app && cd app
           printf '%s\n' '{"private":true,"type":"module"}' > package.json
           npm install --no-audit --no-fund "@arocomputer/ai@${TAG#ts/v}"
-          node -e 'import("@arocomputer/ai").then(() => import("@arocomputer/ai/chatgpt"))'
+          node -e 'Promise.all(["", "/models", "/protocols", "/openrouter", "/opencode", "/test", "/chatgpt"].map((topic) => import("@arocomputer/ai" + topic)))'
           test "$(node -p 'JSON.parse(require("fs").readFileSync("node_modules/@arocomputer/ai/package.json")).version')" = "${TAG#ts/v}"
 
   # The Go release: its tag must be one dev stands behind, and the client must pass its checks there.
@@ -315,7 +315,7 @@ jobs:
           mkdir app && cd app
           go mod init example.org/app
           go get "aro.computer/ai@${TAG#go/}"
-          go build aro.computer/ai aro.computer/ai/chatgpt aro.computer/ai/credentials
+          go build aro.computer/ai/...
           test "$(go list -m -f '{{.Version}}' aro.computer/ai)" = "${TAG#go/}"
 
   # Turns that comment into where to get the release, or what failed.

@@ -82,16 +82,16 @@ They do not publish or update package pins.
 ```sh
 work=$(mktemp -d)
 mkdir "$work/released" "$work/proposed"
-npm pack @arocomputer/ai@0.1.0 --ignore-scripts --pack-destination "$work/released"
+npm pack @arocomputer/ai@latest --ignore-scripts --pack-destination "$work/released"
 npm pack --pack-destination "$work/proposed"
 sh test/integration/api.sh "$work/released/"*.tgz "$work/proposed/"*.tgz
 sh test/integration/apps.sh "$work/proposed/"*.tgz ../ask ../diffuse
 ```
 
-[api.sh](../test/integration/api.sh) checks runtime exports, assignability
-of the public functions and the input types used by 0.1.0. Extend its
-type list when adopting a new baseline. Type compatibility alone cannot
-prove identical behavior.
+[api.sh](../test/integration/api.sh) checks the runtime exports of every entry
+point, assignability of the public functions and the main input types. It needs a
+released package with the current names, so it can't compare against 0.1.1 or
+earlier. Type compatibility alone cannot prove identical behavior.
 
 [apps.sh](../test/integration/apps.sh) reads the local `origin/HEAD`
 reference of each trusted repository. Fetch those refs first. The script

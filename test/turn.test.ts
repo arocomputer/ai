@@ -30,7 +30,7 @@ test("invalid output budgets fail before requesting credentials", async () => {
     fetch: async () => assert.fail("sent a request"),
   })
   for (const max of [0, -1, 0.5, Number.NaN])
-    await assert.rejects(client.generate({ ...input, max }), /max/)
+    await assert.rejects(client.generate({ ...input, maxTokens: max }), /maxTokens/)
 })
 
 test("Chat Completions joins tool fragments and streams UTF-8 text", async () => {
