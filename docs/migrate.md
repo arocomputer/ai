@@ -44,9 +44,9 @@ Go 1.27.
 | `inputTokens`, `outputTokens` in a probe | `input`, `output` | `InputTokens`, `OutputTokens` | `Input`, `Output` |
 | `cacheRead` in a cost | `cached` | `CacheRead` | `Cached` |
 
-In stats and probe results, `requestBytes`, `responseBytes`, `elapsedMs`, `firstTextMs` and
+In the stats, `requestBytes`, `responseBytes`, `elapsedMs`, `firstTextMs` and
 `tokensPerSecond` are now `sent`, `received`, `elapsed`, `firstText` and `speed`.
-Go follows the same pattern.
+Go follows the same pattern. Probe results also use `elapsed` and `firstText`.
 
 ## Import by topic
 

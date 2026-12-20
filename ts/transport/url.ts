@@ -6,7 +6,8 @@ import type { Key } from "../turn.ts"
  */
 export function trustedURL(root: string, path: string, key: Key) {
   const url = root.replace(/\/+$/, "") + path
-  const target = URL.parse(root) && URL.parse(url)
+  // URL.parse skips an empty host and takes the next part of the path instead.
+  const target = /^\s*https?:\/\/[^\s/\\?#]/i.test(root) ? URL.parse(url) : null
   if (!target) throw new TypeError("Invalid base URL")
   const local =
     ["localhost", "[::1]"].includes(target.hostname) || /^127\.\d+\.\d+\.\d+$/.test(target.hostname)

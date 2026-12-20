@@ -439,6 +439,20 @@
     "rejected":true
   },
   {
+    "name":"API root whose path would become the host",
+    "connect":"custom/fixture",
+    "options":{"key":"k","baseURL":"https:///example.invalid/v1","protocol":"chat"},
+    "turn":{"messages":[{"role":"user","text":"Look it up"}]},
+    "rejected":true
+  },
+  {
+    "name":"API root with a port and no host name",
+    "connect":"custom/fixture",
+    "options":{"key":"k","baseURL":"https://:8443/v1","protocol":"chat"},
+    "turn":{"messages":[{"role":"user","text":"Look it up"}]},
+    "rejected":true
+  },
+  {
     "name":"responses in a plan namespace",
     "connect":"chatgpt/fixture",
     "options":{"key":"k","namespace":"demo"},

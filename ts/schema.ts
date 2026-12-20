@@ -45,7 +45,7 @@ export function describe(schema: object, strict = false, rejects?: Rejects): obj
 
 /** Forbid extra fields, prefer anyOf to oneOf and turn rejected keywords into a description. */
 function adapt(node: Record<string, unknown>, rejects: Rejects = () => false, close = true): Record<string, unknown> {
-  const visit = (value: unknown, close = true) => (isObject(value) ? adapt(value, rejects, close) : value)
+  const visit = (value: unknown, open = !close) => (isObject(value) ? adapt(value, rejects, !open) : value)
   const { oneOf, ...rest } = node
   const out: Record<string, unknown> = oneOf && !rest.anyOf ? { ...rest, anyOf: oneOf } : { ...node }
   for (const key of ["properties", "$defs"]) {
@@ -53,10 +53,10 @@ function adapt(node: Record<string, unknown>, rejects: Rejects = () => false, cl
     if (isObject(fields))
       out[key] = Object.fromEntries(Object.entries(fields).map(([name, field]) => [name, visit(field)]))
   }
-  // Closing each part of an intersection would leave no value that satisfies them all.
+  // Closing any object inside an intersection could forbid a field that another part requires.
   for (const key of ["anyOf", "oneOf", "allOf", "prefixItems"]) {
     const list = out[key]
-    if (Array.isArray(list)) out[key] = list.map((part) => visit(part, key === "prefixItems" || (close && key !== "allOf")))
+    if (Array.isArray(list)) out[key] = list.map((part) => visit(part, !close || key === "allOf"))
   }
   if (out.items) out.items = visit(out.items)
   if (close && out.properties && out.additionalProperties === undefined) out.additionalProperties = false
