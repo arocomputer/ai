@@ -27,10 +27,10 @@ deadline. To support a Cancel button, pass an `AbortController`'s signal
 and call `controller.abort()` when the user cancels. Combine signals with
 `AbortSignal.any` when either event should stop the request.
 
-Set `max` to a positive integer to limit the tokens a reply can use.
+Set `maxTokens` to a positive integer to limit the tokens a reply can use.
 Chat Completions and Messages send `max_tokens`. On Claude it covers thinking
 as well as the answer, so leave room for both. Responses sends `max_output_tokens`.
-ChatGPT plans set their own limit, so Ai rejects `max` there. Enforce hard
+ChatGPT plans set their own limit, so Ai rejects `maxTokens` there. Enforce hard
 spending limits in your application.
 
 ## Bound the data

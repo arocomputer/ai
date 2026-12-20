@@ -26,7 +26,7 @@ export function chat(endpoint: Endpoint): Provider {
         stream_options: { include_usage: true },
       }
       if (req.effort) body.reasoning_effort = req.effort
-      if (req.max) body.max_tokens = req.max
+      if (req.maxTokens) body.max_tokens = req.maxTokens
       if (req.tools.length)
         body.tools = req.tools.map((t) => ({
           type: "function",

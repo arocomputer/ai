@@ -24,6 +24,11 @@ Your app keeps the conversation and decides which tools can run.
 
 **Bun, Node.js 24+ and Go 1.27+** · **Zero runtime dependencies** · **Apache 2.0**
 
+> [!IMPORTANT]
+> **Ai is pre-1.0 and its API is still changing.** Any release can include
+> breaking changes. Pin an exact version, and read the
+> [changelog](CHANGELOG.md) before you upgrade.
+
 ## Get started
 
 ```sh

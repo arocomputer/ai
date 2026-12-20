@@ -24,7 +24,7 @@ endpoint for the selected protocol.
 
 ```ts
 import { connect, user } from "@arocomputer/ai"
-import { usage } from "@arocomputer/ai/opencode"
+import * as opencode from "@arocomputer/ai/opencode"
 
 const key = process.env.OPENCODE_API_KEY
 if (!key) throw new Error("Set OPENCODE_API_KEY or supply a credential function")
@@ -34,7 +34,7 @@ const ai = connect(`opencode-go/${process.env.MODEL}`, {
   timeout: 30_000,
 })
 
-const { rolling, weekly, monthly } = await usage(key)
+const { rolling, weekly, monthly } = await opencode.usage(key)
 if ([rolling, weekly, monthly].some(m => m.status === "rate-limited"))
   throw new Error("Check Go usage before continuing")
 
@@ -49,7 +49,7 @@ if (reply.outcome === "text") console.log(reply.text)
 ## Reuse a saved key
 
 Supply the same [credential function](providers.md#renew-a-credential)
-to `connect` and `usage`. Ai calls it with `false` for the first
+to `connect` and `opencode.usage`. Ai calls it with `false` for the first
 attempt and once with `true` after a 401. Your application decides where
 to read the key and how to rotate it. An empty or malformed Go key fails
 before Ai sends the prompt.
@@ -108,13 +108,13 @@ For a browser callback, create one attempt per user session. Open
 
 ```ts
 import { connect } from "@arocomputer/ai"
-import { begin } from "@arocomputer/ai/openrouter"
+import * as openrouter from "@arocomputer/ai/openrouter"
 
 export async function authorize(
   redirect: (url: string) => Promise<string>,
   model: string,
 ) {
-  const attempt = begin({
+  const attempt = openrouter.begin({
     callbackURL: "https://example.com/auth/openrouter",
     label: "Preview",
   })

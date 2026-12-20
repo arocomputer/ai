@@ -1,6 +1,7 @@
 package chatgpt
 
 import (
+	"context"
 	"crypto"
 	"crypto/rand"
 	"crypto/rsa"
@@ -104,10 +105,28 @@ func newIssuer(t *testing.T) *fakeIssuer {
 	return f
 }
 
+// serveOpenAI sends requests for OpenAI's fixed addresses to a loopback server
+// and refuses any other destination.
+func serveOpenAI(target string) roundTrip {
+	return func(r *http.Request) (*http.Response, error) {
+		if r.URL.Scheme != "https" || r.URL.Host != "auth.openai.com" && r.URL.Host != "api.openai.com" {
+			return nil, errors.New("unexpected destination " + r.URL.String())
+		}
+		r = r.Clone(r.Context())
+		r.URL.Scheme, r.URL.Host = "http", strings.TrimPrefix(target, "http://")
+		return http.DefaultTransport.RoundTrip(r)
+	}
+}
+
+// context carries a client whose OpenAI is this issuer.
+func (f *fakeIssuer) context(t *testing.T) context.Context {
+	return WithHTTPClient(t.Context(), &http.Client{Transport: serveOpenAI(f.URL)})
+}
+
 // start begins an attempt against the issuer and prepares a valid ID token for it.
 func (f *fakeIssuer) start(t *testing.T, previous *Account) (*Attempt, string) {
 	t.Helper()
-	attempt, err := Begin(Options{App: "Reader", HostID: "test-host", Previous: previous, TestOrigin: f.URL})
+	attempt, err := Begin(Options{App: "Reader", HostID: "test-host", Previous: previous})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +144,7 @@ func TestSignInFromTheBrowserCallbackToAnAccount(t *testing.T) {
 	attempt, address := f.start(t, nil)
 	link, _ := url.Parse(attempt.URL)
 	query := link.Query()
-	if !strings.HasPrefix(attempt.URL, f.URL+"/api/accounts/authorize?") || query.Get("agent_name_hint") != "Reader" ||
+	if !strings.HasPrefix(attempt.URL, issuer+"/api/accounts/authorize?") || query.Get("agent_name_hint") != "Reader" ||
 		query.Get("client_id") != dynamic || query.Get("ext_agent_host_id") != "test-host" || query.Get("code_challenge_method") != "S256" ||
 		query.Get("redirect_uri") != attempt.redirect || query.Get("scope") != scopes {
 		t.Fatal(attempt.URL)
@@ -146,7 +165,7 @@ func TestSignInFromTheBrowserCallbackToAnAccount(t *testing.T) {
 
 	var correctable *CallbackError
 	for _, bad := range []string{"?state=unrelated&code=bad", "https://auth.openai.com/log-in", "nothing", attempt.redirect + "?state=" + query.Get("state")} {
-		if _, err := attempt.Finish(t.Context(), bad); !errors.As(err, &correctable) {
+		if _, err := attempt.Finish(f.context(t), bad); !errors.As(err, &correctable) {
 			t.Fatal(bad, err)
 		}
 	}
@@ -154,7 +173,7 @@ func TestSignInFromTheBrowserCallbackToAnAccount(t *testing.T) {
 		t.Fatal("a rejected callback reached the token endpoint")
 	}
 	before := time.Now().UnixMilli()
-	account, err := attempt.Finish(t.Context(), landed[:20]+" \n"+landed[20:])
+	account, err := attempt.Finish(f.context(t), landed[:20]+" \n"+landed[20:])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +188,7 @@ func TestSignInFromTheBrowserCallbackToAnAccount(t *testing.T) {
 		form.Get("redirect_uri") != attempt.redirect || b64(sum[:]) != query.Get("code_challenge") || strings.Contains(attempt.URL, form.Get("code_verifier")) {
 		t.Fatal(form)
 	}
-	if _, err := attempt.Finish(t.Context(), landed); !errors.As(err, &correctable) || len(f.forms) != 1 {
+	if _, err := attempt.Finish(f.context(t), landed); !errors.As(err, &correctable) || len(f.forms) != 1 {
 		t.Fatal("an attempt exchanged a second code", err)
 	}
 	stored, _ := json.Marshal(account)
@@ -200,7 +219,7 @@ func TestFinishRejectsAnIDTokenThatDoesNotCheckOut(t *testing.T) {
 		f := newIssuer(t)
 		attempt, address := f.start(t, nil)
 		spoil(f)
-		if account, err := attempt.Finish(t.Context(), address); err == nil {
+		if account, err := attempt.Finish(f.context(t), address); err == nil {
 			t.Errorf("%s: signed in as %+v", name, account)
 		}
 		attempt.Close()
@@ -208,7 +227,7 @@ func TestFinishRejectsAnIDTokenThatDoesNotCheckOut(t *testing.T) {
 	f := newIssuer(t)
 	attempt, address := f.start(t, nil)
 	f.claims["aud"] = []string{"other", "client-1"}
-	if _, err := attempt.Finish(t.Context(), address); err != nil {
+	if _, err := attempt.Finish(f.context(t), address); err != nil {
 		t.Fatal("an audience list naming the client must pass:", err)
 	}
 }
@@ -224,7 +243,7 @@ func TestFinishReportsDeclinedUnregisteredAndSwitchedAccounts(t *testing.T) {
 		state + "&code=demo":                                      "didn't register",
 		state + "&code=demo&client_id=" + dynamic:                 "didn't register",
 	} {
-		if _, err := attempt.Finish(t.Context(), address); err == nil || !strings.Contains(err.Error(), want) || errors.As(err, &correctable) {
+		if _, err := attempt.Finish(f.context(t), address); err == nil || !strings.Contains(err.Error(), want) || errors.As(err, &correctable) {
 			t.Error(address, err)
 		}
 	}
@@ -236,11 +255,11 @@ func TestFinishReportsDeclinedUnregisteredAndSwitchedAccounts(t *testing.T) {
 	if query.Get("client_id") != "client-1" || query.Has("agent_name_hint") || query.Get("id_token_hint") != "old" || query.Get("login_hint") != "user@example.invalid" {
 		t.Fatal(attempt.URL)
 	}
-	if _, err := attempt.Finish(t.Context(), strings.Replace(address, "client-1", "client-2", 1)); err == nil || !strings.Contains(err.Error(), "different registration") {
+	if _, err := attempt.Finish(f.context(t), strings.Replace(address, "client-1", "client-2", 1)); err == nil || !strings.Contains(err.Error(), "different registration") {
 		t.Fatal(err)
 	}
 	f.claims["sub"] = "user-2"
-	if _, err := attempt.Finish(t.Context(), address); err == nil || !strings.Contains(err.Error(), "different ChatGPT account") {
+	if _, err := attempt.Finish(f.context(t), address); err == nil || !strings.Contains(err.Error(), "different ChatGPT account") {
 		t.Fatal(err)
 	}
 }
@@ -249,7 +268,7 @@ func TestRefreshRotatesTokensAndReportsRefusals(t *testing.T) {
 	f := newIssuer(t)
 	account := Account{ClientID: "client-1", Subject: "user-1", RefreshToken: "refresh-0", IDToken: "old", Scopes: strings.Fields(scopes)}
 	f.answer = map[string]any{"access_token": "access-2"}
-	next, err := Refresh(t.Context(), account, f.URL)
+	next, err := Refresh(f.context(t), account)
 	if err != nil || next.AccessToken != "access-2" || next.RefreshToken != "refresh-0" || next.IDToken != "old" || len(next.Scopes) != 6 || next.ExpiresAt <= time.Now().UnixMilli() {
 		t.Fatalf("%+v %v", next, err)
 	}
@@ -257,44 +276,39 @@ func TestRefreshRotatesTokensAndReportsRefusals(t *testing.T) {
 		t.Fatal(form)
 	}
 	f.answer = map[string]any{"access_token": "access-2", "refresh_token": "refresh-2", "id_token": "new"}
-	if next, err = Refresh(t.Context(), account, f.URL); err != nil || next.RefreshToken != "refresh-2" || next.IDToken != "new" {
+	if next, err = Refresh(f.context(t), account); err != nil || next.RefreshToken != "refresh-2" || next.IDToken != "new" {
 		t.Fatalf("a rotated refresh token must replace the stored one: %+v %v", next, err)
 	}
 	f.answer = map[string]any{"access_token": "access-2", "refresh_token": ""}
-	if _, err = Refresh(t.Context(), account, f.URL); err == nil || !strings.Contains(err.Error(), "not granted") {
+	if _, err = Refresh(f.context(t), account); err == nil || !strings.Contains(err.Error(), "not granted") {
 		t.Fatal("an emptied refresh token must not fall back to the old one:", err)
 	}
 	f.answer = map[string]any{"access_token": "access-3", "refresh_token": "refresh-3", "scope": "openid"}
-	if _, err = Refresh(t.Context(), account, f.URL); err == nil || !strings.Contains(err.Error(), "not granted") {
+	if _, err = Refresh(f.context(t), account); err == nil || !strings.Contains(err.Error(), "not granted") {
 		t.Fatal(err)
 	}
 	f.status, f.answer = 400, map[string]any{"error": "invalid_grant", "error_description": "Token was revoked"}
 	var refusal *Error
-	if _, err = Refresh(t.Context(), account, f.URL); !errors.As(err, &refusal) || refusal.Code != "invalid_grant" || refusal.Message != "OpenAI refused the renewal: Token was revoked" {
+	if _, err = Refresh(f.context(t), account); !errors.As(err, &refusal) || refusal.Code != "invalid_grant" || refusal.Message != "OpenAI refused the renewal: Token was revoked" {
 		t.Fatal(err)
 	}
-	if _, err = Refresh(t.Context(), Account{ClientID: "client-1"}, f.URL); err == nil || len(f.forms) != 5 {
+	if _, err = Refresh(f.context(t), Account{ClientID: "client-1"}); err == nil || len(f.forms) != 5 {
 		t.Fatal("a refresh without a token reached the issuer", err)
-	}
-	for _, origin := range []string{"https://127.0.0.1", "http://example.invalid", f.URL + "/"} {
-		if _, err = Refresh(t.Context(), account, origin); err == nil || len(f.forms) != 5 {
-			t.Fatal("accepted test issuer", origin)
-		}
 	}
 }
 
 func TestRevokeRetriesServerErrorsOnly(t *testing.T) {
 	f := newIssuer(t)
 	account := Account{ClientID: "client-1", RefreshToken: "refresh-1"}
-	if !Revoke(t.Context(), Account{ClientID: "client-1"}, f.URL) || len(f.forms) != 0 {
+	if !Revoke(f.context(t), Account{ClientID: "client-1"}) || len(f.forms) != 0 {
 		t.Fatal("an account without a refresh token has nothing to revoke")
 	}
 	f.revokes = []int{400}
-	if Revoke(t.Context(), account, f.URL) || len(f.forms) != 1 {
+	if Revoke(f.context(t), account) || len(f.forms) != 1 {
 		t.Fatal("a client error must not be retried", len(f.forms))
 	}
 	f.revokes = []int{503}
-	if !Revoke(t.Context(), account, f.URL) || len(f.forms) != 3 {
+	if !Revoke(f.context(t), account) || len(f.forms) != 3 {
 		t.Fatal("a server error must be retried", len(f.forms))
 	}
 	if form := f.forms[2]; form.Get("token") != "refresh-1" || form.Get("token_type_hint") != "refresh_token" || form.Get("client_id") != "client-1" {
@@ -304,17 +318,17 @@ func TestRevokeRetriesServerErrorsOnly(t *testing.T) {
 
 func TestModelsListsOnlyVisibleModelsInOrder(t *testing.T) {
 	f := newIssuer(t)
-	models, err := Models(t.Context(), "access-1", f.URL)
+	models, err := Models(f.context(t), "access-1")
 	if err != nil || len(models) != 2 || models[0] != (Model{"a", "Model A"}) || models[1] != (Model{"b", "b"}) {
 		t.Fatal(models, err)
 	}
-	if _, err = Models(t.Context(), "stale", f.URL); err == nil || err.Error() != "HTTP 401" {
+	if _, err = Models(f.context(t), "stale"); err == nil || err.Error() != "HTTP 401" {
 		t.Fatal(err)
 	}
 }
 
 func TestBeginNeedsAnAppNameAndHostID(t *testing.T) {
-	for _, options := range []Options{{App: " ", HostID: "h"}, {App: "Reader"}, {App: "Reader", HostID: "h", TestOrigin: "http://example.invalid"}} {
+	for _, options := range []Options{{App: " ", HostID: "h"}, {App: "Reader"}} {
 		if attempt, err := Begin(options); err == nil {
 			attempt.Close()
 			t.Errorf("accepted %+v", options)
@@ -327,7 +341,7 @@ func TestEveryRequestUsesTheContextClientWithoutFollowingRedirects(t *testing.T)
 	var paths []string
 	client := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
 		paths = append(paths, r.URL.Path)
-		return http.DefaultTransport.RoundTrip(r)
+		return serveOpenAI(f.URL).RoundTrip(r)
 	})}
 	ctx := WithHTTPClient(t.Context(), client)
 	attempt, address := f.start(t, nil)
@@ -335,13 +349,13 @@ func TestEveryRequestUsesTheContextClientWithoutFollowingRedirects(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = Models(ctx, account.AccessToken, f.URL); err != nil {
+	if _, err = Models(ctx, account.AccessToken); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = Refresh(ctx, account, f.URL); err != nil {
+	if _, err = Refresh(ctx, account); err != nil {
 		t.Fatal(err)
 	}
-	if !Revoke(ctx, account, f.URL) {
+	if !Revoke(ctx, account) {
 		t.Fatal("not revoked")
 	}
 	want := "/api/accounts/oauth/token /.well-known/jwks.json /v1/models /api/accounts/oauth/token /api/accounts/oauth/revoke"
@@ -355,8 +369,9 @@ func TestEveryRequestUsesTheContextClientWithoutFollowingRedirects(t *testing.T)
 		http.Redirect(w, r, "/elsewhere", http.StatusTemporaryRedirect)
 	}))
 	defer redirect.Close()
+	client.Transport = serveOpenAI(redirect.URL)
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return nil }
-	if _, err = Refresh(ctx, account, redirect.URL); err == nil || followed {
+	if _, err = Refresh(ctx, account); err == nil || followed {
 		t.Fatal("followed a redirect with a refresh token", err)
 	}
 }

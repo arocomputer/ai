@@ -21,7 +21,7 @@ try {
       const stream = ai.stream({
         messages: [...history, question],
         signal: stop.signal,
-        max: 256,
+        maxTokens: 256,
         instructions: "Answer concisely. Ask for clarification if you lack context.",
       })
       for await (const delta of stream) process.stdout.write(delta)

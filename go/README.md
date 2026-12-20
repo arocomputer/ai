@@ -5,15 +5,19 @@ The Go and [TypeScript clients](../README.md) follow the same
 [turn contract](../fixtures/README.md) for Responses, Chat Completions and
 Anthropic Messages.
 
+> [!IMPORTANT]
+> **Ai is pre-1.0 and its API is still changing.** Any release can include
+> breaking changes. Pin an exact version, and read the
+> [changelog](../CHANGELOG.md) before you upgrade.
+
 ## Try a local model
 
 Start a [llama.cpp server](../docs/providers.md#local-servers) with the alias
-`local`. In a separate Go 1.27 or newer project, add the module. Until the
-first Go release is tagged, install it from `dev`.
+`local`. In a separate Go 1.27 or newer project, add the module.
 
 ```sh
 go mod init example.org/demo
-go get aro.computer/ai@dev
+go get aro.computer/ai
 ```
 
 Save this as `main.go` and run `go run .`.
@@ -37,7 +41,7 @@ func main() {
     if err != nil {
         log.Fatal(err)
     }
-    turn := ai.Turn{Messages: []ai.Message{ai.User("What is a mutex?")}, Max: 256}
+    turn := ai.Turn{Messages: []ai.Message{ai.User("What is a mutex?")}, MaxTokens: 256}
     for event, err := range client.Stream(ctx, turn) {
         if err != nil {
             log.Fatal(err)

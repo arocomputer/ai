@@ -46,7 +46,7 @@ can add requests. Hosted providers can charge for them.
 Each check starts with fresh messages and a generated number. Tool checks
 require a function call and test the model's choice of tool and arguments.
 A valid JSON reply alone can't prove that the server enforced the schema.
-Context padding counts words. Check `inputTokens` for the token count
+Context padding counts words. Check `input` for the token count
 the server reported.
 
 ## Read the result

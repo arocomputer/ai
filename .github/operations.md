@@ -78,7 +78,7 @@ The two clients release on their own. Each has its own version, its own tag
    then publishes the same file to npm by trusted publishing, under `next` for
    a pre-release (`vX.Y.Z-rc.1`). No npm token is stored, npm adds provenance,
    and the job checks that npm serves the same bytes. **install** then installs
-   the version from npm on Linux and macOS and imports both entry points.
+   the version from npm on Linux and macOS and imports every entry point.
 4. **For a `go/` tag**, **verify-go** checks the tag and runs the Go client's
    checks. **publish-go** publishes a GitHub release with the changelog notes
    and no files. **install-go** fetches the version as `aro.computer/ai` and

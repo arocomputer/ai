@@ -224,7 +224,7 @@ func TestRetryWaitsAreBounded(t *testing.T) {
 		t.Fatal(requests, err)
 	}
 	// A wait longer than the budget fails at once instead of sleeping.
-	slow, err := WithRetries(Responses(Endpoint{URL: "https://example.invalid/v1", HTTPClient: &http.Client{Transport: fixture.RoundTrip(func(*http.Request) (*http.Response, error) {
+	slow, err := Retry(Responses(Endpoint{URL: "https://example.invalid/v1", HTTPClient: &http.Client{Transport: fixture.RoundTrip(func(*http.Request) (*http.Response, error) {
 		return fixture.Reply(429, "", map[string]string{"retry-after": "3600"}), nil
 	})}}, ResponsesOptions{}), RetryPolicy{})
 	if err != nil {

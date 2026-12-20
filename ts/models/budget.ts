@@ -8,7 +8,7 @@ export type TokenLimits = Pick<Model, "context" | "input" | "output">
 export type TokenNeed = {
   /** Prompt tokens counted by the caller. Omit when the count is unknown. */
   input?: number
-  /** Reply tokens to request, matching Request.max. Defaults to zero. */
+  /** Reply tokens to request, matching Request.maxTokens. Defaults to zero. */
   output?: number
   /** Context tokens to keep free, for example for a follow-up turn. Defaults to zero. */
   reserve?: number

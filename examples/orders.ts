@@ -21,7 +21,7 @@ const first = await ai.generate({
   messages,
   tools: [lookup],
   choice: { name: lookup.name },
-  max: 128,
+  maxTokens: 128,
   instructions: "Call lookup_order for this order. Never guess a status.",
 })
 if (first.outcome !== "tools" || first.calls.length !== 1)
@@ -35,7 +35,7 @@ console.log(id, status)
 const { value } = await ai.parse({
   messages,
   instructions: "Choose a relevant follow-up question for the customer based on the order lookup result.",
-  max: 80,
+  maxTokens: 80,
   schema: z.object({
     question: z.enum([
       order.delivery ? "Where can I track my delivery?" : "What should I bring to collect my order?",

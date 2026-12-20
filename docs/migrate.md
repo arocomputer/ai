@@ -33,11 +33,12 @@ Go 1.27.
 | `apiKey` | `key` | `APIKey` | `Key` |
 | `baseURL` | `url` | `BaseURL` | `URL` |
 | `userAgent` | `app` | `UserAgent` | `App` |
-| `maxOutput` | `max` | `MaxOutput` | `Max` |
+| `maxOutput` | `maxTokens` | `MaxOutput` | `MaxTokens` |
 | `strictSchema` | `strict` | `StrictSchema` | `Strict` |
 | `parameters` on a tool | `schema` | `Parameters` | `Schema` |
 | `firstByteTimeout`, `idleTimeout` | `timeout: { first, idle }` | `FirstByteTimeout`, `IdleTimeout` | `Timeout{First, Idle}` |
 | `maxAttempts` | `attempts` | `MaxAttempts` | `Attempts` |
+| `inputTokens`, `outputTokens` in a probe | `input`, `output` | `InputTokens`, `OutputTokens` | `Input`, `Output` |
 | `cacheWrite`, `cacheRead` | `written`, `cached` | `CacheWrite`, `CacheRead` | `Written`, `Cached` |
 
 In the stats, `requestBytes`, `responseBytes`, `elapsedMs`, `firstTextMs` and
@@ -54,7 +55,8 @@ The client stays in `@arocomputer/ai` and `aro.computer/ai`. The rest moved.
 | `find`, `listModels`, `unsupported`, `discover` | `find`, `list`, `unsupported`, `discover` | `@arocomputer/ai/models` |
 | `tokenBudget`, `costBreakdown` | `budget`, `cost` | `@arocomputer/ai/models` |
 | `estimateCost(model, reply)` | `cost(model, reply)?.total` | `@arocomputer/ai/models` |
-| `chat`, `responses`, `anthropic` | the same | `@arocomputer/ai/protocols` |
+| `chat`, `anthropic` | the same | `@arocomputer/ai/protocols` |
+| `responses(endpoint, reasoning, namespace)` | `responses(endpoint, { reasoning, namespace })` | `@arocomputer/ai/protocols` |
 | `withRetries(client, onRetry, policy)` | `retry(client, policy)`, with `onRetry` on the request | `@arocomputer/ai/protocols` |
 | `beginOpenRouter` | `begin` | `@arocomputer/ai/openrouter` |
 | `openCodeGoUsage` | `usage` | `@arocomputer/ai/opencode` |
@@ -68,7 +70,8 @@ The client stays in `@arocomputer/ai` and `aro.computer/ai`. The rest moved.
 | `ai.BeginOpenRouter`, `ai.OpenRouterSignIn` | `openrouter.Begin`, `openrouter.Attempt` |
 | `ai.OpenCodeGoUsage`, `ai.GoAccount` | `opencode.Usage`, `opencode.Account` |
 
-Go's protocol clients stay in `aro.computer/ai`.
+Go's protocol clients stay in `aro.computer/ai`, where `ai.WithRetries` is now
+`ai.Retry`.
 
 ## Check these by hand
 
@@ -90,5 +93,7 @@ Go's protocol clients stay in `aro.computer/ai`.
   tool itself where you passed its `Tool` field.
 - **Your own errors.** `new ProviderError(message, { status, code, wait })`
   takes its details by name.
-- **ChatGPT plans.** They set their own output limit. `max` is now an error
-  there instead of being ignored.
+- **ChatGPT plans.** They set their own output limit. `maxTokens` is
+  now an error there instead of being ignored.
+- **ChatGPT sign-in.** `testOrigin` is gone. In TypeScript, pass your own `fetch`.
+  In Go, drop the last argument and use `chatgpt.WithHTTPClient`.

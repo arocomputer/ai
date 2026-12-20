@@ -37,8 +37,8 @@ func bearer(key string) map[string]string {
 
 func (c responsesClient) Generate(ctx context.Context, req Request) (Reply, error) {
 	namespace := c.options.Namespace
-	if namespace != "" && req.Max != 0 {
-		return Reply{}, errors.New("ai: ChatGPT plans set their own output limit, so leave out Max")
+	if namespace != "" && req.MaxTokens != 0 {
+		return Reply{}, errors.New("ai: ChatGPT plans set their own output limit, so leave out MaxTokens")
 	}
 	var input []any
 	for _, m := range req.Messages {
@@ -68,8 +68,8 @@ func (c responsesClient) Generate(ctx context.Context, req Request) (Reply, erro
 		input = []any{}
 	}
 	body := js.Object{"model": req.Model, "input": input, "stream": true, "store": false}
-	if req.Max > 0 {
-		body["max_output_tokens"] = req.Max
+	if req.MaxTokens > 0 {
+		body["max_output_tokens"] = req.MaxTokens
 	}
 	if req.Instructions != "" {
 		body["instructions"] = req.Instructions

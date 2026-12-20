@@ -72,7 +72,7 @@ func TestPortableTurns(t *testing.T) {
 		t.Run(string(f.Protocol), func(t *testing.T) {
 			frames := f.Events
 			client := scripted(t, f.Protocol, func(r *http.Request) (*http.Response, error) {
-				if body := sent(t, r); r.URL.Path != f.Path || body[f.Limit] != float64(c.Request.Max) {
+				if body := sent(t, r); r.URL.Path != f.Path || body[f.Limit] != float64(c.Request.MaxTokens) {
 					t.Error(r.URL.Path, body)
 				}
 				return fixture.Reply(200, wire(frames...), nil), nil
@@ -232,7 +232,7 @@ func TestPortableRequests(t *testing.T) {
 		Body     any
 	}
 	fixture.Load(t, "requests", &cases)
-	// Go's zero Max means "unset", so an explicit zero can't be expressed.
+	// Go's zero MaxTokens means "unset", so an explicit zero can't be expressed.
 	inexpressible := map[string]bool{"output budget of zero": true}
 	for _, f := range cases {
 		t.Run(f.Name, func(t *testing.T) {

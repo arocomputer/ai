@@ -12,7 +12,7 @@
     "name":"responses instructions, tools, effort and output budget",
     "connect":"custom/fixture",
     "options":{"key":"k","url":"https://example.invalid/v1","protocol":"responses"},
-    "turn":{"instructions":"Be brief.","messages":[{"role":"user","text":"Look it up"}],"effort":"low","tools":[{"name":"lookup","description":"Look up one item","schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}},{"name":"finish","description":"Finish","schema":{"type":"object"}}],"max":128},
+    "turn":{"instructions":"Be brief.","messages":[{"role":"user","text":"Look it up"}],"effort":"low","tools":[{"name":"lookup","description":"Look up one item","schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}},{"name":"finish","description":"Finish","schema":{"type":"object"}}],"maxTokens":128},
     "url":"https://example.invalid/v1/responses",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
     "body":{"model":"fixture","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"Look it up"}]}],"stream":true,"store":false,"max_output_tokens":128,"instructions":"Be brief.","reasoning":{"effort":"low"},"tools":[{"type":"function","name":"lookup","description":"Look up one item","parameters":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}},{"type":"function","name":"finish","description":"Finish","parameters":{"type":"object"}}]}
@@ -138,7 +138,7 @@
     "name":"chat instructions, tools, effort and output budget",
     "connect":"custom/fixture",
     "options":{"key":"k","url":"https://example.invalid/v1","protocol":"chat"},
-    "turn":{"instructions":"Be brief.","messages":[{"role":"user","text":"Look it up"}],"effort":"low","tools":[{"name":"lookup","description":"Look up one item","schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}},{"name":"finish","description":"Finish","schema":{"type":"object"}}],"max":128},
+    "turn":{"instructions":"Be brief.","messages":[{"role":"user","text":"Look it up"}],"effort":"low","tools":[{"name":"lookup","description":"Look up one item","schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}},{"name":"finish","description":"Finish","schema":{"type":"object"}}],"maxTokens":128},
     "url":"https://example.invalid/v1/chat/completions",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
     "body":{"model":"fixture","messages":[{"role":"system","content":"Be brief."},{"role":"user","content":"Look it up"}],"stream":true,"stream_options":{"include_usage":true},"reasoning_effort":"low","max_tokens":128,"tools":[{"type":"function","function":{"name":"lookup","description":"Look up one item","parameters":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}}},{"type":"function","function":{"name":"finish","description":"Finish","parameters":{"type":"object"}}}]}
@@ -264,7 +264,7 @@
     "name":"anthropic instructions, tools, effort and output budget",
     "connect":"custom/fixture",
     "options":{"key":"k","url":"https://example.invalid/v1","protocol":"anthropic"},
-    "turn":{"instructions":"Be brief.","messages":[{"role":"user","text":"Look it up"}],"effort":"low","tools":[{"name":"lookup","description":"Look up one item","schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}},{"name":"finish","description":"Finish","schema":{"type":"object"}}],"max":128},
+    "turn":{"instructions":"Be brief.","messages":[{"role":"user","text":"Look it up"}],"effort":"low","tools":[{"name":"lookup","description":"Look up one item","schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}},{"name":"finish","description":"Finish","schema":{"type":"object"}}],"maxTokens":128},
     "url":"https://example.invalid/v1/messages",
     "headers":{"accept":"text/event-stream","anthropic-version":"2023-06-01","content-type":"application/json","user-agent":"arocomputer-ai","x-api-key":"k"},
     "body":{"model":"fixture","max_tokens":128,"stream":true,"messages":[{"role":"user","content":[{"type":"text","text":"Look it up","cache_control":{"type":"ephemeral"}}]}],"system":[{"type":"text","text":"Be brief.","cache_control":{"type":"ephemeral"}}],"thinking":{"type":"adaptive"},"output_config":{"effort":"low"},"tools":[{"name":"lookup","description":"Look up one item","input_schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}},{"name":"finish","description":"Finish","input_schema":{"type":"object"}}]}
@@ -525,7 +525,7 @@
     "name":"anthropic high effort",
     "connect":"custom/fixture",
     "options":{"key":"k","url":"https://example.invalid/v1","protocol":"anthropic"},
-    "turn":{"messages":[{"role":"user","text":"Look it up"}],"effort":"high","max":2048},
+    "turn":{"messages":[{"role":"user","text":"Look it up"}],"effort":"high","maxTokens":2048},
     "url":"https://example.invalid/v1/messages",
     "headers":{"accept":"text/event-stream","anthropic-version":"2023-06-01","content-type":"application/json","user-agent":"arocomputer-ai","x-api-key":"k"},
     "body":{"model":"fixture","max_tokens":2048,"stream":true,"messages":[{"role":"user","content":[{"type":"text","text":"Look it up","cache_control":{"type":"ephemeral"}}]}],"thinking":{"type":"adaptive"},"output_config":{"effort":"high"}}
@@ -570,14 +570,14 @@
     "name":"output budget of zero",
     "connect":"custom/fixture",
     "options":{"key":"k","url":"https://example.invalid/v1","protocol":"chat"},
-    "turn":{"messages":[{"role":"user","text":"Look it up"}],"max":0},
+    "turn":{"messages":[{"role":"user","text":"Look it up"}],"maxTokens":0},
     "rejected":true
   },
   {
     "name":"fractional output budget",
     "connect":"custom/fixture",
     "options":{"key":"k","url":"https://example.invalid/v1","protocol":"responses"},
-    "turn":{"messages":[{"role":"user","text":"Look it up"}],"max":1.5},
+    "turn":{"messages":[{"role":"user","text":"Look it up"}],"maxTokens":1.5},
     "rejected":true
   },
   {
@@ -779,7 +779,7 @@
     "name":"an output limit on a ChatGPT plan",
     "connect":"chatgpt/fixture",
     "options":{"key":"k","namespace":"demo"},
-    "turn":{"messages":[{"role":"user","text":"Look it up"}],"max":64},
+    "turn":{"messages":[{"role":"user","text":"Look it up"}],"maxTokens":64},
     "rejected":true
   },
   {

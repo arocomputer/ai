@@ -27,8 +27,8 @@ func (c anthropicClient) Generate(ctx context.Context, req Request) (Reply, erro
 		system += "\n\nThe required schema:\n" + schema.String()
 	}
 	limit := 32000
-	if req.Max > 0 {
-		limit = req.Max
+	if req.MaxTokens > 0 {
+		limit = req.MaxTokens
 	}
 	messages, err := anthropicMessages(req.Messages)
 	if err != nil {

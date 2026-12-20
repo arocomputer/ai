@@ -10,31 +10,31 @@ import {
   type Reply,
 } from "../turn.ts"
 
-/** Supply a tool namespace for ChatGPT plan access. */
-export function responses(endpoint: Endpoint, reasoning = false, namespace?: string): Provider {
-  return responsesProvider(endpoint, { reasoning, namespace })
+/** Adjusts the request for a server. */
+export type ResponsesOptions = {
+  /** Ask for encrypted reasoning, which stateless turns replay. */
+  reasoning?: boolean
+  /** Wraps the tools for ChatGPT plan access. */
+  namespace?: string
+  /** Offer only the named tool and require a call, for servers that reject the standard selector. */
+  isolateNamedTool?: boolean
 }
 
-/** Use isolateNamedTool when the server rejects the standard Responses function selector. */
-export function responsesProvider(
+export function responses(
   endpoint: Endpoint,
-  {
-    reasoning,
-    namespace,
-    isolateNamedTool,
-  }: { reasoning: boolean; namespace?: string; isolateNamedTool?: boolean },
+  { reasoning, namespace, isolateNamedTool }: ResponsesOptions = {},
 ): Provider {
   return {
     async generate(req) {
-      if (namespace && req.max !== undefined)
-        throw new TypeError("ChatGPT plans set their own output limit, so leave out max")
+      if (namespace && req.maxTokens !== undefined)
+        throw new TypeError("ChatGPT plans set their own output limit, so leave out maxTokens")
       const body: Record<string, unknown> = {
         model: req.model,
         input: req.messages.flatMap(encode),
         stream: true,
         store: false,
       }
-      if (req.max !== undefined) body.max_output_tokens = req.max
+      if (req.maxTokens !== undefined) body.max_output_tokens = req.maxTokens
       if (req.instructions) body.instructions = req.instructions
       if (reasoning) body.include = ["reasoning.encrypted_content"]
       if (req.effort) body.reasoning = { effort: req.effort }

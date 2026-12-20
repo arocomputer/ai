@@ -52,7 +52,7 @@ an API key. Claude subscription tokens are unsupported.
 
 `effort` takes the level your model supports, such as `low`, `high` or
 `max`. Ai sends it unchanged with adaptive thinking turned on, so Claude
-decides how much to think. Thinking counts toward `max`.
+decides how much to think. Thinking counts toward `maxTokens`.
 
 This needs Claude Opus 4.6, Sonnet 4.6 or a later model. Earlier ones reject
 the request, so leave `effort` out. See [Anthropic's effort

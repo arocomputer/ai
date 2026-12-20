@@ -73,7 +73,7 @@ export type Request = {
   onRetry?: (event: RetryEvent) => void
   onStats?: (stats: Stats) => void
   /** Most tokens to generate, including thinking. ChatGPT plans set their own and reject this. */
-  max?: number
+  maxTokens?: number
   /** A stable id for the conversation, which gateways use to route and cache. */
   session?: string
   /** Receives text as it arrives. Only the completed response supplies tool calls. */

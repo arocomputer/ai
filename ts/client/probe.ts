@@ -28,8 +28,9 @@ export type ProbeResult = {
   turns: number
   elapsed: number
   first?: number
-  inputTokens?: number
-  outputTokens?: number
+  /** Tokens across the check. Absent unless every turn reported them. */
+  input?: number
+  output?: number
 }
 
 type Generate = (turn: Turn & Pick<Request, "onText">) => Promise<Reply>
@@ -131,8 +132,8 @@ async function exercise(check: ProbeCheck, turn: Generate, padding?: number): Pr
   return reply.text.trim() === String(value) ? undefined : "text"
 }
 
-/** Record observations for this invocation only. `max` limits each reply. Never expose response bodies or provider errors. */
-export async function probe(generate: Generate, options: ProbeOptions, max: number | undefined) {
+/** Record observations for this invocation only. `maxTokens` limits each reply. Never expose response bodies or provider errors. */
+export async function probe(generate: Generate, options: ProbeOptions, maxTokens: number | undefined) {
   const { context, session, signal } = options
   if (context !== undefined && (!Number.isSafeInteger(context) || context < 1 || context > 16384))
     throw new RangeError("context must be 1 to 16384 filler words")
@@ -156,7 +157,7 @@ export async function probe(generate: Generate, options: ProbeOptions, max: numb
             ...turn,
             signal,
             session,
-            max,
+            maxTokens,
             onText(chunk) {
               result.first ??= performance.now() - start
               turn.onText?.(chunk)
@@ -174,8 +175,8 @@ export async function probe(generate: Generate, options: ProbeOptions, max: numb
         result.reason = reason
       }
       if (known) {
-        result.inputTokens = input
-        result.outputTokens = output
+        result.input = input
+        result.output = output
       }
     } catch (error) {
       if (error instanceof ProviderError && error.code === "invalid_turn") {

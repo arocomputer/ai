@@ -38,7 +38,7 @@ test("the probes check actual content, truncation and duplicate fields independe
   })
   const result = await ai.probe({ streaming: true, instructions: true, structured: true, context: 20 })
   assert.equal(result.streaming?.status, "pass")
-  assert.equal(result.streaming?.outputTokens, undefined)
+  assert.equal(result.streaming?.output, undefined)
   assert.equal(result.instructions?.reason, "text")
   assert.equal(result.structured?.reason, "json")
   assert.equal(result.context?.reason, "incomplete")

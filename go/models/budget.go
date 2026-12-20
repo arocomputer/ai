@@ -19,7 +19,7 @@ type TokenLimits struct {
 type TokenNeed struct {
 	// Input is the prompt tokens counted by the caller. Nil when unknown.
 	Input *int64
-	// Output is the reply tokens to request, matching Turn.Max.
+	// Output is the reply tokens to request, matching Turn.MaxTokens.
 	Output int64
 	// Reserve is context to keep free, for example for a follow-up turn.
 	Reserve int64

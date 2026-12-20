@@ -12,9 +12,9 @@ root you would pass to [connect](providers.md#custom-endpoints). With a
 as `discover.mts` and run `node discover.mts` or `bun discover.mts`.
 
 ```ts
-import { discover } from "@arocomputer/ai/models"
+import * as models from "@arocomputer/ai/models"
 
-const server = await discover({ url: "http://127.0.0.1:8080/v1", key: "" })
+const server = await models.discover({ url: "http://127.0.0.1:8080/v1", key: "" })
 for (const model of server.models) {
   console.log(model.id, model.context ?? "context unknown")
 }
@@ -41,11 +41,11 @@ schemas, instructions and message framing. Pass those counts and the
 limits from a catalog model, a discovered model or your deployment.
 
 ```ts
-import { budget } from "@arocomputer/ai/models"
+import * as models from "@arocomputer/ai/models"
 
 const limits = { context: 8192, output: 2048 }
 const request = { input: 6000, output: 1024, reserve: 512 }
-const room = budget(limits, request)
+const room = models.budget(limits, request)
 console.log(room.fits, room.input, room.output)
 ```
 
@@ -66,13 +66,13 @@ sending a prompt. It checks for tool support, an 8,192-token context
 window and an output limit of at least 1,024 tokens.
 
 ```ts
-import { find, parse, source, unsupported } from "@arocomputer/ai/models"
+import * as models from "@arocomputer/ai/models"
 
-const response = await fetch(source, { signal: AbortSignal.timeout(10_000) })
+const response = await fetch(models.source, { signal: AbortSignal.timeout(10_000) })
 if (!response.ok) throw new Error("Catalog unavailable")
-const catalog = parse(await response.json())
-const model = find(catalog, "openai/" + process.env.MODEL)
-const reasons = unsupported(model, {
+const catalog = models.parse(await response.json())
+const model = models.find(catalog, "openai/" + process.env.MODEL)
+const reasons = models.unsupported(model, {
   tools: true,
   context: 8192,
   output: 1024,
@@ -107,10 +107,10 @@ a saved document to `parse`. The download has a 32 MiB limit and
 a 30-second default timeout. Supply your own `signal` to change the deadline.
 
 ```ts
-import { list, load } from "@arocomputer/ai/models"
+import * as models from "@arocomputer/ai/models"
 
-const catalog = await load()
-const choices = list(catalog, {
+const catalog = await models.load()
+const choices = models.list(catalog, {
   provider: "google",
   tools: true,
   input: 6000,
@@ -135,10 +135,10 @@ model that served the request.
 
 ```ts
 import { type Reply } from "@arocomputer/ai"
-import { cost, type Model } from "@arocomputer/ai/models"
+import * as models from "@arocomputer/ai/models"
 
-export function price(model: Model, reply: Reply) {
-  const usd = cost(model, reply)?.total
+export function price(model: models.Model, reply: Reply) {
+  const usd = models.cost(model, reply)?.total
   return usd === undefined ? "Price unknown" : "$" + usd.toFixed(6)
 }
 ```

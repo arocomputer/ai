@@ -49,8 +49,8 @@ export async function send(
   const idle = duration(endpoint.timeout?.idle)
   const clock = first || idle ? deadline(req.signal) : undefined
   const signal = clock?.signal ?? req.signal
-  if (req.max !== undefined && (!Number.isSafeInteger(req.max) || req.max < 1))
-    throw new RangeError("max must be a positive integer")
+  if (req.maxTokens !== undefined && (!Number.isSafeInteger(req.maxTokens) || req.maxTokens < 1))
+    throw new RangeError("maxTokens must be a positive integer")
   const limits = { ...defaults, ...endpoint.limits }
   for (const n of Object.values(limits))
     if (!Number.isSafeInteger(n) || n < 1) throw new RangeError("byte limits must be positive integers")
