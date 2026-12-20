@@ -105,6 +105,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - uses: arocomputer/actions/skills@2243ae04b42a8f3d636130aa03ca7347151ba6fd # skills/v1.0.0
+        with:
+          token: ${{ github.token }}
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: .bun-version
