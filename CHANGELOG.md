@@ -2,6 +2,8 @@
 
 ## go/Unreleased
 
+## go/v0.1.2 · 2026-12-20
+
 Test your AI app without a model
 
 Write the replies, tool calls and failures you want, and `aitest.Script` sends
