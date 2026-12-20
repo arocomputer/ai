@@ -76,7 +76,6 @@ Here's one possible reply.
 or [filter models by capability and context](docs/catalog.md#find-matching-models).
 See [provider setup](docs/providers.md) and [account access](docs/accounts.md)
 for Gemini, OpenCode Go, OpenRouter, Ollama, [llama.cpp](docs/providers.md#local-servers), Azure and Bedrock.
-These additions are unreleased. The example above works on npm 0.1.0.
 
 ## Build on it
 
