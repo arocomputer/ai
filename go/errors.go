@@ -24,7 +24,7 @@ func (e *Error) Error() string { return e.Message }
 
 var identifier = regexp.MustCompile(`^[\w.-]{1,64}$`)
 
-// failed describes a provider failure without quoting it. The code appears
+// failed describes a provider failure without quoting its explanation. The code appears
 // only when it looks like an identifier.
 func failed(summary string, status int, code, detail string) *Error {
 	e := &Error{Message: summary, Status: status, Code: code, Detail: detail}

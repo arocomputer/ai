@@ -25,7 +25,7 @@ function destination(): Options & { provider: ProviderName; protocol: Protocol }
     return {
       provider: llama ? "llama.cpp" : "custom",
       protocol: target === "messages" ? "anthropic" : target,
-      url: "http://127.0.0.1:" + port + "/v1",
+      baseURL: "http://127.0.0.1:" + port + "/v1",
       key: "",
     }
   }
@@ -89,7 +89,7 @@ function counts(body: string, protocol: Protocol) {
     input: usage.input_tokens + cached + writes,
     output: usage.output_tokens,
     cached,
-    ...(writes ? { written: writes } : {}),
+    ...(writes ? { cacheWrite: writes } : {}),
   }
 }
 

@@ -18,11 +18,11 @@ import { retry } from "./retry.ts"
 import { check, describe, standard, type JSONSchema, type Schema } from "../schema.ts"
 import { stream } from "./stream.ts"
 
-/** How to reach a provider. `key` is explicit, and a custom provider also needs a trusted `url`. */
+/** How to reach a provider. `key` is explicit, and a custom provider also needs a trusted `baseURL`. */
 export type Options = {
   /** Use "" only for your own server without authentication. */
   key: Endpoint["key"]
-  url?: string
+  baseURL?: string
   protocol?: Protocol
   /** Names your application's tools on a ChatGPT plan. Responses only. */
   namespace?: string
@@ -32,7 +32,7 @@ export type Options = {
   /** Extra attempts after a transient failure. Defaults to none. */
   retries?: number
   /** Milliseconds for the whole turn with its retries, or separate limits for each phase. */
-  timeout?: number | { total?: number; first?: number; idle?: number }
+  timeout?: number | { total?: number; firstByte?: number; idle?: number }
 }
 
 export type Client = ReturnType<typeof connect>
@@ -51,25 +51,34 @@ export function connect(id: `${ProviderName}/${string}`, options: Options) {
   const { namespace, app, retries = 0 } = options
   if (provider === "chatgpt" && !namespace?.trim())
     throw new Error("ChatGPT requires the public Responses endpoint and an application namespace")
-  const { baseURL: url, protocol } = destination(provider, options.url, options.protocol)
+  const { baseURL, protocol } = destination(provider, options.baseURL, options.protocol)
   if (namespace && protocol !== "responses") throw new TypeError("Only Responses accepts a namespace")
   if (typeof options.key !== "string" && typeof options.key !== "function")
     throw new TypeError(`Set key for ${provider}. Use "" only for a server without authentication`)
-  const key = provider === "opencode-go" ? goKey(options.key) : options.key
-  if (typeof key === "string" && !key.trim() && needsKey(provider, url))
-    throw new Error(`Set key for ${provider}. Its public endpoint rejects anonymous requests`)
+  const missing = `Set key for ${provider}. Its public endpoint rejects anonymous requests`
+  let key = provider === "opencode-go" ? goKey(options.key) : options.key
+  if (needsKey(provider, baseURL)) {
+    if (typeof key === "function") {
+      const supply = key
+      key = async (renew) => {
+        const supplied = await supply(renew)
+        if (!supplied?.trim()) throw new Error(missing)
+        return supplied
+      }
+    } else if (!key.trim()) throw new Error(missing)
+  }
   const timeout = typeof options.timeout === "object" ? options.timeout : { total: options.timeout }
   const total = duration(timeout.total)
   if (!Number.isSafeInteger(retries) || retries < 0) throw new RangeError("Invalid retry count")
   if (provider === "opencode-go" && !app?.trim())
     throw new Error("OpenCode Go requires your application's name in app")
   const endpoint: Endpoint = {
-    url,
+    baseURL,
     key,
     app,
     fetch: options.fetch,
     limits: options.limits,
-    timeout: { first: duration(timeout.first), idle: duration(timeout.idle) },
+    timeout: { firstByte: duration(timeout.firstByte), idle: duration(timeout.idle) },
   }
   const client: Provider =
     protocol === "anthropic"
@@ -77,7 +86,7 @@ export function connect(id: `${ProviderName}/${string}`, options: Options) {
       : protocol === "chat"
         ? chat(endpoint)
         : responses(endpoint, {
-            reasoning: url === endpoints.openai,
+            reasoning: baseURL === endpoints.openai,
             namespace,
             isolateNamedTool: provider === "llama.cpp",
           })
@@ -85,6 +94,8 @@ export function connect(id: `${ProviderName}/${string}`, options: Options) {
   async function run(input: Turn & Pick<Request, "onText">): Promise<Reply> {
     if (provider === "opencode-go" && !input.session?.trim())
       throw new Error("OpenCode Go requires a stable session ID per conversation")
+    if (provider === "chatgpt" && input.maxTokens !== undefined)
+      throw new TypeError("ChatGPT plans set their own output limit, so leave out maxTokens")
     const request = { ...input, instructions: input.instructions ?? "", tools: input.tools ?? [], model }
     if (!total) return runner.generate(request)
     const clock = deadline(input.signal)
@@ -104,18 +115,20 @@ export function connect(id: `${ProviderName}/${string}`, options: Options) {
   async function parse<T>(input: Question & { schema: Schema<T> }): Promise<{ value: T; reply: Reply }>
   async function parse<T>(
     input: Question & { schema: JSONSchema; parse: (value: unknown) => T },
-  ): Promise<{ value: T; reply: Reply }>
+  ): Promise<{ value: Awaited<T>; reply: Reply }>
   async function parse(
     input: Question & { schema: object; parse?: (value: unknown) => unknown },
   ): Promise<{ value: unknown; reply: Reply }> {
     const { schema, parse, mode = "native", ...rest } = input
     const validate = standard(schema) ? (value: unknown) => check(schema, value) : parse
     if (!validate) throw new TypeError("A JSON Schema needs a parse function to validate the answer")
+    // A turn shared with generate can still carry tools, which would replace the answer.
+    const turn = { ...rest, tools: [], choice: undefined, strict: mode === "native" }
     const reply = await run(
       mode === "native"
-        ? { ...rest, schema, strict: true }
+        ? { ...turn, schema }
         : {
-            ...rest,
+            ...turn,
             instructions:
               (rest.instructions ?? "") + "\nReturn only JSON matching " + JSON.stringify(describe(schema)),
           },
@@ -139,7 +152,7 @@ export function connect(id: `${ProviderName}/${string}`, options: Options) {
     generate: (input: Turn): Promise<Reply> => run(input),
     /** Send now and read text as it arrives. `reply` resolves to the validated turn. */
     stream: (input: Turn) => stream(run, input),
-    probe: (options: ProbeOptions) => probe(run, options, namespace ? undefined : 256),
+    probe: (options: ProbeOptions) => probe(run, options, provider === "chatgpt" ? undefined : 256),
     parse,
   }
 }

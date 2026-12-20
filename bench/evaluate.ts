@@ -17,7 +17,7 @@ if (!/^\d+$/.test(CONTEXT_WORDS) || +CONTEXT_WORDS < 1 || +CONTEXT_WORDS > 16384
 
 const ai = connect(`${provider}/${MODEL}`, {
   key: "",
-  url: "http://127.0.0.1:" + port + "/v1",
+  baseURL: "http://127.0.0.1:" + port + "/v1",
   protocol: PROTOCOL,
   timeout: 90000,
 })

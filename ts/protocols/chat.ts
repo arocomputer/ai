@@ -13,7 +13,7 @@ import {
 } from "../turn.ts"
 
 export function chat(endpoint: Endpoint): Provider {
-  const google = endpoint.url.replace(/\/+$/, "") === endpoints.google
+  const google = endpoint.baseURL.replace(/\/+$/, "") === endpoints.google
   return {
     async generate(req) {
       const body: Record<string, unknown> = {

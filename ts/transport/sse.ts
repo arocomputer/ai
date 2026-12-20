@@ -12,7 +12,7 @@ import {
 } from "../turn.ts"
 
 const defaults: Limits = { request: 8 << 20, response: 16 << 20, event: 2 << 20, error: 64 << 10 }
-export type Stream = AsyncIterable<{ event: string; data: any }>
+export type Stream = AsyncIterable<{ event: string; data: any; raw: string }>
 
 function exceeded(kind: keyof Limits): never {
   throw new ProviderError("provider " + kind + " byte limit exceeded", { code: kind + "_limit" })
@@ -24,7 +24,7 @@ export function interrupted(): never {
   })
 }
 
-/** Describe a provider failure without quoting it. The code appears only when it looks like an identifier. */
+/** Describe a provider failure without quoting its explanation. The code appears only when it looks like an identifier. */
 export function failure(summary: string, status: number, code: unknown, detail: unknown, wait?: number) {
   const id = String(code ?? "")
   return new ProviderError(summary + (/^[\w.-]{1,64}$/.test(id) ? ` (${id})` : ""), {
@@ -45,24 +45,23 @@ export async function send(
 ): Promise<Reply> {
   req.signal?.throwIfAborted()
   const checkTools = toolPolicy(req)
-  const first = duration(endpoint.timeout?.first)
+  const firstByte = duration(endpoint.timeout?.firstByte)
   const idle = duration(endpoint.timeout?.idle)
-  const clock = first || idle ? deadline(req.signal) : undefined
+  const clock = firstByte || idle ? deadline(req.signal) : undefined
   const signal = clock?.signal ?? req.signal
   if (req.maxTokens !== undefined && (!Number.isSafeInteger(req.maxTokens) || req.maxTokens < 1))
     throw new RangeError("maxTokens must be a positive integer")
   const limits = { ...defaults, ...endpoint.limits }
   for (const n of Object.values(limits))
     if (!Number.isSafeInteger(n) || n < 1) throw new RangeError("byte limits must be positive integers")
-  const url = endpoint.url.replace(/\/+$/, "") + path
-  const target = trustedURL(url, endpoint.key)
+  const { url, host } = trustedURL(endpoint.baseURL, path, endpoint.key)
   const start = performance.now()
   const stats: Stats = { requests: 0, sent: 0, received: 0, elapsed: 0 }
   let outputTokens: number | undefined
   const onText = (delta: string) => {
     signal?.throwIfAborted()
     if (!delta) return
-    stats.first ??= performance.now() - start
+    stats.firstText ??= performance.now() - start
     req.onText?.(delta)
   }
   try {
@@ -82,7 +81,7 @@ export async function send(
         ...(req.session ? { "x-opencode-session": req.session } : {}),
       }
       let res: globalThis.Response
-      clock?.start(first, "first_byte")
+      clock?.start(firstByte, "first_byte")
       stats.requests++
       stats.sent += size
       try {
@@ -97,7 +96,7 @@ export async function send(
       } catch (err) {
         signal?.throwIfAborted()
         const detail = err instanceof Error ? err.message : undefined
-        throw failure("cannot reach " + target.host, 0, "", detail)
+        throw failure("cannot reach " + host, 0, "", detail)
       }
       stats.requestId = res.headers.get("x-request-id") ?? res.headers.get("request-id") ?? undefined
       const chunks = read(res, limits, stats, signal, clock, idle)
@@ -242,7 +241,7 @@ async function* events(chunks: AsyncIterable<Uint8Array>, limit: number): Stream
           }
           if (!value || typeof value !== "object" || Array.isArray(value))
             throw new ProviderError("invalid event data", { status: 200 })
-          yield { event, data: value }
+          yield { event, data: value, raw: text }
         }
         event = ""
         data = []

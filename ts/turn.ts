@@ -26,7 +26,7 @@ export type Tool<Name extends string = string, T = unknown> = {
 export type Choice = "auto" | "required" | "none" | { name: string }
 
 /** Token counts. `cached` is the part of `input` served from the provider's cache. */
-export type Usage = { input: number; output: number; cached: number; written?: number }
+export type Usage = { input: number; output: number; cached: number; cacheWrite?: number }
 
 export type Outcome = "text" | "tools" | "refused" | "paused" | "truncated"
 
@@ -43,7 +43,7 @@ export type Stats = {
   /** Milliseconds for the whole turn. */
   elapsed: number
   /** Milliseconds until the first text. */
-  first?: number
+  firstText?: number
   /** Reported output tokens per second including connection time. */
   speed?: number
   requestId?: string
@@ -114,8 +114,8 @@ export function answer(call: Pick<Call, "id" | "name">, output: string): Message
 export type Provider = { generate(req: Request): Promise<Reply> }
 
 /**
- * Provider or transport failure. Local failures use status 0. The message never quotes the provider,
- * so it's safe to log. `detail` does, and can echo the prompt.
+ * Provider or transport failure. Local failures use status 0. The message repeats only the
+ * provider's error code, so it's safe to log. `detail` quotes the provider, and can echo the prompt.
  */
 export class ProviderError extends Error {
   status: number
@@ -184,12 +184,12 @@ export type Key = string | ((renew: boolean) => Promise<string>)
 
 export type Endpoint = {
   /** API root, such as `https://api.openai.com/v1`. */
-  url: string
+  baseURL: string
   key: Key
   /** Your application's name and version, sent as the user agent. */
   app?: string
   /** Milliseconds to wait for a response to start, and for each later chunk. */
-  timeout?: { first?: number; idle?: number }
+  timeout?: { firstByte?: number; idle?: number }
   limits?: Partial<Limits>
   /** Optional application transport for budgets or offline tests. */
   fetch?: (url: string, init: RequestInit) => Promise<globalThis.Response>

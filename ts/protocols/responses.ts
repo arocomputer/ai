@@ -14,7 +14,7 @@ import {
 export type ResponsesOptions = {
   /** Ask for encrypted reasoning, which stateless turns replay. */
   reasoning?: boolean
-  /** Wraps the tools for ChatGPT plan access. */
+  /** Groups the tools under this name, which ChatGPT plans require. */
   namespace?: string
   /** Offer only the named tool and require a call, for servers that reject the standard selector. */
   isolateNamedTool?: boolean
@@ -26,8 +26,6 @@ export function responses(
 ): Provider {
   return {
     async generate(req) {
-      if (namespace && req.maxTokens !== undefined)
-        throw new TypeError("ChatGPT plans set their own output limit, so leave out maxTokens")
       const body: Record<string, unknown> = {
         model: req.model,
         input: req.messages.flatMap(encode),

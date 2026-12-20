@@ -26,7 +26,7 @@ export type ProviderName = keyof typeof defaults
 /** True for a hosted service at its own address. A caller's own server may allow anonymous requests. */
 export function needsKey(provider: ProviderName, baseURL: string) {
   if (provider === "openai" || provider === "anthropic")
-    return baseURL.replace(/\/+$/, "") === endpoints[provider]
+    return baseURL === endpoints[provider]
   return provider !== "custom" && provider !== "llama.cpp" && provider !== "ollama"
 }
 
@@ -56,8 +56,8 @@ export function destination(provider: ProviderName, url?: string, override?: Pro
     provider === "openai" ||
     provider === "anthropic"
   ) {
-    if (!url && !root) throw new Error("A custom provider requires a url")
-    return { baseURL: url ?? root, protocol: override ?? protocol }
+    if (!url && !root) throw new Error("A custom provider requires a baseURL")
+    return { baseURL: (url ?? root).replace(/\/+$/, ""), protocol: override ?? protocol }
   }
   if (provider === "chatgpt" && ((url !== undefined && url !== root) || (override && override !== protocol)))
     throw new Error("ChatGPT requires the public Responses endpoint")

@@ -228,7 +228,7 @@ func TestProbesCheckContentTruncationAndDuplicateFields(t *testing.T) {
 		return chatAnswer(found, "stop")
 	})
 	got, err := client.Probe(t.Context(), ProbeOptions{Streaming: true, Instructions: true, Structured: true, Context: 20})
-	if err != nil || len(got) != 4 || got[ProbeStreaming].Status != "pass" || got[ProbeStreaming].UsageKnown || got[ProbeStreaming].First == 0 ||
+	if err != nil || len(got) != 4 || got[ProbeStreaming].Status != "pass" || got[ProbeStreaming].UsageKnown || got[ProbeStreaming].FirstText == 0 ||
 		got[ProbeInstructions].Reason != "text" || got[ProbeStructured].Reason != "json" || got[ProbeContext].Reason != "incomplete" {
 		t.Fatal(got, err)
 	}

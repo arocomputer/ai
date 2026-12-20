@@ -10,7 +10,7 @@ test("nested model IDs can override both provider protocol and route", () => {
   } })
   const model = find(catalog, "host/owner/m")
   assert.equal(model.protocol, "anthropic")
-  assert.equal(model.url, "https://example.invalid/v1")
+  assert.equal(model.baseURL, "https://example.invalid/v1")
   assert.equal(model.context, 4000)
   assert.throws(() => find(catalog, "host/constructor"), /no model/)
 })
@@ -49,7 +49,7 @@ test("flat pricing separates cache reads and writes and never treats unknown usa
     }),
     "p/m",
   )
-  const turn = { usage: { input: 12, output: 2, cached: 2, written: 1 } }
+  const turn = { usage: { input: 12, output: 2, cached: 2, cacheWrite: 1 } }
   assert.equal(cost(model, turn)?.total, 31 / 1_000_000)
   assert.equal(cost(model, { usage: undefined })?.total, undefined)
   assert.equal(cost({ ...model, cost: { input: 2, output: 4 } }, turn)?.total, undefined)

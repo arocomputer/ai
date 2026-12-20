@@ -1,6 +1,7 @@
 // Anthropic Messages replays signed thinking blocks and groups tool results into user turns.
 import { failure, interrupted, send, type Stream } from "../transport/sse.ts"
 import { isObject } from "../transport/json.ts"
+import { parseUnique } from "../client/parse.ts"
 import { result, invalid } from "./result.ts"
 import { describe, type Rejects } from "../schema.ts"
 import {
@@ -113,7 +114,8 @@ async function decode(events: Stream, onText?: (delta: string) => void): Promise
   let model: string | undefined
   const usage: Record<string, number> = {}
   let stop = ""
-  for await (const { data } of events) {
+  let repeated = false
+  for await (const { data, raw } of events) {
     if (
       (data.index !== undefined ||
         (typeof data.type === "string" && data.type.startsWith("content_block_"))) &&
@@ -134,6 +136,14 @@ async function decode(events: Stream, onText?: (delta: string) => void): Promise
         if (block.type === "text") {
           if (typeof block.text !== "string") invalid("invalid initial text")
           if (block.text) onText?.(block.text)
+        }
+        // Parsing the event kept only the last of any repeated argument.
+        if (block.type === "tool_use") {
+          try {
+            parseUnique(raw)
+          } catch {
+            repeated = true
+          }
         }
         open.add(data.index)
         blocks.push({ ...block })
@@ -172,6 +182,7 @@ async function decode(events: Stream, onText?: (delta: string) => void): Promise
         throw failure("the provider reported an error", 200, data.error?.type, data.error?.message)
       case "message_stop": {
         if (open.size) invalid("unfinished content block")
+        if (repeated && stop === "tool_use") invalid("duplicate JSON key in tool input")
         if (
           ![
             "end_turn",
@@ -213,7 +224,7 @@ async function decode(events: Stream, onText?: (delta: string) => void): Promise
           input: usage.input_tokens,
           output: usage.output_tokens,
           cached: usage.cache_read_input_tokens,
-          written: usage.cache_creation_input_tokens ?? 0,
+          cacheWrite: usage.cache_creation_input_tokens ?? 0,
         })
       }
     }

@@ -3,6 +3,7 @@
 import { createHash, createPublicKey, randomBytes, verify } from "node:crypto"
 import { createServer, type Server } from "node:http"
 import type { AddressInfo } from "node:net"
+import { isObject } from "../transport/json.ts"
 import type { Endpoint } from "../turn.ts"
 
 /** Send requests through your own transport, for example to control proxies or test offline. */
@@ -35,11 +36,30 @@ export type Attempt = {
   callback: Promise<string>
   /** Finishes with the address the browser landed on, from the callback or pasted. */
   finish(address: string): Promise<Account>
+  /** Stops listening. Until then the listener keeps the process alive. */
   close(): void
 }
 
 /** A pasted callback can be corrected without replacing the active OAuth attempt. */
 export class CallbackError extends Error {}
+
+/**
+ * A refusal from OpenAI. The message repeats only `code`, such as `invalid_grant`, so it's safe to
+ * log. `detail` is OpenAI's own explanation. `status` is 0 for a sign-in refused in the browser.
+ */
+export class SignInError extends Error {
+  status: number
+  code: string
+  detail?: string
+  constructor(summary: string, status: number, code: unknown, detail: unknown) {
+    const id = typeof code === "string" ? code : ""
+    super(summary + (/^[\w.-]{1,64}$/.test(id) ? ` (${id})` : ""))
+    this.name = "SignInError"
+    this.status = status
+    this.code = id
+    if (typeof detail === "string") this.detail = detail
+  }
+}
 
 /** Starts a sign-in: listens on a loopback port and builds the authorization address. */
 export async function begin(
@@ -99,7 +119,7 @@ export async function begin(
       if (q.get("error") === "access_denied")
         throw new Error("the sign-in was declined, so this app can't use your ChatGPT plan")
       if (q.get("error"))
-        throw new Error(`the sign-in failed: ${q.get("error_description") ?? q.get("error")}`)
+        throw new SignInError("the sign-in failed", 0, q.get("error"), q.get("error_description"))
       const code = q.get("code")
       if (!code)
         throw new CallbackError(
@@ -175,7 +195,7 @@ function listen(onCallback: (path: string) => boolean): Promise<Server> {
       server.listen(0, "127.0.0.1", () => ok(server))
     })
     server.listen(1455, "127.0.0.1", () => ok(server))
-  }).then((s) => (s.unref(), s))
+  })
 }
 
 type Tokens = {
@@ -197,11 +217,9 @@ async function token(transport: Transport, form: Record<string, string>): Promis
   })
   const body = await res.json().catch(() => ({}))
   if (!res.ok) {
-    const err = new Error(
-      `OpenAI refused the ${form.grant_type === "refresh_token" ? "renewal" : "sign-in"}: ${body.error_description ?? body.error ?? `HTTP ${res.status}`}`,
-    )
-    ;(err as Error & { code?: string }).code = body.error
-    throw err
+    const action = form.grant_type === "refresh_token" ? "renewal" : "sign-in"
+    const summary = `OpenAI refused the ${action}: HTTP ${res.status}`
+    throw new SignInError(summary, res.status, body?.error, body?.error_description)
   }
   return body
 }
@@ -215,13 +233,21 @@ async function checkIdToken(
   const parts = jwt?.split(".") ?? []
   if (parts.length !== 3) throw new Error("OpenAI's answer had no ID token")
   const [head, payload, sig] = parts
-  const header = JSON.parse(Buffer.from(head, "base64url").toString())
-  const claims = JSON.parse(Buffer.from(payload, "base64url").toString())
+  // A JSON error would quote the token or response it came from.
+  let header, claims
+  try {
+    header = JSON.parse(Buffer.from(head, "base64url").toString())
+    claims = JSON.parse(Buffer.from(payload, "base64url").toString())
+  } catch {}
+  if (!isObject(header) || !isObject(claims)) throw new Error("OpenAI's ID token couldn't be read")
   if (header.alg !== "RS256") throw new Error("the ID token isn't signed as expected")
   const send = transport.fetch ?? fetch
-  const { keys } = await (
-    await send(`${issuer}/.well-known/jwks.json`, { redirect: "error", signal: AbortSignal.timeout(30_000) })
-  ).json()
+  const res = await send(`${issuer}/.well-known/jwks.json`, {
+    redirect: "error",
+    signal: AbortSignal.timeout(30_000),
+  })
+  const keys = (await res.json().catch(() => undefined))?.keys
+  if (!res.ok || !Array.isArray(keys)) throw new Error("OpenAI's signing keys couldn't be read")
   const jwk = (keys as { kid?: string }[]).find((k) => k.kid === header.kid)
   if (!jwk) throw new Error("the ID token is signed with a key OpenAI doesn't publish")
   const good = verify(
@@ -236,11 +262,12 @@ async function checkIdToken(
     claims.iss !== issuer ||
     !audience.includes(client) ||
     claims.nonce !== nonce ||
+    typeof claims.exp !== "number" ||
     !(claims.exp * 1000 > Date.now()) ||
     typeof claims.sub !== "string"
   )
     throw new Error("the ID token didn't check out; try signing in again")
-  return claims
+  return { ...claims, sub: claims.sub }
 }
 
 function checkGrant(account: Account) {
@@ -286,6 +313,7 @@ export async function revoke(a: Account, transport: Transport = {}): Promise<boo
         }),
         signal: AbortSignal.timeout(15_000),
       })
+      void res.body?.cancel().catch(() => {})
       if (res.ok) revoked = true
       else if (res.status < 500) break
     } catch {}
@@ -305,9 +333,14 @@ export async function models(
     redirect: "error",
     signal: AbortSignal.timeout(30_000),
   })
-  if (!res.ok) throw new Error(`HTTP ${res.status}`)
-  const body = await res.json()
-  return (body.models ?? [])
+  if (!res.ok) {
+    void res.body?.cancel().catch(() => {})
+    throw new Error(`HTTP ${res.status}`)
+  }
+  const body = await res.json().catch(() => {
+    throw new Error("OpenAI's model list couldn't be read")
+  })
+  return (body?.models ?? [])
     .filter((m: { visibility?: string }) => m.visibility === "list")
     .map((m: { slug: string; display_name?: string }) => ({ slug: m.slug, name: m.display_name ?? m.slug }))
 }

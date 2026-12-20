@@ -29,11 +29,11 @@ Creating a client makes no request.
 | Option | Meaning |
 | --- | --- |
 | `key` | Required string or async function receiving a renewal flag. Use `""` for your own server without authentication. Hosted providers need a key. |
-| `url` | Trusted API root, required for custom servers, Azure and Bedrock |
+| `baseURL` | Trusted API root, required for custom servers, Azure and Bedrock |
 | `protocol` | `responses`, `chat` or `anthropic` override for custom, llama.cpp, OpenAI, Anthropic and OpenCode Go routes |
 | `namespace` | Tool namespace for Responses, required for `chatgpt` |
 | `app` | Your application's name and version, sent as the user agent. OpenCode Go requires it. |
-| `timeout` | Milliseconds for the whole turn, or [`{ total, first, idle }`](limits.md#set-a-deadline) |
+| `timeout` | Milliseconds for the whole turn, or [`{ total, firstByte, idle }`](limits.md#set-a-deadline) |
 | `retries` | Additional attempts after transient failures, default zero |
 | `limits` | Optional [byte limits](limits.md#bound-the-data) |
 | `fetch` | Optional transport taking a URL and `RequestInit` and returning a promise of a web Response |
@@ -62,7 +62,7 @@ every turn. All other fields below are optional.
 `ai.stream(turn)` takes the same fields as `generate` and starts the request.
 Loop over it once with `for await` to read text, then `await stream.reply` for
 the `Reply`. Both fail with the same error. Breaking out of the loop cancels the
-request. See [Stream a reply](stream.md).
+request. Aborting `signal` also stops the loop, even with text left to read. See [Stream a reply](stream.md).
 
 ## parse
 
@@ -105,7 +105,7 @@ running tools.
 | `message` | Assistant message to append intact |
 | `outcome` | `text`, `tools`, `refused`, `paused` or `truncated`. Only the first two are complete. |
 | `stop` | The provider's own reason for stopping |
-| `usage` | Input and output tokens, `cached` input and optional `written` to the cache. Absent when the provider didn't report it. |
+| `usage` | Input and output tokens, `cached` input and optional `cacheWrite` tokens. Absent when the provider didn't report it. |
 | `model`, `requestId` | Served model and request identifier when available |
 
 Total input includes cache reads and writes. Use these counts to
@@ -115,8 +115,8 @@ Total input includes cache reads and writes. Use these counts to
 
 Import `chat`, `responses` and `anthropic` from `@arocomputer/ai/protocols`.
 Call one with an endpoint to
-get a `Provider`. An `Endpoint` takes `url` and `key`, plus
-optional `app`, `limits`, `fetch` and `timeout: { first, idle }`. Pass `model`,
+get a `Provider`. An `Endpoint` takes `baseURL` and `key`, plus
+optional `app`, `limits`, `fetch` and `timeout: { firstByte, idle }`. Pass `model`,
 `instructions`, `tools` and `messages` on every `generate` call at this level.
 These clients also accept `onText`, a synchronous callback for live text.
 `responses` takes a second argument with `reasoning`, `namespace` and

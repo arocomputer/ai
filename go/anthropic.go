@@ -144,6 +144,7 @@ func decodeAnthropic(stream *events, onText func(string)) (Reply, error) {
 	var model any = js.Undefined
 	usage := js.Object{}
 	var stop any
+	repeated := false
 	assign := func(source any) {
 		if fields, ok := source.(js.Object); ok {
 			for key, value := range fields {
@@ -192,6 +193,10 @@ func decodeAnthropic(stream *events, onText func(string)) (Reply, error) {
 					return Reply{}, invalid("invalid block start")
 				}
 				input = compact.String()
+			}
+			// Parsing the event kept only the last of any repeated argument.
+			if started["type"] == "tool_use" && parseUnique(f.raw) != nil {
+				repeated = true
 			}
 			open[index] = true
 			blocks = append(blocks, started)
@@ -251,6 +256,9 @@ func decodeAnthropic(stream *events, onText func(string)) (Reply, error) {
 			if len(open) > 0 {
 				return Reply{}, invalid("unfinished content block")
 			}
+			if repeated && stop == "tool_use" {
+				return Reply{}, invalid("duplicate JSON key in tool input")
+			}
 			reason, _ := stop.(string)
 			if !slices.Contains([]string{"end_turn", "tool_use", "stop_sequence", "max_tokens", "refusal", "pause_turn", "model_context_window_exceeded"}, reason) {
 				return Reply{}, invalid("missing or unknown Messages stop reason")
@@ -295,7 +303,7 @@ func decodeAnthropic(stream *events, onText func(string)) (Reply, error) {
 				input:      js.At(usage, "input_tokens"),
 				output:     js.At(usage, "output_tokens"),
 				cached:     js.At(usage, "cache_read_input_tokens"),
-				written:    js.At(usage, "cache_creation_input_tokens"),
+				cacheWrite: js.At(usage, "cache_creation_input_tokens"),
 			})
 		}
 	}

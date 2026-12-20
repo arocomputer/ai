@@ -59,7 +59,7 @@ HTTP 200 and the `chunks` joined, or the bytes in `hex`.
 
 - Compare the error's `status`, `code`, `message`, `detail` and `wait`
   in milliseconds with `expected`. A missing `detail` or `wait` means the error
-  carries none. `message` never quotes the provider.
+  carries none. `message` repeats only the provider's error code.
 - `overflowed` is the answer to "did the conversation exceed the context window?"
 - For `retried`, allow one retry and cancel inside the retry notification.
   A transient failure reaches the notification. A permanent one never does.

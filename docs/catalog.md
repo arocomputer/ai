@@ -14,7 +14,7 @@ as `discover.mts` and run `node discover.mts` or `bun discover.mts`.
 ```ts
 import * as models from "@arocomputer/ai/models"
 
-const server = await models.discover({ url: "http://127.0.0.1:8080/v1", key: "" })
+const server = await models.discover({ baseURL: "http://127.0.0.1:8080/v1", key: "" })
 for (const model of server.models) {
   console.log(model.id, model.context ?? "context unknown")
 }
@@ -149,7 +149,7 @@ $10 per million add up to $0.003. Cache reads and writes are already part
 of total input. Ai applies their separate rates where needed.
 
 `cost(model, reply)` returns
-`input`, `output`, `cached`, `written` and `total` in USD. For context
+`input`, `output`, `cached`, `cacheWrite` and `total` in USD. For context
 tiers, Ai uses the highest threshold strictly exceeded by total input
 tokens, including cached tokens. The legacy 200k threshold applies only
 when the catalog supplies no tiers.

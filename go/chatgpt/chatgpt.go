@@ -58,9 +58,22 @@ type CallbackError struct{ Message string }
 
 func (e *CallbackError) Error() string { return e.Message }
 
-// Error is a refusal from OpenAI's token endpoint. Code is OpenAI's error
-// code, such as "invalid_grant", or empty when it sent none.
-type Error struct{ Message, Code string }
+// Error is a refusal from OpenAI. Message repeats only Code, OpenAI's error
+// code such as "invalid_grant", so it's safe to log. Detail is OpenAI's own
+// explanation. Status is zero for a sign-in refused in the browser.
+type Error struct {
+	Message, Code, Detail string
+	Status                int
+}
+
+var identifier = regexp.MustCompile(`^[\w.-]{1,64}$`)
+
+func refused(summary string, status int, code, detail string) *Error {
+	if identifier.MatchString(code) {
+		summary += " (" + code + ")"
+	}
+	return &Error{Message: summary, Code: code, Detail: detail, Status: status}
+}
 
 func (e *Error) Error() string { return e.Message }
 
@@ -205,11 +218,7 @@ func (a *Attempt) Finish(ctx context.Context, address string) (Account, error) {
 	case q.Get("error") == "access_denied":
 		return Account{}, errors.New("the sign-in was declined, so this app can't use your ChatGPT plan")
 	case q.Get("error") != "":
-		reason := q.Get("error")
-		if q.Has("error_description") {
-			reason = q.Get("error_description")
-		}
-		return Account{}, errors.New("the sign-in failed: " + reason)
+		return Account{}, refused("the sign-in failed", 0, q.Get("error"), q.Get("error_description"))
 	case q.Get("code") == "":
 		return Account{}, &CallbackError{"that address has no sign-in code; paste the whole address the browser landed on"}
 	case client == "" || client == dynamic:
@@ -327,18 +336,12 @@ func exchange(ctx context.Context, form url.Values) (tokens, error) {
 	}
 	if !ok(status) {
 		answer := fields(data)
-		refusal := struct{ Error, Description string }{value(text(answer["error"])), value(text(answer["error_description"]))}
 		action := "sign-in"
 		if form.Get("grant_type") == "refresh_token" {
 			action = "renewal"
 		}
-		reason := fmt.Sprintf("HTTP %d", status)
-		if refusal.Description != "" {
-			reason = refusal.Description
-		} else if refusal.Error != "" {
-			reason = refusal.Error
-		}
-		return tokens{}, &Error{Message: "OpenAI refused the " + action + ": " + reason, Code: refusal.Error}
+		return tokens{}, refused(fmt.Sprintf("OpenAI refused the %s: HTTP %d", action, status), status,
+			value(text(answer["error"])), value(text(answer["error_description"])))
 	}
 	answer := fields(data)
 	if answer == nil {

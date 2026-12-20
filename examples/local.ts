@@ -6,7 +6,7 @@ if (!MODEL) throw new Error("Set MODEL to an installed model ID")
 if (!/^\d+$/.test(AI_PORT) || +AI_PORT < 1 || +AI_PORT > 65535) throw new Error("Invalid AI_PORT")
 
 export const ai = connect(`custom/${MODEL}`, {
-  url: "http://127.0.0.1:" + AI_PORT + "/v1",
+  baseURL: "http://127.0.0.1:" + AI_PORT + "/v1",
   key: "",
   timeout: 60_000,
 })

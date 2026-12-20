@@ -17,7 +17,7 @@ const tools = [
 ]
 
 const client = connect("custom/demo", {
-  url: "https://example.invalid/v1",
+  baseURL: "https://example.invalid/v1",
   key: "",
   async fetch(_, init) {
     const last = JSON.parse(String(init.body)).messages.at(-1)

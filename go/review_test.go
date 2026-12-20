@@ -17,12 +17,12 @@ import (
 
 func TestLoopbackHostsMustBeSpelledAsTheProxyBypassExpects(t *testing.T) {
 	for _, host := range []string{"localhost", "127.0.0.1", "127.8.9.10", "[::1]"} {
-		if _, err := trustedURL("http://"+host+":8080/v1", false); err != nil {
+		if _, err := trustedURL("http://"+host+":8080", "/v1", false); err != nil {
 			t.Error(host, err)
 		}
 	}
 	for _, host := range []string{"LOCALHOST", "127.000.000.001", "127.1", "localhost.example.invalid", "128.0.0.1"} {
-		if _, err := trustedURL("http://"+host+":8080/v1", false); err == nil {
+		if _, err := trustedURL("http://"+host+":8080", "/v1", false); err == nil {
 			t.Error("a key could reach", host, "over plain HTTP")
 		}
 	}

@@ -37,7 +37,7 @@ Never reconstruct a tool call from partial text.
 
 Handle cancellation first. Then check `ProviderError.status` and `code`.
 Local failures use status zero. A provider can report an error inside
-an HTTP 200 stream. Error messages give the status and code and are safe
+an HTTP 200 stream. Error messages give the status and error code and are safe
 to log. The provider's own explanation is in `detail`. It can repeat the
 user's input, so keep it out of logs.
 

@@ -28,22 +28,35 @@ export function stream(
   // The loop throws the same failure, so a caller who reads only the text has already seen it.
   reply.catch(() => {})
   async function* text() {
-    try {
-      while (!settled || unread) {
-        if (!unread) await wake.promise
-        signal.throwIfAborted()
-        if (unread) {
-          const delta = unread
-          unread = ""
-          wake = Promise.withResolvers<void>()
-          yield delta
-        }
-      }
-      await reply
+    while (!settled || unread) {
+      if (!unread) await wake.promise
       signal.throwIfAborted()
-    } finally {
-      if (!settled) stop.abort()
+      if (unread) {
+        const delta = unread
+        unread = ""
+        wake = Promise.withResolvers<void>()
+        yield delta
+      }
     }
+    await reply
+    signal.throwIfAborted()
   }
-  return Object.assign(text(), { reply })
+  const loop = text()
+  const end = loop.return.bind(loop)
+  const fail = loop.throw.bind(loop)
+  // A generator closed before its first read runs none of its code, so cancel from outside it.
+  const cancel = () => {
+    if (!settled) stop.abort()
+  }
+  return Object.assign(loop, {
+    reply,
+    return(value: void | PromiseLike<void>) {
+      cancel()
+      return end(value)
+    },
+    throw(error: unknown) {
+      cancel()
+      return fail(error)
+    },
+  })
 }

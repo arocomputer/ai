@@ -239,7 +239,7 @@ func TestFinishReportsDeclinedUnregisteredAndSwitchedAccounts(t *testing.T) {
 	var correctable *CallbackError
 	for address, want := range map[string]string{
 		state + "&error=access_denied":                            "declined",
-		state + "&error=server_error&error_description=Try+later": "the sign-in failed: Try later",
+		state + "&error=server_error&error_description=Try+later": "the sign-in failed (server_error)",
 		state + "&code=demo":                                      "didn't register",
 		state + "&code=demo&client_id=" + dynamic:                 "didn't register",
 	} {
@@ -289,7 +289,8 @@ func TestRefreshRotatesTokensAndReportsRefusals(t *testing.T) {
 	}
 	f.status, f.answer = 400, map[string]any{"error": "invalid_grant", "error_description": "Token was revoked"}
 	var refusal *Error
-	if _, err = Refresh(f.context(t), account); !errors.As(err, &refusal) || refusal.Code != "invalid_grant" || refusal.Message != "OpenAI refused the renewal: Token was revoked" {
+	if _, err = Refresh(f.context(t), account); !errors.As(err, &refusal) || refusal.Code != "invalid_grant" || refusal.Status != 400 || refusal.Detail != "Token was revoked" ||
+		refusal.Message != "OpenAI refused the renewal: HTTP 400 (invalid_grant)" {
 		t.Fatal(err)
 	}
 	if _, err = Refresh(f.context(t), Account{ClientID: "client-1"}); err == nil || len(f.forms) != 5 {

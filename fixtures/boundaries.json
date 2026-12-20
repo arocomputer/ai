@@ -138,7 +138,7 @@
     "protocol":"anthropic",
     "events":[{"type":"message_start","message":{"usage":{"input_tokens":8,"cache_read_input_tokens":2,"cache_creation_input_tokens":3}}},{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"input_tokens":8,"output_tokens":1}},{"type":"message_stop"}],
     "expected":"text",
-    "usage":{"input":13,"output":1,"cached":2,"written":3}
+    "usage":{"input":13,"output":1,"cached":2,"cacheWrite":3}
   },
   {
     "name":"pause with an unresolved client tool",
@@ -224,6 +224,18 @@
     "protocol":"chat",
     "events":[{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"a","function":{"name":"lookup","arguments":"{}"}}]},"finish_reason":"stop"}]}],
     "expected":"error"
+  },
+  {
+    "name":"repeated argument in initial tool input",
+    "protocol":"anthropic",
+    "chunks":["data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"a\",\"name\":\"lookup\",\"input\":{\"id\":1,\"id\":2}}}\n\n","data: {\"type\":\"content_block_stop\",\"index\":0}\n\n","data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\"}}\n\n","data: {\"type\":\"message_stop\"}\n\n"],
+    "expected":"error"
+  },
+  {
+    "name":"repeated argument in a truncated turn",
+    "protocol":"anthropic",
+    "chunks":["data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"a\",\"name\":\"lookup\",\"input\":{\"id\":1,\"id\":2}}}\n\n","data: {\"type\":\"content_block_stop\",\"index\":0}\n\n","data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"max_tokens\"}}\n\n","data: {\"type\":\"message_stop\"}\n\n"],
+    "expected":"truncated"
   },
   {
     "name":"initial input overwritten by JSON fragments",

@@ -17,9 +17,9 @@ const server = await listen((req, res) => {
   res.end(body)
 })
 const ai = connect("custom/fixture", {
-  url: server.url,
+  baseURL: server.url,
   key: "",
-  timeout: { total: 5000, first: 2000, idle: 2000 },
+  timeout: { total: 5000, firstByte: 2000, idle: 2000 },
 })
 
 async function run(n: number) {

@@ -3,7 +3,7 @@ import { connect } from "@arocomputer/ai"
 import { script } from "@arocomputer/ai/test"
 
 const ai = connect("custom/fixture", {
-  url: "https://example.invalid/v1",
+  baseURL: "https://example.invalid/v1",
   key: "",
   fetch: script('{"port":4173}'),
 })

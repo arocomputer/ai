@@ -22,7 +22,7 @@ test("compatible providers use their documented destinations and formats", async
     const url = provider === "amazon-bedrock" || provider === "azure" ? base : undefined
     const client = connect(`${provider}/demo`, {
       key: provider === "ollama" ? "" : "test",
-      url,
+      baseURL: url,
       fetch: async (url, init) => {
         assert.equal(url, base + (provider === "azure" ? "/responses" : "/chat/completions"))
         assert.equal(
@@ -37,7 +37,7 @@ test("compatible providers use their documented destinations and formats", async
     })
     assert.equal((await client.generate(turn)).outcome, "text")
     assert.throws(() =>
-      connect(`${provider}/demo`, { key: "test", url: "https://example.invalid/v1" }),
+      connect(`${provider}/demo`, { key: "test", baseURL: "https://example.invalid/v1" }),
     )
   }
 })
@@ -58,7 +58,7 @@ test("llama.cpp defaults to anonymous loopback Chat Completions", async () => {
 test("custom and llama.cpp reject remote HTTP before looking up a key", async () => {
   for (const provider of ["custom", "llama.cpp"] as const) {
     const client = connect(`${provider}/local`, {
-      url: "http://example.invalid:8080/v1",
+      baseURL: "http://example.invalid:8080/v1",
       key: async () => assert.fail("key lookup"),
       fetch: async () => assert.fail("network request"),
     })
@@ -187,7 +187,7 @@ test("Go protocol selection keeps the subscriber key on the Go route", async () 
       app: "demo/1.0",
     }
     assert.throws(
-      () => connect("opencode-go/fixture", { ...settings, url: "https://opencode.ai/inference/openai/v1" }),
+      () => connect("opencode-go/fixture", { ...settings, baseURL: "https://opencode.ai/inference/openai/v1" }),
       /Go requires/,
     )
     const ai = connect("opencode-go/fixture", {
@@ -206,4 +206,10 @@ test("Go protocol selection keeps the subscriber key on the Go route", async () 
     })
     await ai.generate({ ...turn, session: "id" })
   }
+})
+
+test("a hosted provider never gets a prompt when the key function returns nothing", async () => {
+  const fetch = async () => assert.fail("request sent")
+  const turn = { messages: [{ role: "user" as const, text: "hello" }] }
+  await assert.rejects(connect("openai/m", { key: async () => " ", fetch }).generate(turn), /Set key for openai/)
 })

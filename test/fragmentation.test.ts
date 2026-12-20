@@ -43,7 +43,7 @@ for (const { protocol, events } of fixtures) {
     let seed = 1
     const ai = connect(`custom/${request.model}`, {
       protocol,
-      url: "https://example.invalid",
+      baseURL: "https://example.invalid",
       key: "",
       fetch: async () => split(events, seed, seed % 3),
     })

@@ -18,7 +18,7 @@ type draft struct {
 	input      any
 	output     any
 	cached     any
-	written    any
+	cacheWrite any
 }
 
 type looseCall struct{ id, name, arguments any }
@@ -96,7 +96,7 @@ func result(d draft) (Reply, error) {
 	}
 	var counts [4]int64
 	var known [4]bool
-	for i, v := range []any{d.input, d.output, d.cached, d.written} {
+	for i, v := range []any{d.input, d.output, d.cached, d.cacheWrite} {
 		var err error
 		if counts[i], known[i], err = count(v); err != nil {
 			return Reply{}, err
@@ -115,7 +115,7 @@ func result(d draft) (Reply, error) {
 	}
 	var usage *Usage
 	if known[0] && known[1] {
-		usage = &Usage{Input: input, Output: output, Cached: cached, Written: writes}
+		usage = &Usage{Input: input, Output: output, Cached: cached, CacheWrite: writes}
 	}
 	return Reply{
 		Text:    d.text,

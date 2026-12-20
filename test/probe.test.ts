@@ -109,5 +109,5 @@ test("a completed Responses item without text events cannot pass streaming", asy
   })
   const result = await ai.probe({ streaming: true })
   assert.equal(result.streaming?.reason, "stream")
-  assert.equal(result.streaming?.first, undefined)
+  assert.equal(result.streaming?.firstText, undefined)
 })

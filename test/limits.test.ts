@@ -11,7 +11,7 @@ const input = {
   tools: [],
   messages: [{ role: "user" as const, text: "🌏" }],
 }
-const endpoint = { url: "https://example.invalid/v1", key: "" }
+const endpoint = { baseURL: "https://example.invalid/v1", key: "" }
 const completed = { type: "response.completed", response: { status: "completed" } }
 
 test("pre-abort skips credentials and abort before renewal skips a second request", async () => {
@@ -137,7 +137,7 @@ test("request ID, reported model, timing, bytes and explicit zero usage survive 
   assert.equal(r.requestId, "req-demo")
   assert.deepEqual(r.usage, { input: 0, output: 0, cached: 0 })
   assert.ok(stats && stats.requests === 2 && stats.sent > 0 && stats.received > 7)
-  assert.ok(stats.first !== undefined && stats.first <= stats.elapsed)
+  assert.ok(stats.firstText !== undefined && stats.firstText <= stats.elapsed)
   const missing = await responses({ ...endpoint, fetch: async () => stream(completed) }).generate(input)
   assert.equal(missing.usage, undefined)
 })

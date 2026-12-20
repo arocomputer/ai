@@ -35,7 +35,7 @@ type Result = {
   input?: number
   output?: number
   cached?: number
-  written?: number
+  cacheWrite?: number
 }
 
 /** Keep incomplete results out of executable call batches and native call replay. */
@@ -57,10 +57,10 @@ export function result(r: Result): Reply {
         : calls.length
           ? "tools"
           : "text"
-  for (const n of [r.input, r.output, r.cached, r.written])
+  for (const n of [r.input, r.output, r.cached, r.cacheWrite])
     if (n != null && (!Number.isSafeInteger(n) || n < 0)) invalid("invalid token usage")
   const cached = r.cached ?? 0
-  const writes = r.written ?? 0
+  const writes = r.cacheWrite ?? 0
   const input = (r.input ?? 0) + (r.native?.protocol === "anthropic" ? cached + writes : 0)
   if (!Number.isSafeInteger(input) || (r.input != null && cached > input)) invalid("inconsistent token usage")
   const message: Reply["message"] = { role: "assistant", text, calls }
@@ -74,6 +74,6 @@ export function result(r: Result): Reply {
     model,
     ...(r.input == null || r.output == null
       ? {}
-      : { usage: { input, output: r.output, cached, ...(writes ? { written: writes } : {}) } }),
+      : { usage: { input, output: r.output, cached, ...(writes ? { cacheWrite: writes } : {}) } }),
   }
 }

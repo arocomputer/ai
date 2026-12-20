@@ -2,7 +2,7 @@
   {
     "name":"responses minimal turn",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"responses"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"responses"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}]},
     "url":"https://example.invalid/v1/responses",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -11,7 +11,7 @@
   {
     "name":"responses instructions, tools, effort and output budget",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"responses"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"responses"},
     "turn":{"instructions":"Be brief.","messages":[{"role":"user","text":"Look it up"}],"effort":"low","tools":[{"name":"lookup","description":"Look up one item","schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}},{"name":"finish","description":"Finish","schema":{"type":"object"}}],"maxTokens":128},
     "url":"https://example.invalid/v1/responses",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -20,7 +20,7 @@
   {
     "name":"responses tool choice auto",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"responses"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"responses"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}],"tools":[{"name":"lookup","description":"Look up one item","schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}},{"name":"finish","description":"Finish","schema":{"type":"object"}}],"choice":"auto"},
     "url":"https://example.invalid/v1/responses",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -29,7 +29,7 @@
   {
     "name":"responses tool choice required",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"responses"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"responses"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}],"tools":[{"name":"lookup","description":"Look up one item","schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}},{"name":"finish","description":"Finish","schema":{"type":"object"}}],"choice":"required"},
     "url":"https://example.invalid/v1/responses",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -38,7 +38,7 @@
   {
     "name":"responses tool choice none",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"responses"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"responses"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}],"tools":[{"name":"lookup","description":"Look up one item","schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}},{"name":"finish","description":"Finish","schema":{"type":"object"}}],"choice":"none"},
     "url":"https://example.invalid/v1/responses",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -47,7 +47,7 @@
   {
     "name":"responses tool choice by name",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"responses"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"responses"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}],"tools":[{"name":"lookup","description":"Look up one item","schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}},{"name":"finish","description":"Finish","schema":{"type":"object"}}],"choice":{"name":"finish"}},
     "url":"https://example.invalid/v1/responses",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -56,7 +56,7 @@
   {
     "name":"responses tool choice without tools",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"responses"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"responses"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}],"choice":"auto"},
     "url":"https://example.invalid/v1/responses",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -65,7 +65,7 @@
   {
     "name":"responses strict schema",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"responses"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"responses"},
     "turn":{"instructions":"Answer.","messages":[{"role":"user","text":"Look it up"}],"schema":{"type":"object","properties":{"port":{"type":"integer"}},"required":["port"],"additionalProperties":false},"strict":true},
     "url":"https://example.invalid/v1/responses",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -74,7 +74,7 @@
   {
     "name":"responses advisory schema",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"responses"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"responses"},
     "turn":{"instructions":"Answer.","messages":[{"role":"user","text":"Look it up"}],"schema":{"type":"object","properties":{"port":{"type":"integer"}},"required":["port"],"additionalProperties":false}},
     "url":"https://example.invalid/v1/responses",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -83,7 +83,7 @@
   {
     "name":"responses plain assistant replay with a tool result",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"responses"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"responses"},
     "turn":{"messages":[{"role":"user","text":"Look it up"},{"role":"assistant","text":"Checking","calls":[{"id":"a","name":"lookup","arguments":"{\"id\":7}"}]},{"role":"tool","id":"a","name":"lookup","output":"ok"},{"role":"user","text":"Thanks"}]},
     "url":"https://example.invalid/v1/responses",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -92,7 +92,7 @@
   {
     "name":"responses assistant replay with calls and no text",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"responses"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"responses"},
     "turn":{"messages":[{"role":"user","text":"Look it up"},{"role":"assistant","text":"","calls":[{"id":"a","name":"lookup","arguments":"{\"id\":7}"},{"id":"b","name":"finish","arguments":"not json"}]},{"role":"tool","id":"a","name":"lookup","output":"ok"},{"role":"tool","id":"b","name":"finish","output":""}]},
     "url":"https://example.invalid/v1/responses",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -101,7 +101,7 @@
   {
     "name":"responses anonymous request",
     "connect":"custom/fixture",
-    "options":{"key":"","url":"https://example.invalid/v1","protocol":"responses"},
+    "options":{"key":"","baseURL":"https://example.invalid/v1","protocol":"responses"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}]},
     "url":"https://example.invalid/v1/responses",
     "headers":{"accept":"text/event-stream","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -110,7 +110,7 @@
   {
     "name":"responses session and application identity",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","app":"demo/1.0","protocol":"responses"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","app":"demo/1.0","protocol":"responses"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}],"session":"s-1"},
     "url":"https://example.invalid/v1/responses",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"demo/1.0","x-opencode-session":"s-1"},
@@ -119,7 +119,7 @@
   {
     "name":"responses trailing slashes on the API root",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1//","protocol":"responses"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1//","protocol":"responses"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}]},
     "url":"https://example.invalid/v1/responses",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -128,7 +128,7 @@
   {
     "name":"chat minimal turn",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"chat"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"chat"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}]},
     "url":"https://example.invalid/v1/chat/completions",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -137,7 +137,7 @@
   {
     "name":"chat instructions, tools, effort and output budget",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"chat"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"chat"},
     "turn":{"instructions":"Be brief.","messages":[{"role":"user","text":"Look it up"}],"effort":"low","tools":[{"name":"lookup","description":"Look up one item","schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}},{"name":"finish","description":"Finish","schema":{"type":"object"}}],"maxTokens":128},
     "url":"https://example.invalid/v1/chat/completions",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -146,7 +146,7 @@
   {
     "name":"chat tool choice auto",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"chat"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"chat"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}],"tools":[{"name":"lookup","description":"Look up one item","schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}},{"name":"finish","description":"Finish","schema":{"type":"object"}}],"choice":"auto"},
     "url":"https://example.invalid/v1/chat/completions",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -155,7 +155,7 @@
   {
     "name":"chat tool choice required",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"chat"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"chat"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}],"tools":[{"name":"lookup","description":"Look up one item","schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}},{"name":"finish","description":"Finish","schema":{"type":"object"}}],"choice":"required"},
     "url":"https://example.invalid/v1/chat/completions",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -164,7 +164,7 @@
   {
     "name":"chat tool choice none",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"chat"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"chat"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}],"tools":[{"name":"lookup","description":"Look up one item","schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}},{"name":"finish","description":"Finish","schema":{"type":"object"}}],"choice":"none"},
     "url":"https://example.invalid/v1/chat/completions",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -173,7 +173,7 @@
   {
     "name":"chat tool choice by name",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"chat"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"chat"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}],"tools":[{"name":"lookup","description":"Look up one item","schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}},{"name":"finish","description":"Finish","schema":{"type":"object"}}],"choice":{"name":"finish"}},
     "url":"https://example.invalid/v1/chat/completions",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -182,7 +182,7 @@
   {
     "name":"chat tool choice without tools",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"chat"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"chat"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}],"choice":"auto"},
     "url":"https://example.invalid/v1/chat/completions",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -191,7 +191,7 @@
   {
     "name":"chat strict schema",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"chat"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"chat"},
     "turn":{"instructions":"Answer.","messages":[{"role":"user","text":"Look it up"}],"schema":{"type":"object","properties":{"port":{"type":"integer"}},"required":["port"],"additionalProperties":false},"strict":true},
     "url":"https://example.invalid/v1/chat/completions",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -200,7 +200,7 @@
   {
     "name":"chat advisory schema",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"chat"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"chat"},
     "turn":{"instructions":"Answer.","messages":[{"role":"user","text":"Look it up"}],"schema":{"type":"object","properties":{"port":{"type":"integer"}},"required":["port"],"additionalProperties":false}},
     "url":"https://example.invalid/v1/chat/completions",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -209,7 +209,7 @@
   {
     "name":"chat plain assistant replay with a tool result",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"chat"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"chat"},
     "turn":{"messages":[{"role":"user","text":"Look it up"},{"role":"assistant","text":"Checking","calls":[{"id":"a","name":"lookup","arguments":"{\"id\":7}"}]},{"role":"tool","id":"a","name":"lookup","output":"ok"},{"role":"user","text":"Thanks"}]},
     "url":"https://example.invalid/v1/chat/completions",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -218,7 +218,7 @@
   {
     "name":"chat assistant replay with calls and no text",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"chat"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"chat"},
     "turn":{"messages":[{"role":"user","text":"Look it up"},{"role":"assistant","text":"","calls":[{"id":"a","name":"lookup","arguments":"{\"id\":7}"},{"id":"b","name":"finish","arguments":"not json"}]},{"role":"tool","id":"a","name":"lookup","output":"ok"},{"role":"tool","id":"b","name":"finish","output":""}]},
     "url":"https://example.invalid/v1/chat/completions",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -227,7 +227,7 @@
   {
     "name":"chat anonymous request",
     "connect":"custom/fixture",
-    "options":{"key":"","url":"https://example.invalid/v1","protocol":"chat"},
+    "options":{"key":"","baseURL":"https://example.invalid/v1","protocol":"chat"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}]},
     "url":"https://example.invalid/v1/chat/completions",
     "headers":{"accept":"text/event-stream","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -236,7 +236,7 @@
   {
     "name":"chat session and application identity",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","app":"demo/1.0","protocol":"chat"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","app":"demo/1.0","protocol":"chat"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}],"session":"s-1"},
     "url":"https://example.invalid/v1/chat/completions",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"demo/1.0","x-opencode-session":"s-1"},
@@ -245,7 +245,7 @@
   {
     "name":"chat trailing slashes on the API root",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1//","protocol":"chat"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1//","protocol":"chat"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}]},
     "url":"https://example.invalid/v1/chat/completions",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -254,7 +254,7 @@
   {
     "name":"anthropic minimal turn",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"anthropic"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"anthropic"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}]},
     "url":"https://example.invalid/v1/messages",
     "headers":{"accept":"text/event-stream","anthropic-version":"2023-06-01","content-type":"application/json","user-agent":"arocomputer-ai","x-api-key":"k"},
@@ -263,7 +263,7 @@
   {
     "name":"anthropic instructions, tools, effort and output budget",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"anthropic"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"anthropic"},
     "turn":{"instructions":"Be brief.","messages":[{"role":"user","text":"Look it up"}],"effort":"low","tools":[{"name":"lookup","description":"Look up one item","schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}},{"name":"finish","description":"Finish","schema":{"type":"object"}}],"maxTokens":128},
     "url":"https://example.invalid/v1/messages",
     "headers":{"accept":"text/event-stream","anthropic-version":"2023-06-01","content-type":"application/json","user-agent":"arocomputer-ai","x-api-key":"k"},
@@ -272,7 +272,7 @@
   {
     "name":"anthropic tool choice auto",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"anthropic"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"anthropic"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}],"tools":[{"name":"lookup","description":"Look up one item","schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}},{"name":"finish","description":"Finish","schema":{"type":"object"}}],"choice":"auto"},
     "url":"https://example.invalid/v1/messages",
     "headers":{"accept":"text/event-stream","anthropic-version":"2023-06-01","content-type":"application/json","user-agent":"arocomputer-ai","x-api-key":"k"},
@@ -281,7 +281,7 @@
   {
     "name":"anthropic tool choice required",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"anthropic"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"anthropic"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}],"tools":[{"name":"lookup","description":"Look up one item","schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}},{"name":"finish","description":"Finish","schema":{"type":"object"}}],"choice":"required"},
     "url":"https://example.invalid/v1/messages",
     "headers":{"accept":"text/event-stream","anthropic-version":"2023-06-01","content-type":"application/json","user-agent":"arocomputer-ai","x-api-key":"k"},
@@ -290,7 +290,7 @@
   {
     "name":"anthropic tool choice none",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"anthropic"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"anthropic"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}],"tools":[{"name":"lookup","description":"Look up one item","schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}},{"name":"finish","description":"Finish","schema":{"type":"object"}}],"choice":"none"},
     "url":"https://example.invalid/v1/messages",
     "headers":{"accept":"text/event-stream","anthropic-version":"2023-06-01","content-type":"application/json","user-agent":"arocomputer-ai","x-api-key":"k"},
@@ -299,7 +299,7 @@
   {
     "name":"anthropic tool choice by name",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"anthropic"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"anthropic"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}],"tools":[{"name":"lookup","description":"Look up one item","schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}},{"name":"finish","description":"Finish","schema":{"type":"object"}}],"choice":{"name":"finish"}},
     "url":"https://example.invalid/v1/messages",
     "headers":{"accept":"text/event-stream","anthropic-version":"2023-06-01","content-type":"application/json","user-agent":"arocomputer-ai","x-api-key":"k"},
@@ -308,7 +308,7 @@
   {
     "name":"anthropic tool choice without tools",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"anthropic"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"anthropic"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}],"choice":"auto"},
     "url":"https://example.invalid/v1/messages",
     "headers":{"accept":"text/event-stream","anthropic-version":"2023-06-01","content-type":"application/json","user-agent":"arocomputer-ai","x-api-key":"k"},
@@ -317,7 +317,7 @@
   {
     "name":"anthropic strict schema",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"anthropic"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"anthropic"},
     "turn":{"instructions":"Answer.","messages":[{"role":"user","text":"Look it up"}],"schema":{"type":"object","properties":{"port":{"type":"integer"}},"required":["port"],"additionalProperties":false},"strict":true},
     "url":"https://example.invalid/v1/messages",
     "headers":{"accept":"text/event-stream","anthropic-version":"2023-06-01","content-type":"application/json","user-agent":"arocomputer-ai","x-api-key":"k"},
@@ -326,7 +326,7 @@
   {
     "name":"anthropic advisory schema",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"anthropic"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"anthropic"},
     "turn":{"instructions":"Answer.","messages":[{"role":"user","text":"Look it up"}],"schema":{"type":"object","properties":{"port":{"type":"integer"}},"required":["port"],"additionalProperties":false}},
     "url":"https://example.invalid/v1/messages",
     "headers":{"accept":"text/event-stream","anthropic-version":"2023-06-01","content-type":"application/json","user-agent":"arocomputer-ai","x-api-key":"k"},
@@ -335,7 +335,7 @@
   {
     "name":"anthropic plain assistant replay with a tool result",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"anthropic"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"anthropic"},
     "turn":{"messages":[{"role":"user","text":"Look it up"},{"role":"assistant","text":"Checking","calls":[{"id":"a","name":"lookup","arguments":"{\"id\":7}"}]},{"role":"tool","id":"a","name":"lookup","output":"ok"},{"role":"user","text":"Thanks"}]},
     "url":"https://example.invalid/v1/messages",
     "headers":{"accept":"text/event-stream","anthropic-version":"2023-06-01","content-type":"application/json","user-agent":"arocomputer-ai","x-api-key":"k"},
@@ -344,7 +344,7 @@
   {
     "name":"anthropic assistant replay with calls and no text",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"anthropic"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"anthropic"},
     "turn":{"messages":[{"role":"user","text":"Look it up"},{"role":"assistant","text":"","calls":[{"id":"a","name":"lookup","arguments":"{\"id\":7}"},{"id":"b","name":"finish","arguments":"not json"}]},{"role":"tool","id":"a","name":"lookup","output":"ok"},{"role":"tool","id":"b","name":"finish","output":""}]},
     "url":"https://example.invalid/v1/messages",
     "headers":{"accept":"text/event-stream","anthropic-version":"2023-06-01","content-type":"application/json","user-agent":"arocomputer-ai","x-api-key":"k"},
@@ -353,7 +353,7 @@
   {
     "name":"anthropic anonymous request",
     "connect":"custom/fixture",
-    "options":{"key":"","url":"https://example.invalid/v1","protocol":"anthropic"},
+    "options":{"key":"","baseURL":"https://example.invalid/v1","protocol":"anthropic"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}]},
     "url":"https://example.invalid/v1/messages",
     "headers":{"accept":"text/event-stream","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -362,7 +362,7 @@
   {
     "name":"anthropic session and application identity",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","app":"demo/1.0","protocol":"anthropic"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","app":"demo/1.0","protocol":"anthropic"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}],"session":"s-1"},
     "url":"https://example.invalid/v1/messages",
     "headers":{"accept":"text/event-stream","anthropic-version":"2023-06-01","content-type":"application/json","user-agent":"demo/1.0","x-api-key":"k","x-opencode-session":"s-1"},
@@ -371,7 +371,7 @@
   {
     "name":"anthropic trailing slashes on the API root",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1//","protocol":"anthropic"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1//","protocol":"anthropic"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}]},
     "url":"https://example.invalid/v1/messages",
     "headers":{"accept":"text/event-stream","anthropic-version":"2023-06-01","content-type":"application/json","user-agent":"arocomputer-ai","x-api-key":"k"},
@@ -380,7 +380,7 @@
   {
     "name":"responses native replay keeps opaque items",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"responses"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"responses"},
     "turn":{"messages":[{"role":"user","text":"Look it up"},{"role":"assistant","text":"Checking","calls":[{"id":"a","name":"lookup","arguments":"{\"id\":7}"}],"native":{"protocol":"responses","items":[{"type":"reasoning","id":"r","encrypted_content":"opaque"},{"type":"function_call","call_id":"a","name":"lookup","arguments":"{\"id\":7}","id":"fc"}]}},{"role":"tool","id":"a","name":"lookup","output":"ok"}]},
     "url":"https://example.invalid/v1/responses",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -389,7 +389,7 @@
   {
     "name":"responses ignores native data from another protocol",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"responses"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"responses"},
     "turn":{"messages":[{"role":"user","text":"Look it up"},{"role":"assistant","text":"Checking","calls":[{"id":"a","name":"lookup","arguments":"{\"id\":7}"}],"native":{"protocol":"anthropic","items":[{"type":"text","text":"other"}]}},{"role":"tool","id":"a","name":"lookup","output":"ok"}]},
     "url":"https://example.invalid/v1/responses",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -414,6 +414,45 @@
     "body":{"model":"local","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"Look it up"}]}],"stream":true,"store":false,"parallel_tool_calls":false,"tool_choice":"required","tools":[{"type":"function","name":"finish","description":"Finish","parameters":{"type":"object"}}]}
   },
   {
+    "name":"responses on OpenAI with a trailing slash still asks for reasoning",
+    "connect":"openai/fixture",
+    "options":{"key":"k","baseURL":"https://api.openai.com/v1/"},
+    "turn":{"messages":[{"role":"user","text":"Look it up"}],"effort":"high"},
+    "url":"https://api.openai.com/v1/responses",
+    "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
+    "body":{"model":"fixture","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"Look it up"}]}],"stream":true,"store":false,"include":["reasoning.encrypted_content"],"reasoning":{"effort":"high"}}
+  },
+  {
+    "name":"responses namespace outside a plan keeps the output budget",
+    "connect":"custom/fixture",
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"responses","namespace":"demo"},
+    "turn":{"messages":[{"role":"user","text":"Look it up"}],"maxTokens":32},
+    "url":"https://example.invalid/v1/responses",
+    "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
+    "body":{"model":"fixture","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"Look it up"}]}],"stream":true,"store":false,"max_output_tokens":32}
+  },
+  {
+    "name":"API root without a host name",
+    "connect":"custom/fixture",
+    "options":{"key":"k","baseURL":"https://","protocol":"chat"},
+    "turn":{"messages":[{"role":"user","text":"Look it up"}]},
+    "rejected":true
+  },
+  {
+    "name":"API root whose path would become the host",
+    "connect":"custom/fixture",
+    "options":{"key":"k","baseURL":"https:///example.invalid/v1","protocol":"chat"},
+    "turn":{"messages":[{"role":"user","text":"Look it up"}]},
+    "rejected":true
+  },
+  {
+    "name":"API root with a port and no host name",
+    "connect":"custom/fixture",
+    "options":{"key":"k","baseURL":"https://:8443/v1","protocol":"chat"},
+    "turn":{"messages":[{"role":"user","text":"Look it up"}]},
+    "rejected":true
+  },
+  {
     "name":"responses in a plan namespace",
     "connect":"chatgpt/fixture",
     "options":{"key":"k","namespace":"demo"},
@@ -434,7 +473,7 @@
   {
     "name":"responses on Azure",
     "connect":"azure/fixture",
-    "options":{"key":"k","url":"https://demo.openai.azure.com/openai/v1"},
+    "options":{"key":"k","baseURL":"https://demo.openai.azure.com/openai/v1"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}]},
     "url":"https://demo.openai.azure.com/openai/v1/responses",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -452,7 +491,7 @@
   {
     "name":"chat elsewhere drops thought signatures",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"chat"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"chat"},
     "turn":{"messages":[{"role":"user","text":"Look it up"},{"role":"assistant","text":"","calls":[{"id":"a","name":"lookup","arguments":"{\"id\":7}"},{"id":"b","name":"finish","arguments":"{}"}],"native":{"protocol":"chat","items":[{"id":"a","signature":"sig"}]}},{"role":"tool","id":"a","name":"lookup","output":"ok"},{"role":"tool","id":"b","name":"finish","output":"done"}]},
     "url":"https://example.invalid/v1/chat/completions",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -488,7 +527,7 @@
   {
     "name":"chat on Bedrock",
     "connect":"amazon-bedrock/fixture",
-    "options":{"key":"k","url":"https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1"},
+    "options":{"key":"k","baseURL":"https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}]},
     "url":"https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1/chat/completions",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -497,7 +536,7 @@
   {
     "name":"anthropic native replay keeps signed blocks",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"anthropic"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"anthropic"},
     "turn":{"messages":[{"role":"user","text":"Look it up"},{"role":"assistant","text":"Checking","calls":[{"id":"a","name":"lookup","arguments":"{\"id\":7}"}],"native":{"protocol":"anthropic","items":[{"type":"thinking","thinking":"synthetic","signature":"opaque"},{"type":"text","text":"Checking"},{"type":"tool_use","id":"a","name":"lookup","input":{"id":7}}]}},{"role":"tool","id":"a","name":"lookup","output":"ok"}]},
     "url":"https://example.invalid/v1/messages",
     "headers":{"accept":"text/event-stream","anthropic-version":"2023-06-01","content-type":"application/json","user-agent":"arocomputer-ai","x-api-key":"k"},
@@ -506,7 +545,7 @@
   {
     "name":"anthropic native replay as the final message",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"anthropic"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"anthropic"},
     "turn":{"messages":[{"role":"user","text":"Look it up"},{"role":"assistant","text":"Checking","calls":[],"native":{"protocol":"anthropic","items":[{"type":"text","text":"Checking"}]}}]},
     "url":"https://example.invalid/v1/messages",
     "headers":{"accept":"text/event-stream","anthropic-version":"2023-06-01","content-type":"application/json","user-agent":"arocomputer-ai","x-api-key":"k"},
@@ -515,7 +554,7 @@
   {
     "name":"anthropic merges consecutive user and tool messages",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"anthropic"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"anthropic"},
     "turn":{"messages":[{"role":"user","text":"Look it up"},{"role":"user","text":"Now"},{"role":"assistant","text":"","calls":[{"id":"a","name":"lookup","arguments":"{\"id\":7}"},{"id":"b","name":"finish","arguments":"[1]"}]},{"role":"tool","id":"a","name":"lookup","output":"ok"},{"role":"tool","id":"b","name":"finish","output":"done"},{"role":"user","text":"Thanks"}]},
     "url":"https://example.invalid/v1/messages",
     "headers":{"accept":"text/event-stream","anthropic-version":"2023-06-01","content-type":"application/json","user-agent":"arocomputer-ai","x-api-key":"k"},
@@ -524,7 +563,7 @@
   {
     "name":"anthropic high effort",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"anthropic"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"anthropic"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}],"effort":"high","maxTokens":2048},
     "url":"https://example.invalid/v1/messages",
     "headers":{"accept":"text/event-stream","anthropic-version":"2023-06-01","content-type":"application/json","user-agent":"arocomputer-ai","x-api-key":"k"},
@@ -533,7 +572,7 @@
   {
     "name":"anthropic passes an effort through unchanged",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"anthropic"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"anthropic"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}],"effort":"xhigh"},
     "url":"https://example.invalid/v1/messages",
     "headers":{"accept":"text/event-stream","anthropic-version":"2023-06-01","content-type":"application/json","user-agent":"arocomputer-ai","x-api-key":"k"},
@@ -542,7 +581,7 @@
   {
     "name":"anthropic thinking with an automatic tool choice",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"anthropic"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"anthropic"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}],"effort":"low","tools":[{"name":"lookup","description":"Look up one item","schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}}],"choice":"auto"},
     "url":"https://example.invalid/v1/messages",
     "headers":{"accept":"text/event-stream","anthropic-version":"2023-06-01","content-type":"application/json","user-agent":"arocomputer-ai","x-api-key":"k"},
@@ -569,42 +608,42 @@
   {
     "name":"output budget of zero",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"chat"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"chat"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}],"maxTokens":0},
     "rejected":true
   },
   {
     "name":"fractional output budget",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"responses"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"responses"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}],"maxTokens":1.5},
     "rejected":true
   },
   {
     "name":"required choice without tools",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"chat"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"chat"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}],"choice":"required"},
     "rejected":true
   },
   {
     "name":"named choice for an unknown tool",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"responses"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"responses"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}],"tools":[{"name":"lookup","description":"Look up one item","schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}}],"choice":{"name":"missing"}},
     "rejected":true
   },
   {
     "name":"duplicate tool names under a choice",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"chat"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"chat"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}],"tools":[{"name":"lookup","description":"Look up one item","schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}},{"name":"lookup","description":"Look up one item","schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}}],"choice":"auto"},
     "rejected":true
   },
   {
     "name":"anthropic forced tool with thinking",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"anthropic"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"anthropic"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}],"effort":"high","tools":[{"name":"lookup","description":"Look up one item","schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}}],"choice":"required"},
     "url":"https://example.invalid/v1/messages",
     "headers":{"accept":"text/event-stream","anthropic-version":"2023-06-01","content-type":"application/json","user-agent":"arocomputer-ai","x-api-key":"k"},
@@ -613,7 +652,7 @@
   {
     "name":"anthropic named tool with thinking",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"anthropic"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"anthropic"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}],"effort":"low","tools":[{"name":"lookup","description":"Look up one item","schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}}],"choice":{"name":"lookup"}},
     "url":"https://example.invalid/v1/messages",
     "headers":{"accept":"text/event-stream","anthropic-version":"2023-06-01","content-type":"application/json","user-agent":"arocomputer-ai","x-api-key":"k"},
@@ -622,21 +661,21 @@
   {
     "name":"remote HTTP with a key",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"http://example.invalid/v1","protocol":"chat"},
+    "options":{"key":"k","baseURL":"http://example.invalid/v1","protocol":"chat"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}]},
     "rejected":true
   },
   {
     "name":"API root with a query",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1?x=1","protocol":"chat"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1?x=1","protocol":"chat"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}]},
     "rejected":true
   },
   {
     "name":"API root with URL credentials",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://u:p@example.invalid/v1","protocol":"chat"},
+    "options":{"key":"k","baseURL":"https://u:p@example.invalid/v1","protocol":"chat"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}]},
     "rejected":true
   },
@@ -664,7 +703,7 @@
   {
     "name":"blank model",
     "connect":"custom/ ",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"chat"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"chat"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}]},
     "rejected":true
   },
@@ -678,7 +717,7 @@
   {
     "name":"OpenRouter at another address",
     "connect":"openrouter/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}]},
     "rejected":true
   },
@@ -692,14 +731,14 @@
   {
     "name":"Azure outside its resource domain",
     "connect":"azure/fixture",
-    "options":{"key":"k","url":"https://example.invalid/openai/v1"},
+    "options":{"key":"k","baseURL":"https://example.invalid/openai/v1"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}]},
     "rejected":true
   },
   {
     "name":"Bedrock outside its regional endpoints",
     "connect":"amazon-bedrock/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}]},
     "rejected":true
   },
@@ -713,7 +752,7 @@
   {
     "name":"ChatGPT at an API gateway",
     "connect":"chatgpt/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","namespace":"demo"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","namespace":"demo"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}]},
     "rejected":true
   },
@@ -727,14 +766,14 @@
   {
     "name":"OpenCode Go at another address",
     "connect":"opencode-go/fixture",
-    "options":{"key":"go-key","url":"https://example.invalid/v1","app":"demo/1.0"},
+    "options":{"key":"go-key","baseURL":"https://example.invalid/v1","app":"demo/1.0"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}],"session":"s-1"},
     "rejected":true
   },
   {
     "name":"negative retry count",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","protocol":"chat","retries":-1},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","protocol":"chat","retries":-1},
     "turn":{"messages":[{"role":"user","text":"Look it up"}]},
     "rejected":true
   },
@@ -769,7 +808,7 @@
   {
     "name":"openai preset on an anonymous server of your own",
     "connect":"openai/fixture",
-    "options":{"key":"","url":"https://example.invalid/v1"},
+    "options":{"key":"","baseURL":"https://example.invalid/v1"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}]},
     "url":"https://example.invalid/v1/responses",
     "headers":{"accept":"text/event-stream","content-type":"application/json","user-agent":"arocomputer-ai"},
@@ -785,7 +824,7 @@
   {
     "name":"a namespace outside Responses",
     "connect":"custom/fixture",
-    "options":{"key":"k","url":"https://example.invalid/v1","namespace":"demo"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1","namespace":"demo"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}]},
     "rejected":true
   },
@@ -799,7 +838,7 @@
   {
     "name":"a model ID containing slashes",
     "connect":"custom/org/model",
-    "options":{"key":"k","url":"https://example.invalid/v1"},
+    "options":{"key":"k","baseURL":"https://example.invalid/v1"},
     "turn":{"messages":[{"role":"user","text":"Look it up"}]},
     "url":"https://example.invalid/v1/chat/completions",
     "headers":{"accept":"text/event-stream","authorization":"Bearer k","content-type":"application/json","user-agent":"arocomputer-ai"},

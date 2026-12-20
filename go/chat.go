@@ -20,7 +20,7 @@ type chatClient struct {
 // fragments keyed by index. On the Gemini endpoint it also replays thought
 // signatures with their calls.
 func Chat(endpoint Endpoint) Provider {
-	return chatClient{endpoint, strings.TrimRight(endpoint.URL, "/") == googleRoot}
+	return chatClient{endpoint, strings.TrimRight(endpoint.BaseURL, "/") == googleRoot}
 }
 
 func (c chatClient) Generate(ctx context.Context, req Request) (Reply, error) {

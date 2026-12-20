@@ -8,13 +8,13 @@ user sees any text.
 ## Set a deadline
 
 Set `timeout` on `connect` to a number of milliseconds for the whole turn, or
-limit each phase with `timeout: { total: 30_000, first: 10_000, idle: 5_000 }`.
+limit each phase with `timeout: { total: 30_000, firstByte: 10_000, idle: 5_000 }`.
 Use positive integers. There's no timeout by default.
 
 | Field | Stops the request when |
 | --- | --- |
 | `total` | The whole turn runs out of time, including key lookup, renewals, retries and waits |
-| `first` | The first nonempty body chunk hasn't arrived since the HTTP request started |
+| `firstByte` | The first nonempty body chunk hasn't arrived since the HTTP request started |
 | `idle` | No further body bytes arrive after the first chunk |
 
 A heartbeat resets the idle timer. Keep a total deadline when a provider
@@ -71,7 +71,7 @@ output and each attempt's timing goes to standard error.
 import { user } from "@arocomputer/ai"
 import { chat, retry } from "@arocomputer/ai/protocols"
 
-const local = chat({ url: "http://127.0.0.1:11434/v1", key: "" })
+const local = chat({ baseURL: "http://127.0.0.1:11434/v1", key: "" })
 const client = retry(local, {
   attempts: 2,
   budget: 10_000,
@@ -84,7 +84,7 @@ const reply = await client.generate({
   messages: [user("What does port in use mean?")],
   signal: AbortSignal.timeout(12_000),
   onText: (text) => process.stdout.write(text),
-  onStats: ({ requests, first, elapsed }) => console.error({ requests, first, elapsed }),
+  onStats: ({ requests, firstText, elapsed }) => console.error({ requests, firstText, elapsed }),
 })
 if (reply.outcome !== "text") throw new Error(reply.outcome)
 ```
@@ -112,8 +112,8 @@ gets a scripted 503 response. The second succeeds and prints `Ready 2`.
 ## Measure latency
 
 `onStats` receives one record per attempt. A renewal can raise
-`requests` to two within a record. Compare `first` with `elapsed`, both in milliseconds,
-to distinguish a slow start from a long answer. A tool-only response
+`requests` to two within a record. Compare `firstText` with `elapsed`, both in
+milliseconds, to distinguish a slow start from a long answer. A tool-only response
 may have no first text time.
 
 On a valid response, `outcome` records how the attempt ended.

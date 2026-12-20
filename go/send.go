@@ -98,9 +98,13 @@ type counted struct {
 	idle     time.Duration
 	failed   bool
 	received int
+	err      error // An interruption to report once the bytes before it are read.
 }
 
 func (c *counted) Read(p []byte) (int, error) {
+	if c.err != nil {
+		return 0, c.err
+	}
 	n, err := c.body.Read(p)
 	if stopped := cause(c.ctx); stopped != nil {
 		return 0, stopped
@@ -117,7 +121,11 @@ func (c *counted) Read(p []byte) (int, error) {
 		}
 	}
 	if err != nil && err != io.EOF {
-		return 0, &Error{Message: "the response stream was interrupted", Code: "stream_interrupted"}
+		c.err = &Error{Message: "the response stream was interrupted", Code: "stream_interrupted"}
+		if n == 0 {
+			return 0, c.err
+		}
+		return n, nil
 	}
 	return n, err
 }
@@ -143,15 +151,14 @@ func send(ctx context.Context, endpoint Endpoint, path string, auth func(key str
 	if err != nil {
 		return Reply{}, err
 	}
-	target := strings.TrimRight(endpoint.URL, "/") + path
-	parsed, err := trustedURL(target, endpoint.Key == "" && endpoint.KeyFunc == nil)
+	target, err := trustedURL(endpoint.BaseURL, path, endpoint.Key == "" && endpoint.KeyFunc == nil)
 	if err != nil {
 		return Reply{}, err
 	}
 	ctx, stop := endpoint.Timeout.bound(ctx)
 	defer stop()
 	var timer *clock
-	if endpoint.Timeout.First > 0 || endpoint.Timeout.Idle > 0 {
+	if endpoint.Timeout.FirstByte > 0 || endpoint.Timeout.Idle > 0 {
 		var cancel context.CancelCauseFunc
 		ctx, cancel = context.WithCancelCause(ctx)
 		defer cancel(nil)
@@ -181,8 +188,8 @@ func send(ctx context.Context, endpoint Endpoint, path string, auth func(key str
 		if delta == "" || ctx.Err() != nil {
 			return
 		}
-		if stats.First == 0 {
-			stats.First = max(time.Since(start), 1)
+		if stats.FirstText == 0 {
+			stats.FirstText = max(time.Since(start), 1)
 		}
 		if req.OnText != nil {
 			req.OnText(delta)
@@ -205,7 +212,7 @@ func send(ctx context.Context, endpoint Endpoint, path string, auth func(key str
 				return Reply{}, err
 			}
 		}
-		request, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(payload))
+		request, err := http.NewRequestWithContext(ctx, http.MethodPost, target.String(), bytes.NewReader(payload))
 		if err != nil {
 			return Reply{}, err
 		}
@@ -220,7 +227,7 @@ func send(ctx context.Context, endpoint Endpoint, path string, auth func(key str
 		if req.Session != "" {
 			request.Header.Set("X-Opencode-Session", req.Session)
 		}
-		timer.start(endpoint.Timeout.First, "first_byte")
+		timer.start(endpoint.Timeout.FirstByte, "first_byte")
 		stats.Requests++
 		stats.Sent += int64(len(payload))
 		res, err := client.Do(request)
@@ -228,7 +235,7 @@ func send(ctx context.Context, endpoint Endpoint, path string, auth func(key str
 			if stopped := cause(ctx); stopped != nil {
 				return Reply{}, stopped
 			}
-			return Reply{}, &Error{Message: "cannot reach " + parsed.Host, Detail: err.Error()}
+			return Reply{}, &Error{Message: "cannot reach " + target.Host, Detail: err.Error()}
 		}
 		stats.RequestID = first(res.Header.Get("X-Request-Id"), res.Header.Get("Request-Id"))
 		ok := res.StatusCode >= 200 && res.StatusCode <= 299

@@ -10,11 +10,11 @@ import (
 
 // Cost is an estimate in USD for the text tokens of one turn, by component.
 type Cost struct {
-	Input   float64 `json:"input"`
-	Output  float64 `json:"output"`
-	Cached  float64 `json:"cached"`
-	Written float64 `json:"written"`
-	Total   float64 `json:"total"`
+	Input      float64 `json:"input"`
+	Output     float64 `json:"output"`
+	Cached     float64 `json:"cached"`
+	CacheWrite float64 `json:"cacheWrite"`
+	Total      float64 `json:"total"`
 }
 
 // ratesFor picks the price tier for an input size. It returns false when the
@@ -63,7 +63,7 @@ func (m Model) Cost(reply ai.Reply) (Cost, bool) {
 	if usage == nil || !ok || price == nil {
 		return Cost{}, false
 	}
-	for _, n := range []int64{usage.Input, usage.Output, usage.Cached, usage.Written} {
+	for _, n := range []int64{usage.Input, usage.Output, usage.Cached, usage.CacheWrite} {
 		if n < 0 || n > js.MaxSafe {
 			return Cost{}, false
 		}
@@ -72,7 +72,7 @@ func (m Model) Cost(reply ai.Reply) (Cost, bool) {
 	if !ok {
 		return Cost{}, false
 	}
-	amounts := []int64{usage.Input - usage.Cached - usage.Written, usage.Output, usage.Cached, usage.Written}
+	amounts := []int64{usage.Input - usage.Cached - usage.CacheWrite, usage.Output, usage.Cached, usage.CacheWrite}
 	var costs [4]float64
 	total := 0.0
 	for i, name := range []string{"input", "output", "cache_read", "cache_write"} {
@@ -96,5 +96,5 @@ func (m Model) Cost(reply ai.Reply) (Cost, bool) {
 	if math.IsInf(total, 0) {
 		return Cost{}, false
 	}
-	return Cost{Input: costs[0] / 1e6, Output: costs[1] / 1e6, Cached: costs[2] / 1e6, Written: costs[3] / 1e6, Total: total / 1e6}, true
+	return Cost{Input: costs[0] / 1e6, Output: costs[1] / 1e6, Cached: costs[2] / 1e6, CacheWrite: costs[3] / 1e6, Total: total / 1e6}, true
 }

@@ -29,7 +29,7 @@ const server = await listen(async (req, res) => {
 })
 
 try {
-  const endpoint = { url: server.url, key: "", timeout: { first: 5000 } }
+  const endpoint = { baseURL: server.url, key: "", timeout: { firstByte: 5000 } }
   const client = responses(endpoint)
   for (let turn = 0; turn <= batches; turn++) {
     let reported = 0

@@ -21,8 +21,8 @@ type DiscoveredModel struct {
 
 // Discovery is what one server said it serves, apart from catalog metadata.
 type Discovery struct {
-	// URL is the API root without trailing slashes.
-	URL string `json:"url"`
+	// BaseURL is the API root without trailing slashes.
+	BaseURL string `json:"baseURL"`
 	// Source is always "server": an observation, not catalog metadata.
 	Source string            `json:"source"`
 	Models []DiscoveredModel `json:"models"`
@@ -34,8 +34,8 @@ type Discovery struct {
 // renew once on HTTP 401. The response is limited to 4 MiB unless
 // Limits.Response says otherwise, and to 30 seconds when ctx has no deadline.
 func Discover(ctx context.Context, endpoint ai.Endpoint) (Discovery, error) {
-	if js.Blank(endpoint.URL) || endpoint.URL != js.Trim(endpoint.URL) {
-		return Discovery{}, errors.New("ai: a URL is required without surrounding whitespace")
+	if js.Blank(endpoint.BaseURL) || endpoint.BaseURL != js.Trim(endpoint.BaseURL) {
+		return Discovery{}, errors.New("ai: a BaseURL is required without surrounding whitespace")
 	}
 	if endpoint.Limits.Response == 0 {
 		endpoint.Limits.Response = 4 << 20
@@ -48,7 +48,7 @@ func Discover(ctx context.Context, endpoint ai.Endpoint) (Discovery, error) {
 	if err != nil {
 		return Discovery{}, &ai.Error{Message: "Invalid model list", Status: 200, Code: "invalid_model_list"}
 	}
-	list.URL = strings.TrimRight(endpoint.URL, "/")
+	list.BaseURL = strings.TrimRight(endpoint.BaseURL, "/")
 	return list, nil
 }
 

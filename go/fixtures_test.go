@@ -30,7 +30,7 @@ func wire(events ...json.RawMessage) string {
 // scripted connects to a custom endpoint whose transport is the given function.
 func scripted(t testing.TB, protocol Protocol, transport fixture.RoundTrip) *Client {
 	t.Helper()
-	client, err := Connect("custom/fixture", Options{URL: "https://example.invalid/v1", Protocol: protocol,
+	client, err := Connect("custom/fixture", Options{BaseURL: "https://example.invalid/v1", Protocol: protocol,
 		HTTPClient: &http.Client{Transport: transport},
 	})
 	if err != nil {
@@ -301,7 +301,7 @@ func TestPortableErrors(t *testing.T) {
 		}
 		t.Run(f.Name, func(t *testing.T) {
 			connect := func(retries int) *Client {
-				client, err := Connect("custom/fixture", Options{URL: "https://example.invalid/v1", Key: "k", Protocol: protocol, Retries: retries,
+				client, err := Connect("custom/fixture", Options{BaseURL: "https://example.invalid/v1", Key: "k", Protocol: protocol, Retries: retries,
 					HTTPClient: &http.Client{Transport: fixture.RoundTrip(func(*http.Request) (*http.Response, error) {
 						if f.Status != 0 {
 							return fixture.Reply(f.Status, f.Body, f.Headers), nil
