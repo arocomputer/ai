@@ -9,7 +9,7 @@ name: release
 # A ts/ tag runs the same checks as CI, builds the npm package and verifies it
 # from its tarball, then, after the owner approves, attests it, publishes a
 # GitHub release with the notes and the package on npm, and installs it from
-# npm on Linux and macOS. A vX.Y.Z-suffix version is a pre-release: npm's
+# npm on Linux and macOS. GitHub's "Latest" mark stays on the TypeScript release. A vX.Y.Z-suffix version is a pre-release: npm's
 # "next", not "latest".
 #
 # A go/ tag is the Go release, as Go requires for a module in a folder: anyone
@@ -199,14 +199,15 @@ jobs:
         uses: arocomputer/actions/release/notes@ccf6e77d85a53c09f4c5f303b190362952d9af75 # release/notes/v1.2.0
         with:
           tag: ${{ github.ref_name }}
-      - uses: arocomputer/actions/release/publish@d48744a9d3e1b3306f866de82c3d5d3f8666e189 # release/publish/v1.1.0
+      - uses: arocomputer/actions/release/publish@d7b94135aeb94882e133a0ddfce05d583f95c29a # release/publish/v1.2.0
         with:
           tag: ${{ github.ref_name }}
           title: ${{ steps.package.outputs.title }}
+          latest: "true"
           files: ${{ steps.package.outputs.tarball }}
           notes: ${{ steps.notes.outputs.file }}
           token: ${{ github.token }}
-      - uses: arocomputer/actions/release/npm@d0e6dff27e7612174e7103f769a80ad5d7271d32 # release/npm/v1.1.0
+      - uses: arocomputer/actions/release/npm@cedec2686f0a07f63d63cbac1f057492f971ee88 # release/npm/v1.1.1
         with:
           tag: ${{ github.ref_name }}
           tarball: ${{ steps.package.outputs.tarball }}
@@ -281,10 +282,11 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: echo "title=Go ${TAG#go/}" >> "$GITHUB_OUTPUT"
-      - uses: arocomputer/actions/release/publish@d48744a9d3e1b3306f866de82c3d5d3f8666e189 # release/publish/v1.1.0
+      - uses: arocomputer/actions/release/publish@d7b94135aeb94882e133a0ddfce05d583f95c29a # release/publish/v1.2.0
         with:
           tag: ${{ github.ref_name }}
           title: ${{ steps.title.outputs.title }}
+          latest: "false"
           notes: ${{ steps.notes.outputs.file }}
           token: ${{ github.token }}
 
