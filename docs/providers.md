@@ -48,7 +48,7 @@ Keep keys on the server or in a local user's secure store. For ChatGPT plan
 access, [add ChatGPT sign-in](chatgpt.md). The Anthropic connection requires
 an API key. Claude subscription tokens are unsupported.
 
-### Set the effort on Claude
+## Set the effort on Claude
 
 `effort` takes the level your model supports, such as `low`, `high` or
 `max`. Ai sends it unchanged with adaptive thinking turned on, so Claude
