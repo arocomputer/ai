@@ -1,7 +1,7 @@
 # Add ChatGPT sign-in
 
 Let users of an eligible local open-source app connect their ChatGPT
-plan. Check [OpenAI’s eligibility and token sharing requirements](https://developers.openai.com/siwc/token-sharing-open-source)
+plan. Check [OpenAI's eligibility and token sharing requirements](https://developers.openai.com/siwc/token-sharing-open-source)
 first. If you have an API key, [connect to OpenAI](providers.md#openai-and-anthropic)
 directly.
 

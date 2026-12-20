@@ -103,7 +103,12 @@ export async function send(
       if (!res.ok) {
         const decoder = new TextDecoder()
         let text = ""
-        for await (const chunk of chunks) text += decoder.decode(chunk, { stream: true })
+        try {
+          for await (const chunk of chunks) text += decoder.decode(chunk, { stream: true })
+        } catch (err) {
+          // The status and Retry-After still count when the explanation is cut off.
+          if (!(err instanceof ProviderError) || err.code !== "stream_interrupted") throw err
+        }
         signal?.throwIfAborted()
         clock?.clear()
         if (res.status === 401 && !attempt && typeof endpoint.key === "function") continue

@@ -23,10 +23,17 @@ const defaults = {
 
 export type ProviderName = keyof typeof defaults
 
+/** True for OpenAI's own API root, however it's spelled. */
+export function isOpenAI(baseURL: string) {
+  const url = URL.parse(baseURL)
+  return !!url && url.origin + url.pathname.replace(/\/+$/, "") === endpoints.openai
+}
+
 /** True for a hosted service at its own address. A caller's own server may allow anonymous requests. */
 export function needsKey(provider: ProviderName, baseURL: string) {
+  // A wrong path still reaches the provider, so the host alone decides.
   if (provider === "openai" || provider === "anthropic")
-    return baseURL === endpoints[provider]
+    return URL.parse(baseURL)?.hostname.replace(/\.$/, "") === new URL(endpoints[provider]).hostname
   return provider !== "custom" && provider !== "llama.cpp" && provider !== "ollama"
 }
 

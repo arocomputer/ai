@@ -14,8 +14,7 @@ and result.
 
 ## Offer one tool
 
-This example uses named tool choice from the current source build.
-Save it as `tools.mts` in [your project](install.md). Choose a model with
+Save this as `tools.mts` in [your project](install.md). Choose a model with
 [tool support](catalog.md#check-a-model) and set the
 [OpenAI environment variables](first.md#stream-a-live-reply). The example
 makes up to two billable requests.
@@ -36,7 +35,7 @@ const first = await ai.generate({ messages, tools, choice: { name: "preview_port
 if (first.outcome !== "tools" || first.calls.length !== 1)
   throw new Error("Expected exactly one tool call")
 
-const [call] = first.calls
+const call = first.calls[0]!
 if (call.name !== "preview_port" || Object.keys(JSON.parse(call.arguments)).length)
   throw new Error("Unexpected tool or arguments")
 
@@ -85,7 +84,7 @@ with a weaker choice.
 Wrap a tool in `tool` to have its arguments checked and typed. With a
 schema from [Zod or a similar library](structured.md#choose-a-validator), one
 definition tells the model what to send, checks what came back and gives
-`args` its type.
+`args` its type. This example needs `bun add zod`.
 
 ```ts
 import { decode, tool, type Call } from "@arocomputer/ai"
@@ -93,7 +92,7 @@ import { z } from "zod"
 
 const lookup = tool({
   name: "preview_port",
-  description: "Read a project’s preview port.",
+  description: "Read a project's preview port.",
   schema: z.object({ project: z.string().min(1) }),
 })
 
@@ -116,7 +115,8 @@ a model to the requested record and keep the original status visible.
 ## Decide what can run
 
 Ai checks the entire batch for valid identities, unique call IDs and
-JSON object arguments. Your app checks the tool name, argument schema,
+JSON object arguments. JavaScript rounds whole numbers above 2^53, so describe
+longer IDs as strings. Your app checks the tool name, argument schema,
 project access and permissions. In the example, the only allowed tool
 takes an empty object and reads a value already available to the caller.
 

@@ -2,35 +2,43 @@
 
 ## go/Unreleased
 
-Short names, Claude effort levels and safer errors
+Test your AI app without a model
+
+Write the replies, tool calls and failures you want, and `aitest.Script` sends
+them to your code with no key or network. Names are shorter too, so
+[update your code](docs/migrate.md) when you upgrade.
 
 ### New
 
-- [Test your app without a model](docs/testing.md). `aitest.Script` answers a client offline with the text, tool calls and failures you choose.
-- `ai.User` and `ai.Answer` build the messages you send, and `reply.Text` and `reply.Calls` read the ones you get back.
+- [Test your app without a model](docs/testing.md). `aitest.Script` works with every provider and protocol, and `model.Requests()` shows what your code sent.
+- `ai.User` and `ai.Answer` build the messages you send. `reply.Text` and `reply.Calls` read the ones you get back.
 
 ### Improved
 
-- **Breaking:** names are shorter, and you connect with `ai.Connect("openai/gpt-5", ai.Options{Key: key})`. [Update your code](docs/migrate.md). Saved messages still work.
+- **Breaking:** you connect with `ai.Connect("openai/gpt-5", ai.Options{Key: key})`, and most names are shorter. [Update your code](docs/migrate.md). Saved conversations still work.
+- Ai now needs Go 1.27. `client.Parse` uses its generic methods and replaces `ai.Structured`.
 - The catalog, OpenRouter sign-in and OpenCode Go usage have [their own packages](docs/migrate.md#import-by-topic): `models`, `openrouter` and `opencode`.
+- Long Claude answers use far less memory. In our test, reading a 128 KB answer allocates 32 MB in total instead of 1.1 GB.
 - `ai.Tool` replaces `ai.TypedTool`, so a turn and `ai.Decode` take the same tools.
-- ChatGPT sign-in no longer takes a test origin. `chatgpt.WithHTTPClient` covers it.
-- `client.Parse` replaces `ai.Structured`. Ai now needs Go 1.27.
+- An `ai.Error` message is safe to log. The provider's explanation can repeat your prompt, so it's now in `Detail`. ChatGPT sign-in errors do the same.
+- `Connect` fails when a hosted provider has no key, and lists the valid providers when you mistype one.
 - `reply.Usage` is nil when the provider didn't report it.
 - `Connect` rejects a `Namespace` outside Responses, and ChatGPT plans reject `MaxTokens`. Ai used to ignore both.
-- Error messages no longer quote the provider. Its explanation, which can repeat your prompt, moved to `Detail`. ChatGPT sign-in errors do the same.
-- `Connect` names the valid providers when it doesn't recognize one, and asks for a key when a hosted provider has none.
-- Waits between retries vary, so clients that failed together don't all return together.
+- When the provider doesn't say how long to wait, retry waits vary, so clients that failed together don't all return together.
+- ChatGPT sign-in no longer takes a test origin. Use `chatgpt.WithHTTPClient` instead.
 
 ### Fixed
 
-- [`Effort`](docs/providers.md#set-the-effort-on-claude) works on current Claude models, including `xhigh` and `max`. Ai sent a thinking budget that Claude 4.7 and later reject. Claude models that accept only a budget now reject `Effort`.
-- Ai sends `MaxTokens` to Claude exactly as you set it.
-- Text that arrives together with a connection failure is kept. Ai used to drop it, and could then repeat the request.
-- When Claude sends a tool call's arguments all at once, a repeated argument fails the turn.
-- An API root without a host name is rejected before Ai asks for your key.
-- OpenAI turns carry their reasoning forward when your `BaseURL` ends in a slash.
-- A hosted provider never gets your prompt when `KeyFunc` returns an empty key.
+- [`Effort`](docs/providers.md#set-the-effort-on-claude) works on current Claude models, including `xhigh` and `max`. Ai used to send a thinking budget, which Claude 4.7 and later reject. Claude models before 4.6 don't accept `Effort`, so leave it out for them.
+- Ai sends `MaxTokens` to Claude exactly as you set it. With `Effort`, it used to raise your limit by thousands of tokens.
+- You keep text that arrives together with a connection failure. Ai used to drop it, and could then repeat the request.
+- Leaving a `Stream` loop early waits for the request to end, so `OnStats` and `OnRetry` never run after the loop.
+- A `BaseURL` without a host name, such as `https://:8443/v1`, is rejected before Ai asks for your key.
+- A client from `Connect` never sends a hosted provider your prompt when `KeyFunc` returns an empty key.
+- A rate limit keeps its `Retry-After` wait when the connection drops partway through the error.
+- A system or user message inside a Responses reply can't join your conversation. Ai used to send it back on the next turn.
+- When Claude sends a tool call's arguments all at once, a repeated argument fails a completed turn.
+- OpenAI models keep their reasoning between turns when your `BaseURL` ends in a slash.
 
 ## go/v0.1.1 · 2026-12-20
 
@@ -55,35 +63,41 @@ as the TypeScript client does.
 
 ## ts/Unreleased
 
-Short names, Claude effort levels and safer errors
+Zod in, typed answers out
+
+Hand `parse` a Zod schema and you get back a value that's already checked and
+typed. ArkType and Valibot work too, and Ai still has no dependencies. Most names
+are shorter now, so [update your code](docs/migrate.md) when you upgrade.
 
 ### New
 
-- `parse` and `tool` accept schemas from [Zod, ArkType or Valibot](docs/structured.md#choose-a-validator). One schema tells the model what to send, checks the result and gives it a type. Ai still has no dependencies.
-- [Test your app without a model](docs/testing.md). `script` from `@arocomputer/ai/test` answers a client offline with the text, tool calls and failures you choose.
-- `user` and `answer` build the messages you send, and `reply.text` and `reply.calls` read the ones you get back.
-- A rejected structured answer throws an [`AnswerError`](docs/structured.md#choose-how-to-request-json) that keeps the reply and its token usage.
+- `parse` and `tool` take [Zod, ArkType or Valibot schemas](docs/structured.md#choose-a-validator). One schema tells the model what to send, checks the result and gives it a type.
+- [Test your app without a model](docs/testing.md). `script` from `@arocomputer/ai/test` answers your client with the replies, tool calls and failures you write. It needs no key or network.
+- `user` and `answer` build the messages you send. `reply.text` and `reply.calls` read the ones you get back.
+- A rejected structured answer throws an [`AnswerError`](docs/structured.md#choose-how-to-request-json). It keeps the reply, so you can see what the model wrote and the tokens it used.
 
 ### Improved
 
-- **Breaking:** names are shorter, and you connect with `connect("openai/gpt-5", { key })`. [Update your code](docs/migrate.md). Saved messages still work.
+- **Breaking:** you connect with `connect("openai/gpt-5", { key })`, and most names are shorter. [Update your code](docs/migrate.md). Saved conversations still work. A `^0.1.1` range in your `package.json` accepts this version, so pin `0.1.1` if you aren't ready.
+- [`stream`](docs/stream.md) gives you plain text in a `for await` loop, then the whole reply from `await stream.reply`. It replaces `onText` on a connected client.
 - The catalog, protocol clients, OpenRouter sign-in and OpenCode Go usage have [their own imports](docs/migrate.md#import-by-topic), such as `@arocomputer/ai/models`.
-- [`stream`](docs/stream.md) gives you plain text, and `await stream.reply` the completed reply. It replaces `onText` on a connected client. `onText` remains on the protocol clients.
-- ChatGPT sign-in accepts your own `fetch`, for example to control proxies. It replaces the test origin.
-- `reply.usage` is absent when the provider didn't report it.
+- A `ProviderError` is safe to log. The provider's explanation can repeat your prompt, so it's now in `detail`, and printing the error leaves it out. When OpenAI refuses a ChatGPT sign-in or renewal, a new `SignInError` does the same.
+- `connect` throws as soon as you forget the key, and lists the valid providers when you mistype one.
+- `reply.usage` is absent when the provider didn't report it. It replaces `usageKnown`.
 - `connect` rejects a `namespace` outside Responses, and ChatGPT plans reject `maxTokens`. Ai used to ignore both.
-- Error messages no longer quote the provider. Its explanation, which can repeat your prompt, moved to `detail`. ChatGPT sign-in does the same in a `SignInError`.
-- `connect` names the valid providers when it doesn't recognize one, and asks for a key when you forget it. A missing key used to fail on the first request.
-- Waits between retries vary, so clients that failed together don't all return together.
+- When the provider doesn't say how long to wait, retry waits vary, so clients that failed together don't all return together.
+- ChatGPT sign-in takes your own `fetch`, for example to use a proxy. It replaces `testOrigin`.
 
 ### Fixed
 
-- [`effort`](docs/providers.md#set-the-effort-on-claude) works on current Claude models, including `xhigh` and `max`. Ai sent a thinking budget that Claude 4.7 and later reject. Claude models that accept only a budget now reject `effort`.
-- Ai sends `maxTokens` to Claude exactly as you set it.
-- When Claude sends a tool call's arguments all at once, a repeated argument fails the turn. Ai used to keep the last value silently.
-- An API root without a host name is rejected before Ai asks for your key.
-- OpenAI turns carry their reasoning forward when your `baseURL` ends in a slash.
-- A hosted provider never gets your prompt when your key function returns an empty key.
+- [`effort`](docs/providers.md#set-the-effort-on-claude) works on current Claude models, including `xhigh` and `max`. Ai used to send a thinking budget, which Claude 4.7 and later reject. Claude models before 4.6 don't accept `effort`, so leave it out for them.
+- Ai sends `maxTokens` to Claude exactly as you set it. With `effort`, it used to raise your limit by thousands of tokens.
+- An empty host name in `baseURL` is an error. When `HOST` was empty, `https://${HOST}/v1` used to send your key to a server named `v1`.
+- A client from `connect` never sends a hosted provider your prompt when your key function returns an empty key.
+- A rate limit keeps its `Retry-After` wait when the connection drops partway through the error.
+- A system or user message inside a Responses reply can't join your conversation. Ai used to send it back on the next turn.
+- When Claude sends a tool call's arguments all at once, a repeated argument fails a completed turn. Ai used to keep the last value without telling you.
+- OpenAI models keep their reasoning between turns when your `baseURL` ends in a slash.
 - A command-line app no longer exits while [ChatGPT sign-in](docs/chatgpt.md) waits for the browser. Call `close` when you finish.
 
 ## ts/v0.1.1 · 2026-12-20

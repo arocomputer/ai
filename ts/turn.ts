@@ -120,7 +120,7 @@ export type Provider = { generate(req: Request): Promise<Reply> }
 export class ProviderError extends Error {
   status: number
   code: string
-  /** The provider's own explanation. Treat it as untrusted and private. */
+  /** The provider's own explanation. Untrusted and private, so printing the error leaves it out. */
   detail?: string
   /** Milliseconds the provider asked to wait before retrying, from Retry-After. */
   wait?: number
@@ -137,7 +137,7 @@ export class ProviderError extends Error {
     this.name = "ProviderError"
     this.status = status
     this.code = code
-    this.detail = detail
+    Object.defineProperty(this, "detail", { value: detail, writable: true, configurable: true, enumerable: false })
     this.wait = wait
   }
 }

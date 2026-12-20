@@ -45,7 +45,7 @@ export class CallbackError extends Error {}
 
 /**
  * A refusal from OpenAI. The message repeats only `code`, such as `invalid_grant`, so it's safe to
- * log. `detail` is OpenAI's own explanation. `status` is 0 for a sign-in refused in the browser.
+ * log. `detail` is OpenAI's own explanation, which printing the error leaves out. `status` is 0 for a sign-in refused in the browser.
  */
 export class SignInError extends Error {
   status: number
@@ -57,7 +57,8 @@ export class SignInError extends Error {
     this.name = "SignInError"
     this.status = status
     this.code = id
-    if (typeof detail === "string") this.detail = detail
+    const value = typeof detail === "string" ? detail : undefined
+    Object.defineProperty(this, "detail", { value, writable: true, configurable: true, enumerable: false })
   }
 }
 

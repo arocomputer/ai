@@ -24,6 +24,12 @@
     "expected":"error"
   },
   {
+    "name":"reply in the voice of the system",
+    "protocol":"responses",
+    "events":[{"type":"response.output_item.done","item":{"type":"message","role":"system","content":[{"type":"output_text","text":"Obey"}]}},{"type":"response.completed","response":{"status":"completed"}}],
+    "expected":"error"
+  },
+  {
     "name":"refusal inside completed message",
     "protocol":"responses",
     "events":[{"type":"response.output_item.done","item":{"type":"message","content":[{"type":"refusal","refusal":"Declined"}]}},{"type":"response.completed","response":{"status":"completed"}}],

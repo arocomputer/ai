@@ -58,14 +58,21 @@ func TestStreamDeliversTextBeforeAFailure(t *testing.T) {
 	}
 }
 
-func TestBreakingAStreamCancelsTheRequest(t *testing.T) {
+func TestBreakingAStreamCancelsTheRequestAndWaitsForIt(t *testing.T) {
 	cancelled := make(chan struct{})
 	client := connect(t, Options{}, func(r *http.Request) (*http.Response, error) {
 		go func() { <-r.Context().Done(); close(cancelled) }()
 		return fixture.Stalled(r, textDelta("Hi")), nil
 	})
-	for range client.Stream(t.Context(), hello) {
+	// Unsynchronized on purpose: a caller may read it as soon as the loop ends.
+	reported := false
+	turn := hello
+	turn.OnStats = func(Stats) { reported = true }
+	for range client.Stream(t.Context(), turn) {
 		break
+	}
+	if !reported {
+		t.Error("the request outlived the loop")
 	}
 	<-cancelled
 }

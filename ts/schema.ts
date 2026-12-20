@@ -70,10 +70,12 @@ function adapt(node: Record<string, unknown>, rejects: Rejects = () => false, cl
   if (notes.length) out.description = [out.description, `{${notes.join(", ")}}`].filter(Boolean).join(" ")
   return out
 }
+
 /** Validate a value, or throw an error that names each field that failed. */
 export function check<T>(schema: Schema<T>, value: unknown): T | Promise<T> {
   const result = schema["~standard"].validate(value)
-  return result instanceof Promise ? result.then(unwrap) : unwrap(result)
+  // A validator's promise can come from another JavaScript context, where instanceof fails.
+  return "then" in result ? Promise.resolve(result).then(unwrap) : unwrap(result)
 }
 
 function unwrap<T>(result: Result<T>): T {

@@ -8,7 +8,7 @@ and cancellation with a local model, run the [chat example](../examples/README.m
 
 ## Display the text
 
-Save this as `stream.mts` in a project using the current source build.
+Save this as `stream.mts` in [your project](install.md).
 Set the [OpenAI environment variables](first.md#stream-a-live-reply).
 Run `bun stream.mts` or `node stream.mts`. Each attempt may incur charges.
 

@@ -19,9 +19,7 @@ You can reuse the client across conversations.
 | `custom` | Chat Completions | Trusted `baseURL` and key, or `""` for a server that needs none |
 | `chatgpt` | Responses | Eligible plan token and an app-specific `namespace` |
 
-Presets other than OpenAI, Anthropic, ChatGPT and custom servers require
-the current source build. Check [account access](accounts.md)
-before using a subscription. Each preset uses the provider's compatible
+Check [account access](accounts.md) before using a subscription. Each preset uses the provider's compatible
 endpoint. Model features can differ from its native API.
 
 ## OpenAI and Anthropic
@@ -68,7 +66,7 @@ alias so your app can refer to it by name.
 llama-server -m /path/to/model.gguf --alias local --host 127.0.0.1 --port 8080
 ```
 
-With the current source build, save this as `local.mts`. The preset uses
+Save this as `local.mts`. The preset uses
 `http://127.0.0.1:8080/v1` and streaming Chat Completions by default.
 An empty key sends no authorization header.
 
@@ -101,7 +99,7 @@ model ID it serves, including any slashes. For example, to use the same script w
 server on port 1234, replace the client setup with this code.
 
 ```ts
-import { connect } from "@arocomputer/ai"
+import { connect, user } from "@arocomputer/ai"
 
 const ai = connect("custom/your-model-id", {
   baseURL: "http://127.0.0.1:1234/v1",

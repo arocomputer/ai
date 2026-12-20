@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -40,6 +41,12 @@ var (
 	bedrockRoot = regexp.MustCompile(`^https://(bedrock-runtime\.[a-z0-9-]+\.amazonaws\.com/openai|bedrock-mantle\.[a-z0-9-]+\.api\.aws)/v1$`)
 )
 
+// isOpenAI reports whether root is OpenAI's own API root, however it is spelled.
+func isOpenAI(root string) bool {
+	u, err := url.Parse(root)
+	return err == nil && strings.ToLower(u.Scheme)+"://"+strings.TrimSuffix(strings.ToLower(u.Host), ":443")+strings.TrimRight(u.Path, "/") == openAIRoot
+}
+
 // needsKey reports whether root is a hosted service's own address. A caller's
 // own server may allow anonymous requests.
 func needsKey(provider, root string) bool {
@@ -47,7 +54,10 @@ func needsKey(provider, root string) bool {
 	case "custom", "llama.cpp", "ollama":
 		return false
 	case "openai", "anthropic":
-		return root == presets[provider].root
+		// A wrong path still reaches the provider, so the host alone decides.
+		public, _ := url.Parse(presets[provider].root)
+		u, err := url.Parse(root)
+		return err == nil && strings.TrimSuffix(strings.ToLower(u.Hostname()), ".") == public.Hostname()
 	}
 	return true
 }

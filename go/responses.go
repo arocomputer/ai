@@ -152,7 +152,7 @@ func checkStatus(it any, partial bool) error {
 func decodeResponses(stream *events, onText func(string), namespace string) (Reply, error) {
 	type announced struct {
 		item any
-		args *string
+		args *strings.Builder // Nil until the stream sends any.
 		done bool
 	}
 	var streamed []item
@@ -194,7 +194,8 @@ func decodeResponses(stream *events, onText func(string), namespace string) (Rep
 					return Reply{}, invalid("invalid initial tool arguments")
 				}
 				if s != "" {
-					entry.args = &s
+					entry.args = &strings.Builder{}
+					entry.args.WriteString(s)
 				}
 			}
 			pending[index] = entry
@@ -212,16 +213,19 @@ func decodeResponses(stream *events, onText func(string), namespace string) (Rep
 				if !ok {
 					return Reply{}, invalid("invalid tool delta")
 				}
-				if call.args != nil {
-					delta = *call.args + delta
+				if call.args == nil {
+					call.args = &strings.Builder{}
 				}
-				call.args = &delta
+				call.args.WriteString(delta)
 			} else {
 				arguments, ok := js.At(data, "arguments").(string)
-				if !ok || call.args != nil && arguments != *call.args {
+				if !ok || call.args != nil && arguments != call.args.String() {
 					return Reply{}, invalid("conflicting tool arguments")
 				}
-				call.args = &arguments
+				if call.args == nil {
+					call.args = &strings.Builder{}
+					call.args.WriteString(arguments)
+				}
 				call.done = true
 			}
 		case "response.output_item.done":
@@ -237,7 +241,7 @@ func decodeResponses(stream *events, onText func(string), namespace string) (Rep
 			done := js.At(data, "item")
 			if call := pending[index]; known && call != nil {
 				conflict := js.At(done, "type") != "function_call" ||
-					call.args != nil && !js.Same(*call.args, js.At(done, "arguments"))
+					call.args != nil && !js.Same(call.args.String(), js.At(done, "arguments"))
 				for _, key := range []string{"id", "call_id", "name", "namespace"} {
 					conflict = conflict || !js.Same(js.At(call.item, key), js.At(done, key))
 				}
@@ -320,6 +324,10 @@ func decodeResponses(stream *events, onText func(string), namespace string) (Rep
 					}
 					calls = append(calls, looseCall{js.At(it.value, "call_id"), name, js.At(it.value, "arguments")})
 				case "message":
+					// The item is replayed as it came, so another role would speak for the user or the app.
+					if role := js.At(it.value, "role"); !js.Absent(role) && role != "assistant" {
+						return Reply{}, invalid("unexpected message role")
+					}
 					parts, ok := js.At(it.value, "content").([]any)
 					if !ok {
 						return Reply{}, invalid("invalid message")

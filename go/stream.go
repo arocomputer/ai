@@ -16,11 +16,11 @@ type StreamEvent struct {
 // Stream sends one turn and yields text as it arrives, then a final event
 // carrying the Reply. Text the consumer hasn't read yet is coalesced. A
 // failure is the last element, with a non-nil error. Breaking out of the loop
-// cancels the request.
+// cancels the request and waits for it to end, so OnStats and OnRetry never run
+// afterwards. A KeyFunc that is slow to notice the cancellation still can.
 func (c *Client) Stream(ctx context.Context, turn Turn) iter.Seq2[StreamEvent, error] {
 	return func(yield func(StreamEvent, error) bool) {
 		ctx, cancel := context.WithCancel(ctx)
-		defer cancel()
 		var mu sync.Mutex
 		var unread strings.Builder
 		wake := make(chan struct{}, 1)
@@ -33,14 +33,16 @@ func (c *Client) Stream(ctx context.Context, turn Turn) iter.Seq2[StreamEvent, e
 			default:
 			}
 		}
-		type outcome struct {
-			response Reply
-			err      error
-		}
-		done := make(chan outcome, 1)
+		var reply Reply
+		var failure error
+		done := make(chan struct{})
 		go func() {
-			response, err := c.run(ctx, turn, onText)
-			done <- outcome{response, err}
+			defer close(done)
+			reply, failure = c.run(ctx, turn, onText)
+		}()
+		defer func() {
+			cancel()
+			<-done
 		}()
 		flush := func() bool {
 			mu.Lock()
@@ -59,7 +61,7 @@ func (c *Client) Stream(ctx context.Context, turn Turn) iter.Seq2[StreamEvent, e
 				if !flush() {
 					return
 				}
-			case result := <-done:
+			case <-done:
 				// A cancelled turn never exposes buffered text or its result.
 				switch err := ctx.Err(); {
 				case err != nil:
@@ -67,10 +69,10 @@ func (c *Client) Stream(ctx context.Context, turn Turn) iter.Seq2[StreamEvent, e
 				case !flush():
 				case ctx.Err() != nil:
 					yield(StreamEvent{}, ctx.Err())
-				case result.err != nil:
-					yield(StreamEvent{}, result.err)
+				case failure != nil:
+					yield(StreamEvent{}, failure)
 				default:
-					yield(StreamEvent{Reply: &result.response}, nil)
+					yield(StreamEvent{Reply: &reply}, nil)
 				}
 				return
 			}

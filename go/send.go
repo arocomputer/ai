@@ -243,7 +243,9 @@ func send(ctx context.Context, endpoint Endpoint, path string, auth func(key str
 		if !ok {
 			text, err := io.ReadAll(stream)
 			res.Body.Close()
-			if err != nil {
+			// The status and Retry-After still count when the explanation is cut off.
+			var cut *Error
+			if err != nil && !(errors.As(err, &cut) && cut.Code == "stream_interrupted") {
 				return Reply{}, err
 			}
 			timer.clear()
