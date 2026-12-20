@@ -54,8 +54,7 @@ export async function send(
   const limits = { ...defaults, ...endpoint.limits }
   for (const n of Object.values(limits))
     if (!Number.isSafeInteger(n) || n < 1) throw new RangeError("byte limits must be positive integers")
-  const url = endpoint.baseURL.replace(/\/+$/, "") + path
-  const target = trustedURL(url, endpoint.key)
+  const { url, host } = trustedURL(endpoint.baseURL, path, endpoint.key)
   const start = performance.now()
   const stats: Stats = { requests: 0, sent: 0, received: 0, elapsed: 0 }
   let outputTokens: number | undefined
@@ -97,7 +96,7 @@ export async function send(
       } catch (err) {
         signal?.throwIfAborted()
         const detail = err instanceof Error ? err.message : undefined
-        throw failure("cannot reach " + target.host, 0, "", detail)
+        throw failure("cannot reach " + host, 0, "", detail)
       }
       stats.requestId = res.headers.get("x-request-id") ?? res.headers.get("request-id") ?? undefined
       const chunks = read(res, limits, stats, signal, clock, idle)

@@ -1,8 +1,12 @@
 import type { Key } from "../turn.ts"
 
-/** Validate the destination before a key supplier can run. */
-export function trustedURL(url: string, key: Key) {
-  const target = URL.parse(url)
+/**
+ * Join a route to an API root and validate the destination before a key supplier can run. The root
+ * must name a host itself, or the route could become one.
+ */
+export function trustedURL(root: string, path: string, key: Key) {
+  const url = root.replace(/\/+$/, "") + path
+  const target = URL.parse(root) && URL.parse(url)
   if (!target) throw new TypeError("Invalid base URL")
   const local =
     ["localhost", "[::1]"].includes(target.hostname) || /^127\.\d+\.\d+\.\d+$/.test(target.hostname)
@@ -14,5 +18,5 @@ export function trustedURL(url: string, key: Key) {
     (target.protocol !== "https:" && !(target.protocol === "http:" && (local || key === "")))
   )
     throw new TypeError("Use a trusted HTTPS endpoint or a local HTTP server without URL credentials")
-  return target
+  return { url, host: target.host }
 }

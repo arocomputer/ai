@@ -2,6 +2,7 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { test } from "node:test"
+import { connect } from "../ts/index.ts"
 import { begin, CallbackError, models, refresh, revoke } from "../ts/providers/chatgpt.ts"
 
 test("each sign-in has its own state and registers the caller's name", async () => {
@@ -44,6 +45,7 @@ test("a refusal keeps OpenAI's explanation out of the message", async () => {
   const fetch = async () =>
     Response.json({ error: "invalid_grant", error_description: "Token for a@example.invalid" }, { status: 400 })
   await assert.rejects(refresh({ client_id: "c", subject: "s", refresh_token: "r" }, { fetch }), {
+    name: "SignInError",
     message: "OpenAI refused the renewal: HTTP 400 (invalid_grant)",
     status: 400,
     code: "invalid_grant",
@@ -69,4 +71,39 @@ test("a pending sign-in keeps a command-line app running until it closes", () =>
     setTimeout(() => { console.log("waiting"); attempt.close() }, 50).unref()
   })`
   assert.equal(execFileSync(process.execPath, ["-e", code], { encoding: "utf8" }).trim(), "waiting")
+})
+
+test("a failed renewal isn't retried as if the model had failed", async () => {
+  let requests = 0
+  const client = connect("chatgpt/m", {
+    namespace: "demo",
+    retries: 2,
+    key: async (renew) => {
+      if (!renew) return "expired"
+      const fetch = async () => new Response("", { status: 503 })
+      return (await refresh({ client_id: "c", subject: "s", refresh_token: "r" }, { fetch })).access_token!
+    },
+    fetch: async () => {
+      requests++
+      return new Response("", { status: 401 })
+    },
+  })
+  const turn = { messages: [{ role: "user" as const, text: "hello" }] }
+  await assert.rejects(client.generate(turn), { name: "SignInError", status: 503 })
+  assert.equal(requests, 1)
+})
+
+test("an unreadable answer from OpenAI is never quoted", async () => {
+  const fetch = async () => new Response("PRIVATE")
+  await assert.rejects(models("a", { fetch }), { message: "OpenAI's model list couldn't be read" })
+  const id_token = [`{"alg":"RS256"}`, "PRIVATE", ""].map((part) => Buffer.from(part).toString("base64url")).join(".")
+  const attempt = await begin({ app: "Reader", hostId: "h", fetch: async () => Response.json({ id_token }) })
+  try {
+    const state = new URL(attempt.url).searchParams.get("state")
+    await assert.rejects(attempt.finish(`?state=${state}&code=x&client_id=c`), {
+      message: "OpenAI's ID token couldn't be read",
+    })
+  } finally {
+    attempt.close()
+  }
 })

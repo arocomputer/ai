@@ -27,7 +27,8 @@ Short names, Claude effort levels and safer errors
 - [`Effort`](docs/providers.md#set-the-effort-on-claude) works on current Claude models, including `xhigh` and `max`. Ai sent a thinking budget that Claude 4.7 and later reject. Claude models that accept only a budget now reject `Effort`.
 - Ai sends `MaxTokens` to Claude exactly as you set it.
 - Text that arrives together with a connection failure is kept. Ai used to drop it, and could then repeat the request.
-- A tool call that repeats an argument is rejected even when Claude sends its arguments all at once.
+- When Claude sends a tool call's arguments all at once, a repeated argument fails the turn.
+- An API root without a host name is rejected before Ai asks for your key.
 - OpenAI turns carry their reasoning forward when your `BaseURL` ends in a slash.
 - A hosted provider never gets your prompt when `KeyFunc` returns an empty key.
 
@@ -71,7 +72,7 @@ Short names, Claude effort levels and safer errors
 - ChatGPT sign-in accepts your own `fetch`, for example to control proxies. It replaces the test origin.
 - `reply.usage` is absent when the provider didn't report it.
 - `connect` rejects a `namespace` outside Responses, and ChatGPT plans reject `maxTokens`. Ai used to ignore both.
-- Error messages no longer quote the provider. Its explanation, which can repeat your prompt, moved to `detail`. ChatGPT sign-in errors do the same.
+- Error messages no longer quote the provider. Its explanation, which can repeat your prompt, moved to `detail`. ChatGPT sign-in does the same in a `SignInError`.
 - `connect` names the valid providers when it doesn't recognize one, and asks for a key when you forget it. A missing key used to fail on the first request.
 - Waits between retries vary, so clients that failed together don't all return together.
 
@@ -79,7 +80,8 @@ Short names, Claude effort levels and safer errors
 
 - [`effort`](docs/providers.md#set-the-effort-on-claude) works on current Claude models, including `xhigh` and `max`. Ai sent a thinking budget that Claude 4.7 and later reject. Claude models that accept only a budget now reject `effort`.
 - Ai sends `maxTokens` to Claude exactly as you set it.
-- A tool call that repeats an argument is rejected even when Claude sends its arguments all at once.
+- When Claude sends a tool call's arguments all at once, a repeated argument fails the turn. Ai used to keep the last value silently.
+- An API root without a host name is rejected before Ai asks for your key.
 - OpenAI turns carry their reasoning forward when your `baseURL` ends in a slash.
 - A hosted provider never gets your prompt when your key function returns an empty key.
 - A command-line app no longer exits while [ChatGPT sign-in](docs/chatgpt.md) waits for the browser. Call `close` when you finish.

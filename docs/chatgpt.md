@@ -72,7 +72,7 @@ Check `expires_at` in milliseconds. Serialize `refresh(account)` calls
 per account. Persist the returned account, including the rotated refresh
 token, before releasing the lock. Rebuild a client that captured a static
 access token or use a [credential function](providers.md#renew-a-credential).
-If OpenAI refuses, `refresh` throws a `ProviderError` whose `code`, such as
+If OpenAI refuses, `refresh` throws a `SignInError` whose `code`, such as
 `invalid_grant`, gives the reason. Its message is safe to log, but `detail` isn't.
 
 On sign-out call `revoke(account)`. A `false` result means the service

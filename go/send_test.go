@@ -276,6 +276,16 @@ func TestFetchKeepsTheKeyOnItsHost(t *testing.T) {
 	}
 }
 
+func TestAPIRootMustNameAHost(t *testing.T) {
+	endpoint := Endpoint{BaseURL: "https://", KeyFunc: func(context.Context, bool) (string, error) {
+		t.Error("key lookup")
+		return "k", nil
+	}}
+	if _, err := endpoint.Fetch(t.Context(), "//elsewhere.invalid/models", nil); err == nil {
+		t.Fatal("the path supplied the host")
+	}
+}
+
 func TestHostedProviderNeedsASuppliedKey(t *testing.T) {
 	client, err := Connect("openai/m", Options{
 		KeyFunc: func(context.Context, bool) (string, error) { return " ", nil },

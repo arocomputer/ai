@@ -74,8 +74,7 @@ export async function discover(options: DiscoverOptions): Promise<Discovery> {
     throw new TypeError("Use an explicit key or an empty string for anonymous access")
   if (typeof transport !== "function") throw new TypeError("fetch must be a function")
   const root = options.baseURL.replace(/\/+$/, "")
-  const url = root + "/models"
-  const target = trustedURL(url, key)
+  const { url, host } = trustedURL(options.baseURL, "/models", key)
   const firstByte = duration(options.timeout?.firstByte)
   const idle = duration(options.timeout?.idle)
   if (options.limits !== undefined && !isObject(options.limits))
@@ -106,7 +105,7 @@ export async function discover(options: DiscoverOptions): Promise<Discovery> {
         )
       } catch {
         signal.throwIfAborted()
-        throw new ProviderError("cannot reach " + target.host)
+        throw new ProviderError("cannot reach " + host)
       }
       if (!res.ok || !res.body) {
         void res.body?.cancel().catch(() => {})

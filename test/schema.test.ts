@@ -204,3 +204,14 @@ test("Claude gets the limits inside an intersection as descriptions, without clo
   }
   assert.deepEqual((await sent(schema)).allOf, allOf)
 })
+
+test("a union inside an intersection stays open, so another part can add fields", async () => {
+  const { client, sent } = scripted('{"x":"X","a":"A"}')
+  const part = (name: string) => ({ type: "object", properties: { [name]: { type: "string" } }, required: [name] })
+  const allOf = [{ anyOf: [part("x"), part("y")] }, part("a")]
+  const schema = {
+    "~standard": { validate: (value: unknown) => ({ value }), jsonSchema: { input: () => ({ allOf }) } },
+  }
+  await client.parse({ messages, schema })
+  assert.deepEqual(sent.body.response_format.json_schema.schema.allOf, allOf)
+})

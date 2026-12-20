@@ -287,3 +287,13 @@ test("closing a stream before reading it cancels the request", async () => {
   await assert.rejects(stream.reply, { name: "AbortError" })
   assert.equal(cancelled, true)
 })
+
+test("a stream closed with an error cancels the request and passes the error on", async () => {
+  const pending = { ...settings, fetch: () => new Promise<Response>(() => {}) }
+  for (const close of ["return", "throw"] as const) {
+    const stream = connect("openai/m", pending).stream(turn)
+    const error = new Error("cleanup failed")
+    await assert.rejects(close === "throw" ? stream.throw(error) : stream.return(Promise.reject(error)), error)
+    await assert.rejects(stream.reply, { name: "AbortError" })
+  }
+})

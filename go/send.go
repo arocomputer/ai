@@ -151,8 +151,7 @@ func send(ctx context.Context, endpoint Endpoint, path string, auth func(key str
 	if err != nil {
 		return Reply{}, err
 	}
-	target := strings.TrimRight(endpoint.BaseURL, "/") + path
-	parsed, err := trustedURL(target, endpoint.Key == "" && endpoint.KeyFunc == nil)
+	target, err := trustedURL(endpoint.BaseURL, path, endpoint.Key == "" && endpoint.KeyFunc == nil)
 	if err != nil {
 		return Reply{}, err
 	}
@@ -213,7 +212,7 @@ func send(ctx context.Context, endpoint Endpoint, path string, auth func(key str
 				return Reply{}, err
 			}
 		}
-		request, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(payload))
+		request, err := http.NewRequestWithContext(ctx, http.MethodPost, target.String(), bytes.NewReader(payload))
 		if err != nil {
 			return Reply{}, err
 		}
@@ -236,7 +235,7 @@ func send(ctx context.Context, endpoint Endpoint, path string, auth func(key str
 			if stopped := cause(ctx); stopped != nil {
 				return Reply{}, stopped
 			}
-			return Reply{}, &Error{Message: "cannot reach " + parsed.Host, Detail: err.Error()}
+			return Reply{}, &Error{Message: "cannot reach " + target.Host, Detail: err.Error()}
 		}
 		stats.RequestID = first(res.Header.Get("X-Request-Id"), res.Header.Get("Request-Id"))
 		ok := res.StatusCode >= 200 && res.StatusCode <= 299

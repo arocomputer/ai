@@ -39,11 +39,12 @@ Go 1.27.
 | `strictSchema` | `strict` | `StrictSchema` | `Strict` |
 | `parameters` on a tool | `schema` | `Parameters` | `Schema` |
 | `firstByteTimeout`, `idleTimeout` | `timeout: { firstByte, idle }` | `FirstByteTimeout`, `IdleTimeout` | `Timeout{FirstByte, Idle}` |
+| `timeout` | the same, or `timeout: { total }` | `Timeout: d` | `Timeout: ai.Timeout{Total: d}` |
 | `maxAttempts` | `attempts` | `MaxAttempts` | `Attempts` |
 | `inputTokens`, `outputTokens` in a probe | `input`, `output` | `InputTokens`, `OutputTokens` | `Input`, `Output` |
 | `cacheRead` in a cost | `cached` | `CacheRead` | `Cached` |
 
-In the stats, `requestBytes`, `responseBytes`, `elapsedMs`, `firstTextMs` and
+In stats and probe results, `requestBytes`, `responseBytes`, `elapsedMs`, `firstTextMs` and
 `tokensPerSecond` are now `sent`, `received`, `elapsed`, `firstText` and `speed`.
 Go follows the same pattern.
 
@@ -86,6 +87,8 @@ Go's protocol clients stay in `aro.computer/ai`, where `ai.WithRetries` is now
   nil in Go when the provider didn't report it.
 - **Retry waits.** `delayMs` and `retryAfter` are both `wait`. In TypeScript
   `retryAfter` was in seconds, and `wait` is in milliseconds.
+- **Retry callbacks.** In TypeScript `onRetry` gets one object with `attempt`,
+  `wait`, `status` and `code`. `withRetries` passed the attempt and the error.
 - **Results.** `parse` returns `{ value, reply }` instead of `{ value, response }`.
 - **Streams.** In TypeScript the loop gives you text instead of events, and the
   completed turn is `await stream.reply`. The request now starts when you call

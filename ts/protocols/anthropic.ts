@@ -114,6 +114,7 @@ async function decode(events: Stream, onText?: (delta: string) => void): Promise
   let model: string | undefined
   const usage: Record<string, number> = {}
   let stop = ""
+  let repeated = false
   for await (const { data, raw } of events) {
     if (
       (data.index !== undefined ||
@@ -141,7 +142,7 @@ async function decode(events: Stream, onText?: (delta: string) => void): Promise
           try {
             parseUnique(raw)
           } catch {
-            invalid("duplicate JSON key in tool input")
+            repeated = true
           }
         }
         open.add(data.index)
@@ -181,6 +182,7 @@ async function decode(events: Stream, onText?: (delta: string) => void): Promise
         throw failure("the provider reported an error", 200, data.error?.type, data.error?.message)
       case "message_stop": {
         if (open.size) invalid("unfinished content block")
+        if (repeated && stop === "tool_use") invalid("duplicate JSON key in tool input")
         if (
           ![
             "end_turn",

@@ -232,6 +232,12 @@
     "expected":"error"
   },
   {
+    "name":"repeated argument in a truncated turn",
+    "protocol":"anthropic",
+    "chunks":["data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"a\",\"name\":\"lookup\",\"input\":{\"id\":1,\"id\":2}}}\n\n","data: {\"type\":\"content_block_stop\",\"index\":0}\n\n","data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"max_tokens\"}}\n\n","data: {\"type\":\"message_stop\"}\n\n"],
+    "expected":"truncated"
+  },
+  {
     "name":"initial input overwritten by JSON fragments",
     "protocol":"anthropic",
     "events":[{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"a","name":"lookup","input":{"id":1}}},{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\"id\":2}"}},{"type":"content_block_stop","index":0},{"type":"message_delta","delta":{"stop_reason":"tool_use"}},{"type":"message_stop"}],

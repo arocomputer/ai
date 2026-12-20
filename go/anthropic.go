@@ -144,6 +144,7 @@ func decodeAnthropic(stream *events, onText func(string)) (Reply, error) {
 	var model any = js.Undefined
 	usage := js.Object{}
 	var stop any
+	repeated := false
 	assign := func(source any) {
 		if fields, ok := source.(js.Object); ok {
 			for key, value := range fields {
@@ -195,7 +196,7 @@ func decodeAnthropic(stream *events, onText func(string)) (Reply, error) {
 			}
 			// Parsing the event kept only the last of any repeated argument.
 			if started["type"] == "tool_use" && parseUnique(f.raw) != nil {
-				return Reply{}, invalid("duplicate JSON key in tool input")
+				repeated = true
 			}
 			open[index] = true
 			blocks = append(blocks, started)
@@ -254,6 +255,9 @@ func decodeAnthropic(stream *events, onText func(string)) (Reply, error) {
 		case "message_stop":
 			if len(open) > 0 {
 				return Reply{}, invalid("unfinished content block")
+			}
+			if repeated && stop == "tool_use" {
+				return Reply{}, invalid("duplicate JSON key in tool input")
 			}
 			reason, _ := stop.(string)
 			if !slices.Contains([]string{"end_turn", "tool_use", "stop_sequence", "max_tokens", "refusal", "pause_turn", "model_context_window_exceeded"}, reason) {

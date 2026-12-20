@@ -7,11 +7,18 @@ import (
 	"strings"
 )
 
-// trustedURL validates the destination before a key supplier can run. Plain
+// trustedURL joins a route to an API root and validates the destination before
+// a key supplier can run. The root must name a host itself, or the route could
+// become one. Plain
 // HTTP is allowed only for loopback hosts or anonymous requests. A loopback
 // host must be spelled the way net/http recognizes when it bypasses a proxy:
 // lowercase localhost or a canonical loopback address.
-func trustedURL(raw string, anonymous bool) (*url.URL, error) {
+func trustedURL(root, path string, anonymous bool) (*url.URL, error) {
+	base, err := url.Parse(root)
+	if err != nil || base.Host == "" {
+		return nil, errors.New("ai: invalid base URL")
+	}
+	raw := strings.TrimRight(root, "/") + path
 	target, err := url.Parse(raw)
 	if err != nil || target.Host == "" {
 		return nil, errors.New("ai: invalid base URL")

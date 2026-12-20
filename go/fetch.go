@@ -24,7 +24,7 @@ func (e Endpoint) Fetch(ctx context.Context, path string, body []byte) ([]byte, 
 	if !strings.HasPrefix(path, "/") {
 		return nil, errors.New("ai: path must start with a slash")
 	}
-	target, err := trustedURL(strings.TrimRight(e.BaseURL, "/")+path, e.Key == "" && e.KeyFunc == nil)
+	target, err := trustedURL(e.BaseURL, path, e.Key == "" && e.KeyFunc == nil)
 	if err != nil {
 		return nil, err
 	}

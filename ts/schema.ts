@@ -56,7 +56,7 @@ function adapt(node: Record<string, unknown>, rejects: Rejects = () => false, cl
   // Closing each part of an intersection would leave no value that satisfies them all.
   for (const key of ["anyOf", "oneOf", "allOf", "prefixItems"]) {
     const list = out[key]
-    if (Array.isArray(list)) out[key] = list.map((part) => visit(part, key !== "allOf"))
+    if (Array.isArray(list)) out[key] = list.map((part) => visit(part, key === "prefixItems" || (close && key !== "allOf")))
   }
   if (out.items) out.items = visit(out.items)
   if (close && out.properties && out.additionalProperties === undefined) out.additionalProperties = false
