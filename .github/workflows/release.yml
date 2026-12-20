@@ -1,25 +1,36 @@
 name: release
 
-# A release of Ai is one version of both clients, tagged twice on the same
-# commit of main: ts/vX.Y.Z and go/vX.Y.Z. No tag is a bare vX.Y.Z; v0.1.0 is
-# from before the Go client. The ts/ tag starts this workflow: the same checks
-# as CI, the npm package built and verified from its tarball, build provenance,
-# a GitHub release with notes from CHANGELOG.md, the package on npm, and an
-# install from npm on Linux and macOS. The go/ tag is the Go release, as Go
-# requires for a module in a folder; a last job installs it as aro.computer/ai.
-# A vX.Y.Z-suffix version is a pre-release: npm's "next", not "latest". Running
-# this workflow with a version opens the release's pull request; once that
-# merges and CI passes on main, the version is tagged.
+# Ai's two clients release on their own, each with its own version and tag:
+# ts/vX.Y.Z for the npm package and go/vX.Y.Z for the Go module. CHANGELOG.md
+# heads each section with the whole tag. Running this workflow with a client
+# and a version opens that release's pull request; once it merges and CI passes
+# on main, the version is tagged, and the tag starts this workflow again.
+#
+# A ts/ tag runs the same checks as CI, builds the npm package and verifies it
+# from its tarball, then, after the owner approves, attests it, publishes a
+# GitHub release with the notes and the package on npm, and installs it from
+# npm on Linux and macOS. A vX.Y.Z-suffix version is a pre-release: npm's
+# "next", not "latest".
+#
+# A go/ tag is the Go release, as Go requires for a module in a folder: anyone
+# can fetch it as soon as it exists, so nothing waits for approval. The
+# workflow checks the tag and the client, publishes a GitHub release with the
+# notes, and fetches the version as aro.computer/ai.
 #
 # Opening and tagging run as thearobot, with BOT_TOKEN from the Automations
 # environment, which only main can use, because a push made with the job's own
-# token starts no workflow. Only the publish job can publish:
+# token starts no workflow. Only the publish job can publish to npm:
 # it runs in the Release environment, which npm's trusted publisher for
 # @arocomputer/ai names, and receives the tarball the verify job built.
 on:
   workflow_dispatch:
     inputs:
-      tag:
+      client:
+        description: Client to release
+        required: true
+        type: choice
+        options: [ts, go]
+      version:
         description: Version to release, such as v0.2.0
         required: true
         type: string
@@ -28,7 +39,7 @@ on:
     types: [completed]
     branches: [main]
   push:
-    tags: ['ts/v*']
+    tags: ['ts/v*', 'go/v*']
 
 permissions: {}
 
@@ -52,13 +63,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: arocomputer/actions/release/prepare@f8a4e7997bf43b3d928ef79d2a947dbf80e5b4d9 # release/prepare/v1.2.0
+      - uses: arocomputer/actions/release/prepare@67f8b3af1faeab762e1f272242a28c60f14d8fc1 # release/prepare/v1.3.0
         with:
-          tag: ${{ inputs.tag }}
-          manifest: package.json
+          tag: ${{ inputs.client }}/${{ inputs.version }}
+          manifest: ${{ inputs.client == 'ts' && 'package.json' || '' }}
           token: ${{ secrets.BOT_TOKEN }}
 
-  # Tags the changelog's newest version once CI passes on main, unless it's already tagged.
+  # Tags each client's newest version in the changelog once CI passes on main, unless it's already tagged.
   tag:
     if: >-
       github.repository == 'arocomputer/ai' &&
@@ -81,14 +92,17 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: arocomputer/actions/release/tag@aba18aa53988b267133b19b99d0c8ebc62bb103f # release/tag/v2.2.1
+      - uses: arocomputer/actions/release/tag@d58ca416996d2d2ff635fd036b509ea83652474d # release/tag/v2.3.0
         with:
           name: ts/{tag}
-          also: go/{tag}
+          token: ${{ secrets.BOT_TOKEN }}
+      - uses: arocomputer/actions/release/tag@d58ca416996d2d2ff635fd036b509ea83652474d # release/tag/v2.3.0
+        with:
+          name: go/{tag}
           token: ${{ secrets.BOT_TOKEN }}
 
   verify:
-    if: github.repository == 'arocomputer/ai' && github.event_name == 'push'
+    if: github.repository == 'arocomputer/ai' && github.event_name == 'push' && startsWith(github.ref_name, 'ts/')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -107,7 +121,7 @@ jobs:
         with:
           bun-version-file: .bun-version
           no-cache: true
-      - uses: arocomputer/actions/release/check@4e21267a419ee98e1e628e3da4a31c7f8cc5e1fa # release/check/v1.2.0
+      - uses: arocomputer/actions/release/check@24d9b7646549785cf893840673ccffa15b955b55 # release/check/v1.3.0
         with:
           tag: ${{ github.ref_name }}
           token: ${{ github.token }}
@@ -139,7 +153,7 @@ jobs:
       actions: read
       pull-requests: write
     steps:
-      - uses: arocomputer/actions/release/status@e9a15536be005d21d4027bedc3ceb0b6db53eb6d # release/status/v1.1.0
+      - uses: arocomputer/actions/release/status@c697b590d6093a7b33126543e979812c25f6cddf # release/status/v1.2.0
         with:
           tag: ${{ github.ref_name }}
           state: ready
@@ -176,19 +190,19 @@ jobs:
           tarball="dist/arocomputer-ai-${TAG#ts/v}.tgz"
           [ -f "$tarball" ] || { echo "The verify job built no $tarball." >&2; exit 1; }
           echo "tarball=$tarball" >> "$GITHUB_OUTPUT"
-          echo "version=${TAG#ts/}" >> "$GITHUB_OUTPUT"
+          echo "title=TypeScript ${TAG#ts/}" >> "$GITHUB_OUTPUT"
       # Proves the tarball was built here, from this tag: gh attestation verify FILE -R arocomputer/ai
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: ${{ steps.package.outputs.tarball }}
       - id: notes
-        uses: arocomputer/actions/release/notes@f2e9d11bd5f3ba912d7b58ffdcfb4e9adc76bf5b # release/notes/v1.1.0
+        uses: arocomputer/actions/release/notes@ccf6e77d85a53c09f4c5f303b190362952d9af75 # release/notes/v1.2.0
         with:
           tag: ${{ github.ref_name }}
       - uses: arocomputer/actions/release/publish@d48744a9d3e1b3306f866de82c3d5d3f8666e189 # release/publish/v1.1.0
         with:
           tag: ${{ github.ref_name }}
-          title: ${{ steps.package.outputs.version }}
+          title: ${{ steps.package.outputs.title }}
           files: ${{ steps.package.outputs.tarball }}
           notes: ${{ steps.notes.outputs.file }}
           token: ${{ github.token }}
@@ -224,10 +238,60 @@ jobs:
           node -e 'import("@arocomputer/ai").then(() => import("@arocomputer/ai/chatgpt"))'
           test "$(node -p 'JSON.parse(require("fs").readFileSync("node_modules/@arocomputer/ai/package.json")).version')" = "${TAG#ts/v}"
 
-  # A Go release is its tag: nothing is uploaded. This fetches it by the name
-  # people use, which also puts the version in Go's module proxy and index.
+  # The Go release: its tag must be one main stands behind, and the client must pass its checks there.
+  verify-go:
+    if: github.repository == 'arocomputer/ai' && github.event_name == 'push' && startsWith(github.ref_name, 'go/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go/go.mod
+          cache: false
+      - uses: arocomputer/actions/release/check@24d9b7646549785cf893840673ccffa15b955b55 # release/check/v1.3.0
+        with:
+          tag: ${{ github.ref_name }}
+          token: ${{ github.token }}
+      - run: sh .github/ci/go.sh
+
+  # A Go release is its tag, so nothing is uploaded: the GitHub release carries the notes.
+  publish-go:
+    needs: verify-go
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: notes
+        uses: arocomputer/actions/release/notes@ccf6e77d85a53c09f4c5f303b190362952d9af75 # release/notes/v1.2.0
+        with:
+          tag: ${{ github.ref_name }}
+      - name: Title the release
+        id: title
+        env:
+          TAG: ${{ github.ref_name }}
+        run: echo "title=Go ${TAG#go/}" >> "$GITHUB_OUTPUT"
+      - uses: arocomputer/actions/release/publish@d48744a9d3e1b3306f866de82c3d5d3f8666e189 # release/publish/v1.1.0
+        with:
+          tag: ${{ github.ref_name }}
+          title: ${{ steps.title.outputs.title }}
+          notes: ${{ steps.notes.outputs.file }}
+          token: ${{ github.token }}
+
+  # Fetches the release by the name people use, which also puts the version in
+  # Go's module proxy and index.
   install-go:
-    needs: publish
+    needs: publish-go
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -248,13 +312,13 @@ jobs:
         run: |
           mkdir app && cd app
           go mod init example.org/app
-          go get "aro.computer/ai@${TAG#ts/}"
+          go get "aro.computer/ai@${TAG#go/}"
           go build aro.computer/ai aro.computer/ai/chatgpt aro.computer/ai/credentials
-          test "$(go list -m -f '{{.Version}}' aro.computer/ai)" = "${TAG#ts/}"
+          test "$(go list -m -f '{{.Version}}' aro.computer/ai)" = "${TAG#go/}"
 
   # Turns that comment into where to get the release, or what failed.
   done:
-    needs: [verify, publish, install, install-go]
+    needs: [verify, publish, install, verify-go, publish-go, install-go]
     if: always() && github.event_name == 'push'
     continue-on-error: true
     runs-on: ubuntu-24.04
@@ -263,11 +327,12 @@ jobs:
       actions: read
       pull-requests: write
     steps:
-      - uses: arocomputer/actions/release/status@e9a15536be005d21d4027bedc3ceb0b6db53eb6d # release/status/v1.1.0
+      - uses: arocomputer/actions/release/status@c697b590d6093a7b33126543e979812c25f6cddf # release/status/v1.2.0
         with:
           tag: ${{ github.ref_name }}
           state: done
-          links: |
-            npm https://www.npmjs.com/package/@arocomputer/ai/v/{version}
-            Go https://pkg.go.dev/aro.computer/ai@{tag}
+          links: >-
+            ${{ startsWith(github.ref_name, 'go/')
+              && 'Go https://pkg.go.dev/aro.computer/ai@{tag}'
+              || 'npm https://www.npmjs.com/package/@arocomputer/ai/v/{version}' }}
           token: ${{ github.token }}

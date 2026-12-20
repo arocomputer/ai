@@ -56,8 +56,8 @@ like a complete turn. Avoid account access, paid calls and private transcripts.
 
 ## Pull requests and releases
 
-Use a descriptive branch from main and open a PR. Add a note under Unreleased
-in [CHANGELOG.md](CHANGELOG.md) for user-visible changes and update examples
+Use a descriptive branch from main and open a PR. Add a note under the client's
+Unreleased heading in [CHANGELOG.md](CHANGELOG.md) for user-visible changes and update examples
 when the public contract changes. Leave version selection to the owner.
 
 For infrastructure changes run `bun run lint` with actionlint, ShellCheck and

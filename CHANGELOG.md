@@ -1,6 +1,6 @@
 # Ai releases
 
-## Unreleased
+## go/Unreleased
 
 Ai speaks Go
 
@@ -16,6 +16,17 @@ as the TypeScript client does.
 - [Connect an account in Go](go/README.md#connect-an-account) with OpenCode Go usage, OpenRouter PKCE and ChatGPT plan sign-in.
 - [Send ChatGPT sign-in through your own HTTP client](go/README.md#connect-an-account) in Go with `chatgpt.WithHTTPClient`, for example to control proxies.
 - [Check provider access in Go](go/README.md#check-a-provider-key) without making a model call.
+
+### Improved
+
+- Go applications no longer need the Node bridge example. It remains for Rust.
+
+## ts/Unreleased
+
+Streaming, model discovery and more ways to connect
+
+### New
+
 - [Probe a model](docs/evaluate.md) for streaming, instruction following, structured replies, tool choice, replay, recovery and context recall.
 - [Discover served models and plan a token budget](docs/catalog.md) alongside models.dev metadata.
 - [Run llama.cpp locally](docs/providers.md#local-servers) with the `llama.cpp` preset. Choose Chat Completions, Responses or Messages and override the API root for your server.
@@ -27,7 +38,6 @@ as the TypeScript client does.
 
 ### Improved
 
-- Go applications no longer need the Node bridge example. It remains for Rust.
 - The plan example reads saved `api_key` entries and rejects endpoint overrides.
 - [Check OpenCode Go usage](docs/accounts.md#reuse-a-saved-key) with the same credential function you use for turns. Missing or malformed Go keys fail locally. The plan example can select the Go key from a private multi-provider `auth.json` file.
 - Ai measures request sizes without allocating a second UTF-8 copy of the conversation.
@@ -48,7 +58,7 @@ as the TypeScript client does.
 - Structured answers with duplicate keys fail before your parser runs.
 - Event limits include CRLF bytes. Ai uses normal backoff for malformed numeric `Retry-After` values.
 
-## v0.1.0 · 2026-12-17
+## ts/v0.1.0 · 2026-12-17
 
 First public [npm release](https://www.npmjs.com/package/@arocomputer/ai/v/0.1.0).
 

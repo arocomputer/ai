@@ -34,7 +34,7 @@ a separate owner decision.
 | --- | --- | --- |
 | 1 | Install the public npm package in both applications | Check the registry tarball against the reviewed build and exercise an Ask tool round trip and a Diffuse read and finish loop on the registry dependency. |
 | 2 | Verify release provenance | Evaluate trusted publishing with owner-controlled release authorization and confirm the published artifact matches the reviewed candidate. |
-| 3 | Adopt the Go client in one application | Replace a Node or Bun worker with the native module in one real application. Compare operational cost and failure behavior before releasing a Go version. |
+| 3 | Adopt the Go client in one application | Replace a Node or Bun worker with the native module in one real application. Compare operational cost and failure behavior before a Go 1.0. Go's 0.x releases come first, so applications can try it. |
 
 A new protocol earns its place when an application needs a capability the
 current three cannot express. Require a real use case, replay behavior,
@@ -52,8 +52,9 @@ schedule. Keep them in this repository while one maintainer owns the work.
 does: all three protocols, retries, streaming, structured answers, typed
 tools, probes, the catalog, discovery and account sign-in. It uses only the
 standard library. Both clients run the same [portable fixtures](fixtures/README.md)
-for requests, streams, errors, structured answers and the catalog. It is
-unreleased. Before adopting it in a review harness, compare end-to-end
+for requests, streams, errors, structured answers and the catalog. It
+releases on its own version, 0.x until an application runs on it. Before
+adopting it in a review harness, compare end-to-end
 reviews for replay fidelity, errors, startup, peak memory and cancellation.
 
 **Rust when there is a Rust consumer.** Validate the same fixtures through an
