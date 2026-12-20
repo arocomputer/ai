@@ -7,8 +7,8 @@ and [turn types](../ts/turn.ts) for the TypeScript definitions.
 
 ## connect
 
-`connect(settings)` returns a stateless client with `complete`, `stream` and
-`structured` methods. Creating a client makes no request.
+`connect(settings)` returns a stateless client with `complete`, `stream`,
+`structured` and `probe` methods. Creating a client makes no request.
 
 | Setting | Meaning |
 | --- | --- |
@@ -94,9 +94,10 @@ usage. Total input includes cache reads and writes. Use these counts to
 `await ai.structured(input)` returns `{ value, response }`. Supply
 `messages`, `schema` and a synchronous `parse(value)` that throws on
 invalid input. The parser's return type determines the type of `value`.
-The method accepts the other `complete` options except `tools`, `toolChoice` and
-`strictSchema`. Set `mode` to `"native"` (default) or `"prompt"`.
-See how to [validate JSON](structured.md) with a port number parser.
+The method accepts the other `complete` options except `tools`,
+`toolChoice` and `strictSchema`. The default `mode` is `"native"`. You can
+also use `"prompt"`. See how to [validate JSON](structured.md) with a port
+number parser.
 
 ## Protocol clients
 

@@ -21,22 +21,22 @@ for (const model of server.models) {
 ```
 
 This opt-in call sends a GET to `/models` under the selected root.
-Use `key` for the server’s bearer credential. Redirects are rejected.
+Use `key` for the server's bearer credential. Ai rejects redirects.
 An async key supplier can renew once after a 401. Set `signal` for
 cancellation or a shorter deadline. The default response limit is 4 MiB.
 
 The list describes what the server advertises. Ai reads token limits from
-`limit` when present. For llama.cpp it also recognizes the active
-`meta.n_ctx` when no context limit is supplied. The training window can
-be much larger than the window available to the application. Keep the API root and
-credentials under application control. Ai preserves extra fields under
-`reported` as untrusted data and leaves absent limits unknown. It never
-contacts models.dev or tests a model during discovery. To check behavior,
-[run a probe](evaluate.md).
+`limit` when present. If llama.cpp omits the context limit, Ai uses the
+active window in `meta.n_ctx` when available. The training window can be
+much larger than the window available to the application. Keep the API
+root and credentials under application control. Ai preserves extra fields
+under `reported` as untrusted data and leaves absent limits unknown.
+It never contacts models.dev or tests a model during discovery. To check
+behavior, [run a probe](evaluate.md).
 
 ## Plan a token budget
 
-Count the whole request with the provider’s tokenizer, including tool
+Count the whole request with the provider's tokenizer, including tool
 schemas, instructions and message framing. Pass those counts and the
 limits from a catalog model, a discovered model or your deployment.
 
@@ -49,15 +49,14 @@ const budget = tokenBudget(limits, request)
 console.log(budget.fits, budget.input, budget.output)
 ```
 
-This prints `true 656 656`. The turn leaves 656 tokens for additional
-input **or** output. Increasing either uses that same space.
+This prints `true 656 656`. Input and output share the remaining 656 tokens.
 `reserve` keeps space available for later work. Ai never trims messages
-or changes a turn’s output limit for you.
+or changes a turn's output limit for you.
 
-If a known limit is exceeded, `fits` is false and `exceeded` lists the
-limits. With no known violation, an unknown context window or unknown
-input count leaves `fits` undefined. A true result covers only the limits
-you supplied. A server can still reject the request.
+If the request exceeds any known limits, `fits` is false and `exceeded`
+lists those limits. Otherwise, `fits` is undefined if the context window
+or input count is unknown. A true result covers only the limits you
+supplied. A server can still reject the request.
 
 ## Check a model
 
@@ -81,8 +80,8 @@ const reasons = unsupported(model, {
 console.log(model.id, reasons)
 ```
 
-Run `bun model.mts` or `node model.mts`. You’ll see the model ID and a
-list of reasons the model might fall short. An empty list means the
+Run `bun model.mts` or `node model.mts`. You'll see the model ID and a
+list of unmet or unknown requirements. An empty list means the
 catalog reports support for every requested feature. A reason like
 `tools unknown` means the catalog lacks evidence.
 
@@ -131,8 +130,8 @@ Selecting a model never sends a request.
 
 ## Estimate a turn
 
-Pass the catalog entry for the model that actually served the request
-and the completed response to `estimateCost`.
+Pass `estimateCost` the completed response and the catalog entry for the
+model that served the request.
 
 ```ts
 import { estimateCost, type Model, type Response } from "@arocomputer/ai"

@@ -1,8 +1,8 @@
 # Verify an Ai build
 
-Run from a checkout with the pinned Bun version and Node 24+.
-Use `bun install --frozen-lockfile --ignore-scripts` and `bun run build`
-before running individual scripts.
+Use the pinned Bun version and Node 24+. Run
+`bun install --frozen-lockfile --ignore-scripts` and `bun run build` in
+your checkout before running individual scripts.
 
 ## Exercise the package
 
@@ -10,8 +10,8 @@ before running individual scripts.
 [HTTP check](../test/integration/http.ts) runs 128 turns in groups of 32
 on both Node and Bun. It interleaves HTTP 429 retries, HTTP 401 key renewals,
 cancellation after text, and successful replies split inside a UTF-8 character.
-It checks request identity, token counts, output, attempt counts and that
-the server sees every cancelled response close.
+It checks request identity, token counts, output and attempt counts.
+It also checks that the server sees every cancelled response close.
 
 The [tool replay check](../test/integration/tools.ts) adds 96 synthetic
 compiler results in batches of four. It checks that every result reaches
@@ -37,13 +37,12 @@ Both checks use loopback without provider accounts.
 Run on an idle machine with the same runtime and power settings when
 comparing revisions. Investigate a median difference above 1 ms or
 continued growth across repeated samples. The stress check fails if more
-than two extra timers or socket handles remain. Timings and memory are
-observations, so normal machine variation cannot block PRs.
+than two extra timers or socket handles remain. Timing and memory
+measurements don't block pull requests.
 
 ### Initial measurements
 
-On Linux x64, a sample run of the short-turn benchmark produced these
-times in milliseconds. Use these as a reference for the measurement scale.
+The table shows sample times in milliseconds for short turns on Linux x64.
 Rerun on the same host for comparisons.
 
 | Runtime | Import | First turn | Fetch median | Ai median | Ai p95 |
@@ -59,11 +58,11 @@ and two socket handles, matching the warm baseline.
 
 ## Check the Go client
 
-`bun run go` needs only Go. Besides the race tests over the
-[portable fixtures](../fixtures/README.md), it builds
-[a small application](../test/consumer/go/main.go) in a separate module that
-replaces the dependency with this checkout, and runs one offline tool turn.
-That catches a package that only compiles from inside its own module.
+With Go installed, use `bun run go` to run race tests on the
+[portable fixtures](../fixtures/README.md). The script also builds
+[a small application](../test/consumer/go/main.go) in a separate module
+and runs one offline tool turn. The application imports Ai from this
+checkout to check that the package compiles outside its own module.
 
 - `go test -run '^$' -fuzz FuzzStream -fuzztime 60s` in `go/` feeds arbitrary
   response bytes to all three decoders. A turn must fail with a typed error
@@ -97,8 +96,8 @@ prove identical behavior.
 [apps.sh](../test/integration/apps.sh) reads the local `origin/main`
 reference of each trusted repository. Fetch those refs first. The script
 extracts both into temporary directories, installs locked dependencies
-and substitutes the supplied archive. It runs Ask’s provider and agent
-loop tests on Node and Bun, rebuilds Diffuse’s embedded worker, and runs
+and substitutes the supplied archive. It runs Ask's provider and agent
+loop tests on Node and Bun, rebuilds Diffuse's embedded worker, and runs
 the Go Responses worker tests. It requires Go, Bun, Node and Git. Initial
 dependency installation can use the network. Repeat with the released
 archive to separate existing failures from regressions.
@@ -108,11 +107,11 @@ archive to separate existing failures from regressions.
 [provider.ts](provider.ts) sends one coding question and checks the
 assembled text and usage against a separate reading of the SSE frames.
 It expects one JSON value per data line and fails if usage is missing.
-It checks the counts reported by the server, including cached tokens.
-It cannot verify a provider invoice.
+The counts include cached tokens. This check cannot verify a provider invoice.
 
 With a local server supporting the corresponding routes, set `MODEL` and
-`AI_PORT` (default 11434). Use a locally installed model for offline work.
+`AI_PORT`. The default port is 11434. Use a locally installed model for
+offline work.
 
 ```sh
 node bench/provider.ts chat
@@ -131,11 +130,11 @@ the tools together or one at a time. The check makes four or five requests
 and reports elapsed milliseconds and usage for each. Use `--named` in
 place of `--suite` to require each function by name in a separate turn.
 Servers can support required calls while rejecting named selection.
-A successful structured answer checks the returned value without proving
-that the server enforced the schema during generation.
+The check validates the structured answer. It can't prove that the server
+enforced the schema during generation.
 
 Hosted checks are manual, can incur charges and require `--live`. Set
-the selected provider’s key and model in your environment outside the
+the selected provider's key and model in your environment outside the
 repository. Run only the selected command.
 
 | Provider | Key variable | Command |
@@ -163,11 +162,15 @@ MODEL=local bun run --silent evaluate llama.cpp > results.json
 MODEL=other AI_PORT=1234 REPEATS=5 PROTOCOL=chat bun run --silent evaluate custom > other.json
 ```
 
-The CLI accepts only `llama.cpp` (default port 8080) and `custom` (port
-required). It sends no key. Choose `chat`, `responses` or `anthropic`.
-Each of 1–10 repetitions (default 3) runs the [seven probes](../docs/evaluate.md)
-in order with a 90-second turn timeout and no retries. Set `CONTEXT_WORDS`
-to compare retrieval at different lengths (default 512, maximum 16,384). Allow up to nine model turns per repetition.
+The CLI accepts only `llama.cpp`, which defaults to port 8080, and
+`custom`, which requires a port. It sends no key. Choose `chat`,
+`responses` or `anthropic`.
+
+Each repetition runs the [seven probes](../docs/evaluate.md) in order
+with a 90-second turn timeout and no retries. Choose 1 to 10 repetitions.
+The default is 3. Allow up to nine model turns per repetition.
+Set `CONTEXT_WORDS` to compare retrieval at different lengths. The default
+is 512 words and the maximum is 16,384.
 
 Standard output is JSON. Progress goes to stderr. Any failed or inconclusive
 check sets a nonzero exit status. Retain the JSON in either case. Compare

@@ -53,7 +53,7 @@ counts if the provider reports them. For `{"port":4174}`, TypeScript
 infers `value` as a number.
 
 The parser rejects `{"port":"4174"}` and `{"port":70000}`. A valid number
-can still be the wrong port. Confirm it belongs to the user’s project
+can still be the wrong port. Confirm it belongs to the user's project
 before connecting to it.
 
 ## Choose how to request JSON
@@ -70,7 +70,7 @@ written with equivalent Unicode escapes. Throw from `parse` whenever a
 value violates your application's rules.
 
 For a second example, [route a support ticket](../examples/triage.ts).
-The app checks a proposed queue against a list and verifies the model’s
+The app checks a proposed queue against a list and verifies the model's
 quote against the original ticket.
 
 ## Test a failure offline

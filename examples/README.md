@@ -1,9 +1,8 @@
 # Build with Ai
 
-Start with [model selection](#compare-model-costs) for a program you can
-run without a key or model server. Try [chat](#chat-with-memory),
-[order lookup](#look-up-an-order) or [ticket routing](#route-a-support-ticket)
-to build an app with a local model.
+[Compare model costs](#compare-model-costs) without a key or model server.
+To build an app with a local model, try [chat](#chat-with-memory),
+[order lookup](#look-up-an-order) or [ticket routing](#route-a-support-ticket).
 
 From the repository root, build the current source once. These examples
 use APIs newer than the published 0.1.0. Use Bun or replace `bun` with Node.js 24+
@@ -32,12 +31,12 @@ and plan credits can change the actual bill.
 
 ## Run a local model
 
-The next three examples use [local.ts](local.ts) to connect to a Chat
-Completions server on `127.0.0.1`. Start your server, choose an installed
-model and set its port. For [llama.cpp](../docs/providers.md#local-servers)
-with the guide’s server command, use `MODEL=local` and `AI_PORT=8080`.
-These examples use the generic Chat Completions route. For Ollama, use
-the name of a locally installed model and its default port.
+In the next three examples, [local.ts](local.ts) connects to the generic
+Chat Completions route on `127.0.0.1`. Start your server, choose an
+installed model and set the port. If you used the server command in the
+[llama.cpp guide](../docs/providers.md#local-servers), set `MODEL=local`
+and `AI_PORT=8080`.
+For Ollama, use the name of a locally installed model and its default port.
 
 ```sh
 export MODEL=your-installed-model
@@ -70,7 +69,7 @@ bun examples/orders.ts A102
 bun examples/orders.ts A103
 ```
 
-Try `B404` to see the app refuse another sample customer’s order. A missing tool
+Try `B404` to see the app refuse another sample customer's order. A missing tool
 call or an unexpected ID also stops the exchange.
 
 ## Route a support ticket
@@ -90,10 +89,10 @@ The script prints a suggestion and never changes a ticket.
 
 - [plans.ts](plans.ts) reads OpenCode Go usage with `OPENCODE_API_KEY`.
   Run `bun examples/plans.ts` to see remaining percentages and reset times.
-  To use Diffuse’s saved accounts on Linux or macOS, run
+  To use Diffuse's saved accounts on Linux or macOS, run
   `node examples/plans.ts --auth-file "$HOME/.diffuse/auth.json"`.
   It selects only `opencode-go`. For a file with just one key, pass
-  `--key-file /absolute/path`. Both files must be private (mode `0600`).
+  `--key-file /absolute/path`. Keep both files private with mode `0600`.
   An explicit file takes precedence over the environment. [key.ts](key.ts)
   supplies the key on demand and rereads it once on a 401. Pass the same
   function to `connect` to use it for Go turns. The example exits with code

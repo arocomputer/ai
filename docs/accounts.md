@@ -7,9 +7,9 @@ separate from prompts, transcripts and logs.
 | Account | How to connect | What covers the request |
 | --- | --- | --- |
 | ChatGPT | [Sign in from an eligible app](chatgpt.md) | Eligible plan access under OpenAI’s requirements |
-| OpenCode Go | [Use the subscriber’s key](#use-opencode-go) | Go limits for coding agents, with optional paid overage |
+| OpenCode Go | [Use the subscriber's key](#use-opencode-go) | Go limits for coding agents, with optional paid overage |
 | Ollama Cloud | [Use an Ollama key](#use-ollama-cloud) | Included or purchased usage credits |
-| OpenRouter | [Authorize an API key](#sign-in-with-openrouter) | The user’s OpenRouter credits |
+| OpenRouter | [Authorize an API key](#sign-in-with-openrouter) | The user's OpenRouter credits |
 
 ## Use OpenCode Go
 
@@ -63,12 +63,13 @@ from a trusted Ai checkout after building it.
 node examples/plans.ts --auth-file "$HOME/.diffuse/auth.json"
 ```
 
-The example reads only the `opencode-go` entry, formatted as
-`{"opencode-go":{"api_key":"…"}}`. It also accepts Diffuse’s older
-`{"type":"api","key":"…"}` entries. Accounts with additional fields such
-as a custom base URL are refused to avoid sending a key to the wrong host.
- You can reuse the
-[key supplier](../examples/key.ts) in your application by calling
+The example selects only the `opencode-go` entry, formatted as
+`{"opencode-go":{"api_key":"…"}}`. It also accepts Diffuse's older
+`{"type":"api","key":"…"}` entries. The example rejects accounts with
+extra fields such as a custom base URL to avoid sending a key to the wrong
+host.
+
+To reuse the [key supplier](../examples/key.ts) in your application, call
 `keyFile(path, provider)` with the matching provider ID. A missing entry
 stops the request, even if another account is available. The process can
 read the whole file, so share it only with applications you trust.
@@ -95,7 +96,7 @@ locally installed model when your application must stay offline.
 
 ## Sign in with OpenRouter
 
-[OpenRouter’s PKCE flow](https://openrouter.ai/docs/use-cases/oauth-pkce)
+[OpenRouter's PKCE flow](https://openrouter.ai/docs/use-cases/oauth-pkce)
 creates a user-controlled API key. In a terminal, run
 [openrouter.ts](../examples/openrouter.ts) with `MODEL` set. Open the
 printed link and enter the single-use authorization code. The example

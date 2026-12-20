@@ -10,7 +10,7 @@ node test/consumer/tools.ts
 ```
 
 Use Node.js 24+ or substitute `bun` for `node`. The offline examples use
-synthetic provider events. They work without credentials or an internet connection.
+synthetic provider events and need no credentials or internet connection.
 
 ## Offline
 

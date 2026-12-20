@@ -14,15 +14,14 @@ contain only calls. Even a completed text reply can be empty. On
 `paused`, decide whether to continue the Messages exchange. For
 `refused`, show the user what happened.
 
-If the promise rejected after `onText` ran, mark the displayed text as
-partial. Make a deliberate choice about starting over. The
-[retry helper](limits.md#retry-a-transient-failure) stops replaying a
-request as soon as it delivers text.
+If the promise rejects after `onText` runs or the iterator throws after
+you display text, mark the reply as partial. You decide whether to start
+over. The [retry helper](limits.md#retry-a-transient-failure) stops retrying
+as soon as it delivers text.
 
 A `ProviderError` with `stream_interrupted` means the connection closed
 before the expected terminal event. Check [first-byte and idle timeouts](limits.md#set-a-deadline)
-for stalled connections. If an iterator throws after displaying text,
-keep that text marked as partial.
+for stalled connections.
 
 ## A tool call is missing
 

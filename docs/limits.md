@@ -13,7 +13,7 @@ All are positive integer milliseconds and default to no timeout.
 | Setting | Stops the request when |
 | --- | --- |
 | `timeout` | The whole turn runs out of time, including key lookup, renewals, retries and waits |
-| `firstByteTimeout` | The first nonempty body chunk hasn’t arrived since the HTTP request started |
+| `firstByteTimeout` | The first nonempty body chunk hasn't arrived since the HTTP request started |
 | `idleTimeout` | No further body bytes arrive after the first chunk |
 
 A heartbeat resets the idle timer. Keep a total deadline when a provider
@@ -52,8 +52,8 @@ Reduce the data or review the limit before making another request.
 
 Retries are opt-in. In the current source build, set `retries: 2` on
 `connect` for up to three attempts. This applies to `complete`, `stream`
-and `structured`. Each attempt may be billed. Use `onRetry` on the turn
-to observe the failed attempt number, HTTP status, error code and planned
+and `structured`. Providers may bill each attempt. Use `onRetry` on the
+turn to see the failed attempt number, HTTP status, error code and planned
 `delayMs`. A connection ending before the terminal event raises
 `stream_interrupted` across all three protocols.
 
@@ -64,7 +64,7 @@ lower-level provider such as `chat`, `responses` or `anthropic` with
 To try this with a [local server](providers.md#local-servers), save the
 example as `retry.mts`, set `MODEL` and adjust the URL and key for your
 server. Run `bun retry.mts` or `node retry.mts`. The reply goes to standard
-output and each attempt’s timing goes to standard error.
+output and each attempt's timing goes to standard error.
 
 ```ts
 import { chat, withRetries } from "@arocomputer/ai"
@@ -102,7 +102,7 @@ With a missing or malformed header, the wait starts at one second and
 doubles up to 30 seconds. Errors with code `insufficient_quota` or
 `billing_hard_limit_reached` stop immediately, even on HTTP 429.
 
-Once `onText` receives any text, Ai won’t replay the request.
+Once `onText` receives any text, Ai won't replay the request.
 [Credential renewal after a 401](providers.md#renew-a-credential) happens
 within an attempt. To see a retry without a server, run `bun test/consumer/retry.ts`
 in the [example checkout](first.md#run-the-example). The first attempt
@@ -117,7 +117,7 @@ may have no first text time.
 
 On a valid response, `outcome` records how the attempt ended.
 When usage is known, `tokensPerSecond` is output tokens divided by the
-attempt’s elapsed seconds, including startup. Compare requests using the
+attempt's elapsed seconds, including startup. Compare requests using the
 same timing convention.
 
 The record also includes `requestBytes`, `responseBytes` and the last

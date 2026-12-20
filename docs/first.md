@@ -1,13 +1,13 @@
 # Get your first reply
 
-Find out which port a preview server is using. Pick one path.
+Find out which port a preview server is using.
 
 - **Without a key**, [run the example](#run-the-example) in a copy of the Ai repository. A scripted model asks your app for the port.
 - **With an OpenAI key**, [stream a live reply](#stream-a-live-reply) in your own project. The model reads the port from a log.
 
 ## Run the example
 
-Run these commands outside your app’s directory. You need Git, Bun and an
+Run these commands outside your app's directory. You need Git, Bun and an
 internet connection for setup. Once built, the example runs offline without
 an API key.
 
@@ -67,7 +67,7 @@ if (turn.usageKnown) console.log(turn.usage)
 ```
 
 Run `bun preview.mts` or `node preview.mts`. Expect an explanation like
-“Port 4173 was busy, so your preview is running at `http://localhost:4174`.”
+"Port 4173 was busy, so your preview is running at `http://localhost:4174`."
 The wording and token counts depend on your model.
 
 ## Read the result
