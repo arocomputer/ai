@@ -4,28 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
-	"net/http"
-	"strings"
 
 	"aro.computer/ai"
+	"aro.computer/ai/aitest"
 )
 
-// offline answers each request with the next scripted event stream, so the
-// examples run without a provider. A real program leaves HTTPClient unset.
-type offline []string
-
-func (o *offline) RoundTrip(*http.Request) (*http.Response, error) {
-	events := (*o)[0]
-	*o = (*o)[1:]
-	return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(events))}, nil
-}
-
-func connect(streams ...string) *ai.Client {
-	script := offline(streams)
-	client, err := ai.Connect("openai/example", ai.Options{Key: "example",
-		HTTPClient: &http.Client{Transport: &script},
-	})
+// connect returns a client with scripted replies, so the examples run without
+// a provider. A real program leaves HTTPClient unset.
+func connect(replies ...aitest.Reply) *ai.Client {
+	client, err := ai.Connect("openai/example", ai.Options{Key: "example", HTTPClient: aitest.Script(replies...).Client()})
 	if err != nil {
 		panic(err)
 	}
@@ -36,8 +23,8 @@ func connect(streams ...string) *ai.Client {
 // the same call ID.
 func ExampleClient_Generate() {
 	client := connect(
-		`data: {"type":"response.completed","response":{"output":[{"type":"function_call","call_id":"call_1","name":"preview_port","arguments":"{\"service\":\"web\"}"}]}}`+"\n\n",
-		`data: {"type":"response.completed","response":{"output":[{"type":"message","content":[{"type":"output_text","text":"Preview port 4173"}]}]}}`+"\n\n",
+		aitest.Reply{Calls: []ai.Call{{Name: "preview_port", Arguments: `{"service":"web"}`}}},
+		aitest.Reply{Text: "Preview port 4173"},
 	)
 	type lookup struct{ Service string }
 	port := ai.JSONTool[lookup](ai.Tool{
@@ -74,11 +61,7 @@ func ExampleClient_Generate() {
 
 // Print text as it arrives. The final event carries the validated turn.
 func ExampleClient_Stream() {
-	client := connect(
-		`data: {"type":"response.output_text.delta","delta":"Ready"}` + "\n\n" +
-			`data: {"type":"response.output_item.done","item":{"type":"message","content":[{"type":"output_text","text":"Ready"}]}}` + "\n\n" +
-			`data: {"type":"response.completed","response":{"usage":{"input_tokens":9,"output_tokens":1}}}` + "\n\n",
-	)
+	client := connect(aitest.Reply{Text: "Ready", Usage: &ai.Usage{Input: 9, Output: 1}})
 	turn := ai.Turn{Messages: []ai.Message{{Role: "user", Text: "Are you ready?"}}}
 	for event, err := range client.Stream(context.Background(), turn) {
 		if err != nil {
@@ -96,9 +79,7 @@ func ExampleClient_Stream() {
 
 // Ask for a JSON answer and check its range locally.
 func ExampleClient_Parse() {
-	client := connect(
-		`data: {"type":"response.completed","response":{"output":[{"type":"message","content":[{"type":"output_text","text":"{\"port\":4173}"}]}]}}` + "\n\n",
-	)
+	client := connect(aitest.Reply{Text: `{"port":4173}`})
 	type preview struct{ Port int }
 	turn := ai.Turn{Messages: []ai.Message{{Role: "user", Text: "Which port serves the preview?"}}}
 	value, _, err := client.Parse(context.Background(), turn, ai.JSON[preview]{

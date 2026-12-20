@@ -51,6 +51,7 @@ for runtime in node bun; do
   "$runtime" --input-type=module -e 'import { anthropic, chat, responses, retry } from "@arocomputer/ai/protocols"'
   "$runtime" --input-type=module -e 'import { begin } from "@arocomputer/ai/openrouter"'
   "$runtime" --input-type=module -e 'import { usage } from "@arocomputer/ai/opencode"'
+  "$runtime" --input-type=module -e 'import { script } from "@arocomputer/ai/test"'
   test "$("$runtime" test/consumer/catalog.ts)" = "org/small responses 8192"
   test "$("$runtime" test/consumer/structured.ts)" = "4173"
   test "$("$runtime" test/consumer/tools.ts)" = "Preview port 4173"
