@@ -4,7 +4,7 @@ name: release
 # ts/vX.Y.Z for the npm package and go/vX.Y.Z for the Go module. CHANGELOG.md
 # heads each section with the whole tag. Running this workflow with a client
 # and a version opens that release's pull request; once it merges and CI passes
-# on main, the version is tagged, and the tag starts this workflow again.
+# on dev, the version is tagged, and the tag starts this workflow again.
 #
 # A ts/ tag runs the same checks as CI, builds the npm package and verifies it
 # from its tarball, then, after the owner approves, attests it, publishes a
@@ -18,7 +18,7 @@ name: release
 # notes, and fetches the version as aro.computer/ai.
 #
 # Opening and tagging run as thearobot, with BOT_TOKEN from the Automations
-# environment, which only main can use, because a push made with the job's own
+# environment, which only dev can use, because a push made with the job's own
 # token starts no workflow. Only the publish job can publish to npm:
 # it runs in the Release environment, which npm's trusted publisher for
 # @arocomputer/ai names, and receives the tarball the verify job built.
@@ -34,10 +34,10 @@ on:
         description: Version to release, such as v0.2.0
         required: true
         type: string
-  workflow_run: # zizmor: ignore[dangerous-triggers] -- runs only after CI passed on a push to main, on main's own commit
+  workflow_run: # zizmor: ignore[dangerous-triggers] -- runs only after CI passed on a push to dev, on dev's own commit
     workflows: [ci]
     types: [completed]
-    branches: [main]
+    branches: [dev]
   push:
     tags: ['ts/v*', 'go/v*']
 
@@ -69,14 +69,14 @@ jobs:
           manifest: ${{ inputs.client == 'ts' && 'package.json' || '' }}
           token: ${{ secrets.BOT_TOKEN }}
 
-  # Tags each client's newest version in the changelog once CI passes on main, unless it's already tagged.
+  # Tags each client's newest version in the changelog once CI passes on dev, unless it's already tagged.
   tag:
     if: >-
       github.repository == 'arocomputer/ai' &&
       github.event_name == 'workflow_run' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_branch == 'dev' &&
       github.event.workflow_run.head_repository.full_name == github.repository
     environment:
       name: Automations
@@ -239,7 +239,7 @@ jobs:
           node -e 'import("@arocomputer/ai").then(() => import("@arocomputer/ai/chatgpt"))'
           test "$(node -p 'JSON.parse(require("fs").readFileSync("node_modules/@arocomputer/ai/package.json")).version')" = "${TAG#ts/v}"
 
-  # The Go release: its tag must be one main stands behind, and the client must pass its checks there.
+  # The Go release: its tag must be one dev stands behind, and the client must pass its checks there.
   verify-go:
     if: github.repository == 'arocomputer/ai' && github.event_name == 'push' && startsWith(github.ref_name, 'go/')
     runs-on: ubuntu-24.04

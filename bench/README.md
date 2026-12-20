@@ -93,7 +93,7 @@ of the public functions and the input types used by 0.1.0. Extend its
 type list when adopting a new baseline. Type compatibility alone cannot
 prove identical behavior.
 
-[apps.sh](../test/integration/apps.sh) reads the local `origin/main`
+[apps.sh](../test/integration/apps.sh) reads the local `origin/HEAD`
 reference of each trusted repository. Fetch those refs first. The script
 extracts both into temporary directories, installs locked dependencies
 and substitutes the supplied archive. It runs Ask's provider and agent

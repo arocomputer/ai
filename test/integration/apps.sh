@@ -1,5 +1,5 @@
 #!/bin/sh
-# Run each application's real loop from its local origin/main in a disposable checkout.
+# Run each application's real loop from its local origin/HEAD in a disposable checkout.
 set -eu
 if [ "$#" -ne 3 ]; then
   echo "Usage: sh test/integration/apps.sh ai.tgz path/to/ask path/to/diffuse" >&2
@@ -10,8 +10,8 @@ trap 'rm -rf "$work"' EXIT
 cp "$1" "$work/ai.tgz"
 for app in ask diffuse; do
   if [ "$app" = ask ]; then repo=$2; else repo=$3; fi
-  git -C "$repo" log -1 --oneline origin/main
-  git -C "$repo" archive --output="$work/$app.tar" origin/main
+  git -C "$repo" log -1 --oneline origin/HEAD
+  git -C "$repo" archive --output="$work/$app.tar" origin/HEAD
   mkdir "$work/$app"
   (
     cd "$work/$app"

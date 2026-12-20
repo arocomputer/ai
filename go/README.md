@@ -9,11 +9,11 @@ Anthropic Messages.
 
 Start a [llama.cpp server](../docs/providers.md#local-servers) with the alias
 `local`. In a separate Go 1.26 or newer project, add the module. Until the
-first Go release is tagged, install it from `main`.
+first Go release is tagged, install it from `dev`.
 
 ```sh
 go mod init example.org/demo
-go get aro.computer/ai@main
+go get aro.computer/ai@dev
 ```
 
 Save this as `main.go` and run `go run .`.

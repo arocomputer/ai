@@ -4,7 +4,7 @@ name: labels
 # platforms in .github/labels.json: https://github.com/arocomputer/actions/tree/main/labels
 on:
   push:
-    branches: [main]
+    branches: [dev]
     paths: [.github/labels.json, .github/workflows/labels.yml]
   schedule:
     - cron: "17 6 * * 1" # weekly: retires old labels once nothing open uses them
