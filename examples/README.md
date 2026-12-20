@@ -4,6 +4,9 @@
 To build an app with a local model, try [chat](#chat-with-memory),
 [order lookup](#look-up-an-order) or [ticket routing](#route-a-support-ticket).
 
+These are TypeScript. Go has [runnable examples](../go/example_test.go) of its own,
+and [every guide](../docs/README.md) has a Go sample.
+
 From the repository root, build Ai once. Use Bun, or replace `bun` with
 `node` 24 or newer when you run a script.
 
@@ -103,9 +106,8 @@ The script prints a suggestion and never changes a ticket.
 
 See [account access](../docs/accounts.md) for billing and credential handling.
 
-## Go and Rust
+## Rust
 
-Go has a [native client](../go/README.md) with runnable
-[examples](../go/example_test.go). The [Rust caller](../test/consumer/README.md#rust)
+The [Rust caller](../test/consumer/README.md#rust)
 runs the TypeScript client through a Node process. For offline protocol
 examples, see the [package checks](../test/consumer/README.md).

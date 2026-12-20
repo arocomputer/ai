@@ -1,23 +1,50 @@
 # Client reference
 
-Import the client, its helpers and types from `@arocomputer/ai`. Everything
-else has its own import.
+The client, its helpers and types come from `@arocomputer/ai`, or
+`aro.computer/ai` in Go. Everything else has its own import. This page uses the
+TypeScript names. [Names in Go](#names-in-go) lists the ones that differ.
 
-| Import from `@arocomputer/ai` | What it has |
+| Add to the import | What it has |
 | --- | --- |
 | `/models` | [Catalog, costs, token budgets and discovery](catalog.md) |
-| `/protocols` | [Protocol clients](#protocol-clients) and `retry` |
+| `/protocols` | [Protocol clients](#protocol-clients) and `retry`. In Go these are in the main package. |
 | `/openrouter` | [`begin` an OpenRouter sign-in](accounts.md#sign-in-with-openrouter) |
 | `/opencode` | [Read OpenCode Go `usage`](accounts.md#use-opencode-go) |
 | `/chatgpt` | [ChatGPT sign-in](chatgpt.md) |
-| `/test` | [`script` a model's replies](testing.md) in your tests |
+| `/test` | [`script` a model's replies](testing.md) in your tests. In Go it's `/aitest`. |
+| `/credentials` | [Check a key](accounts.md#check-a-key-before-saving-it), in Go only |
 
-Import a topic as a namespace, such as
+In TypeScript, import a topic as a namespace, such as
 `import * as models from "@arocomputer/ai/models"`, so short names like
 `models.load` stay clear. See the
 [public exports](../ts/index.ts), [client options](../ts/client/connect.ts)
-and [turn types](../ts/turn.ts) for the TypeScript definitions. If you wrote
+and [turn types](../ts/turn.ts) for the TypeScript definitions, or
+[every exported Go type](https://pkg.go.dev/aro.computer/ai). If you wrote
 code for 0.1.1, [move to the short names](migrate.md).
+
+## Names in Go
+
+Capitalize a TypeScript name to get the Go one, so `maxTokens` is `MaxTokens` and
+`baseURL` is `BaseURL`. These differ.
+
+| TypeScript | Go |
+| --- | --- |
+| `key` as a function | `KeyFunc` |
+| `key: ""` | Leave `Key` out |
+| `signal` | The context, the first argument of every call |
+| `fetch` | `HTTPClient` |
+| `timeout: 30_000` | `Timeout: ai.Timeout{Total: 30 * time.Second}` |
+| `stream.reply` | `Reply` on the last event of `client.Stream` |
+| `schema`, `parse` and `mode` for `parse` | `ai.JSON[T]{Schema, Parse, Prompt}` |
+| `tool({ ... })` | `ai.JSONTool[T](ai.Tool{...})` |
+| `{ name: "lookup" }` as a choice | `ai.Named("lookup")` |
+| `"tools"` as an outcome | `ai.OutcomeTools` |
+| `ProviderError` | `*ai.Error` |
+| `AnswerError` | An `error`, beside the rejected `Reply` |
+| `requestId` | `RequestID` |
+| `models.find(catalog, name)` | `catalog.Find(name)` |
+| `models.cost(model, reply)` | `model.Cost(reply)` |
+| `models.budget(limits, need)` | `limits.Budget(need)` |
 
 ## connect
 

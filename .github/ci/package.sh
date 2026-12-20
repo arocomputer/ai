@@ -41,9 +41,11 @@ for (const field of ["dependencies", "optionalDependencies", "peerDependencies"]
   assert.deepEqual(Object.keys(pkg[field] ?? {}), [], "Unexpected " + field)
 JS
 
+mkdir guides
+sh "$root/.github/ci/samples.sh" ts "$work/guides"
 "$root/node_modules/.bin/tsc" --noEmit --strict --target esnext --module nodenext \
   --allowImportingTsExtensions --types node --typeRoots "$root/node_modules/@types" \
-  examples/*.ts bench/*.ts test/consumer/*.ts test/consumer/bridge/turn.ts test/integration/*.ts test/stress/*.ts
+  guides/*.ts examples/*.ts bench/*.ts test/consumer/*.ts test/consumer/bridge/turn.ts test/integration/*.ts test/stress/*.ts
 
 for runtime in node bun; do
   "$runtime" --input-type=module -e 'import { begin, refresh, models, revoke } from "@arocomputer/ai/chatgpt"'

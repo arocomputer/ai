@@ -1,12 +1,11 @@
 # Ai docs
 
-Build a TypeScript app that answers questions about a preview server.
-Start with a scripted reply if you don't have an API key. If you already
-have a project, pick the task you need.
+Build AI-powered software in TypeScript or Go. Every guide shows both. Start at
+the top if you're new, or pick the task you need.
 
-- [What is Ai?](overview.md) — See how your app and the model work together.
-- [Install Ai](install.md) — Add the package on Bun or Node.js and check the import.
-- [Get your first reply](first.md) — Run an offline example or stream a live reply.
+- [What is Ai?](overview.md) — See what it does and how the two clients compare.
+- [Install Ai](install.md) — Add it to a TypeScript or Go project.
+- [Get your first reply](first.md) — Run it offline, then stream a live reply.
 
 ## Build with Ai
 
@@ -14,8 +13,8 @@ have a project, pick the task you need.
 - [Connect an account](accounts.md) — Check plan access, usage and billing.
 - [Stream a reply](stream.md) — Display provisional text and handle cancellation.
 - [Continue a conversation](usage.md) — Send the context a follow-up question needs.
-- [Call a tool](tools.md) — Let the model ask your app for the current port.
-- [Validate JSON](structured.md) — Extract a port number from a log and reject invalid values.
+- [Call a tool](tools.md) — Let the model ask your app for information.
+- [Validate JSON](structured.md) — Turn an answer into a value and reject invalid ones.
 - [Add ChatGPT sign-in](chatgpt.md) — Connect a user's account to an eligible local app.
 
 ## Reliability and cost
@@ -30,4 +29,4 @@ have a project, pick the task you need.
 
 - [Client reference](reference.md) — Look up settings, message types and reply fields.
 - [Move to the short names](migrate.md) — Update code written for 0.1.1.
-- [Go client](../go/README.md) — Use the same turn from Go, without Node.js.
+- [Go packages](https://pkg.go.dev/aro.computer/ai) — Every exported Go type and function.

@@ -1,7 +1,8 @@
 #!/bin/sh
 # Check the native Go client offline: formatting, a tidy module, vet, race
-# tests over the portable fixtures and fuzz seeds, then an application built
-# from a separate module the way a consumer imports it.
+# tests over the portable fixtures and fuzz seeds, then an application and every
+# Go sample in the guides, built from a separate module the way a consumer
+# imports it.
 set -eu
 
 cd "$(dirname "$0")/../../go"
@@ -26,3 +27,14 @@ go mod edit -replace "aro.computer/ai=$module" -require aro.computer/ai@v0.0.0
 answer=$(go run .)
 test "$answer" = 'tools port preview 12'
 echo "Verified a Go consumer"
+
+mkdir guides
+sh "$module/../.github/ci/samples.sh" go "$work/guides"
+unformatted=$(gofmt -l guides)
+if [ -n "$unformatted" ]; then
+  printf 'Run gofmt on these samples, numbered by guide:\n%s\n' "$unformatted" >&2
+  exit 1
+fi
+go build ./guides/...
+go test ./guides/...
+echo "Verified the Go samples"

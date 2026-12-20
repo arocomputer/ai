@@ -1,20 +1,13 @@
 # Call a tool
 
-When a user asks for the preview port and there's no log, offer a tool
-called `preview_port`. If the model asks for the port, your app decides
-whether to send the result back with the call ID.
-
-## Try the exchange offline
-
-[Run the scripted example](first.md#run-the-example) to see both turns
-without a key. In [tools.ts](../test/consumer/tools.ts), the first response
-contains a call with ID `p1`, name `preview_port` and arguments `"{}"`.
-The app sends `"4173"` back with ID `p1` so the model can match request
-and result.
+A tool lets the model ask your app for something it doesn't know. The model
+proposes a call with a name and arguments. Your app decides whether to run it, then
+sends the result back with the same call ID. To see an exchange without a key,
+[script a tool call](testing.md#script-a-tool-call).
 
 ## Offer one tool
 
-Save this as `tools.mts` in [your project](install.md). Choose a model with
+Save this as `tools.mts` or `main.go` in [your project](install.md). Choose a model with
 [tool support](catalog.md#check-a-model) and set the
 [OpenAI environment variables](first.md#stream-a-live-reply). The example
 makes up to two billable requests.
@@ -46,8 +39,67 @@ if (next.outcome !== "text") throw new Error("Expected a final answer")
 console.log(next.text)
 ```
 
-Run `bun tools.mts` or `node tools.mts`. Expect a reply mentioning `4173`.
-Replace `preview.port` with the port your app gets from its preview manager.
+```go
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log"
+	"os"
+	"time"
+
+	"aro.computer/ai"
+)
+
+func main() {
+	client, err := ai.Connect("openai/"+os.Getenv("MODEL"), ai.Options{Key: os.Getenv("OPENAI_API_KEY")})
+	if err != nil {
+		log.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	port := 4173
+	messages := []ai.Message{ai.User("Use preview_port to find my preview port.")}
+	tools := []ai.Tool{{
+		Name:        "preview_port",
+		Description: "Read the current preview port for this project.",
+		Schema:      json.RawMessage(`{"type":"object","properties":{},"additionalProperties":false}`),
+	}}
+	first, err := client.Generate(ctx, ai.Turn{Messages: messages, Tools: tools, Choice: ai.Named("preview_port")})
+	if err != nil {
+		log.Fatal(err)
+	}
+	if first.Outcome != ai.OutcomeTools || len(first.Calls) != 1 {
+		log.Fatal("Expected exactly one tool call")
+	}
+
+	call := first.Calls[0]
+	var arguments map[string]any
+	if err := json.Unmarshal([]byte(call.Arguments), &arguments); err != nil {
+		log.Fatal(err)
+	}
+	if call.Name != "preview_port" || len(arguments) != 0 {
+		log.Fatal("Unexpected tool or arguments")
+	}
+
+	messages = append(messages, first.Message, ai.Answer(call, fmt.Sprint(port)))
+
+	next, err := client.Generate(ctx, ai.Turn{Messages: messages, Tools: tools, Choice: ai.None})
+	if err != nil {
+		log.Fatal(err)
+	}
+	if next.Outcome != ai.OutcomeText {
+		log.Fatal("Expected a final answer")
+	}
+	fmt.Println(next.Text)
+}
+```
+
+Run `bun tools.mts`, `node tools.mts` or `go run .`. Expect a reply mentioning `4173`.
+In your own app, replace the fixed port with the value your tool looks up.
 
 The example accepts one tool call followed by a text answer. If the model
 answers immediately or requests another call, the example stops with an
@@ -65,6 +117,8 @@ Set `choice` for each turn of `generate` or `stream`. For a reviewer that must r
 | `{ name: "preview_port" }` | Exactly one call to that tool |
 | `"none"` | No calls |
 
+In Go, these are `ai.Auto`, `ai.Required`, `ai.Named("preview_port")` and `ai.None`.
+
 Omit the field to keep the provider default and check tool names yourself.
 If a completed reply violates an explicit choice, Ai rejects it with
 `invalid_turn`. A refusal, pause or truncation keeps its own outcome and
@@ -81,10 +135,10 @@ with a weaker choice.
 
 ## Parse a typed batch
 
-Wrap a tool in `tool` to have its arguments checked and typed. With a
-schema from [Zod or a similar library](structured.md#choose-a-validator), one
+Wrap a tool in `tool`, or `ai.JSONTool` in Go, to have its arguments checked and
+typed. In TypeScript, with a schema from [Zod or a similar library](structured.md#choose-a-validator), one
 definition tells the model what to send, checks what came back and gives
-`args` its type. This example needs `bun add zod`.
+`args` its type. The TypeScript example needs `bun add zod`.
 
 ```ts
 import { decode, tool, type Call } from "@arocomputer/ai"
@@ -101,22 +155,56 @@ export function projects(calls: Call[]) {
 }
 ```
 
-Pass `tools: [lookup]` to `generate`. For a tools outcome, pass
-`reply.calls` to `projects`. The result is a string array.
-`decode` throws on duplicate JSON keys, duplicate call IDs, unknown
-tools or arguments that fail the schema. Validation must be synchronous and
-free of side effects. With plain JSON Schema, add a `parse` function that
-returns the arguments or throws. Authorize each
-project before running any tool. The [offline example](../test/consumer/tools.ts)
-uses the same helpers with a tool that takes no arguments.
+```go
+package preview
+
+import (
+	"encoding/json"
+
+	"aro.computer/ai"
+)
+
+type lookup struct {
+	Project string `json:"project"`
+}
+
+// Lookup checks that a call's arguments decode into a lookup.
+var Lookup = ai.JSONTool[lookup](ai.Tool{
+	Name:        "preview_port",
+	Description: "Read a project's preview port.",
+	Schema:      json.RawMessage(`{"type":"object","properties":{"project":{"type":"string"}},"required":["project"]}`),
+})
+
+func Projects(calls []ai.Call) ([]string, error) {
+	parsed, err := ai.Decode(calls, []ai.Tool{Lookup})
+	if err != nil {
+		return nil, err
+	}
+	var projects []string
+	for _, call := range parsed {
+		projects = append(projects, call.Args.(lookup).Project)
+	}
+	return projects, nil
+}
+```
+
+Offer `lookup` in `tools`. For a tools outcome, pass `reply.calls` to `projects`.
+`decode` fails on duplicate JSON keys, duplicate call IDs, unknown
+tools or arguments that don't match. Validation must be synchronous and
+free of side effects. Authorize each project before running any tool.
+
+With plain JSON Schema in TypeScript, add a `parse` function that returns the
+arguments or throws. In Go, `JSONTool` decodes into your struct and rejects unknown
+fields, but a missing field keeps its zero value. Set `Parse` on the tool to check
+more than that.
 The [order lookup example](../examples/orders.ts) shows how to restrict
 a model to the requested record and keep the original status visible.
 
 ## Decide what can run
 
 Ai checks the entire batch for valid identities, unique call IDs and
-JSON object arguments. JavaScript rounds whole numbers above 2^53, so describe
-longer IDs as strings. Your app checks the tool name, argument schema,
+JSON object arguments. JavaScript rounds whole numbers above 2^53, so if your
+TypeScript app takes longer IDs, describe them as strings. Your app checks the tool name, argument schema,
 project access and permissions. In the example, the only allowed tool
 takes an empty object and reads a value already available to the caller.
 

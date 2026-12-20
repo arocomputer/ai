@@ -7,7 +7,7 @@ model list for availability.
 ## Run a check
 
 Start a [local server](providers.md#local-servers) with the alias `local`,
-then save this as `check.mts`.
+then save this as `check.mts` or `main.go`.
 
 ```ts
 import { connect } from "@arocomputer/ai"
@@ -25,7 +25,37 @@ for (const [name, result] of Object.entries(checks)) {
 }
 ```
 
-Run `node check.mts` or `bun check.mts`. This example sends up to four
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"time"
+
+	"aro.computer/ai"
+)
+
+func main() {
+	client, err := ai.Connect("llama.cpp/local", ai.Options{Timeout: ai.Timeout{Total: time.Minute}})
+	if err != nil {
+		log.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+
+	checks, err := client.Probe(ctx, ai.ProbeOptions{Streaming: true, Tools: true, Recovery: true})
+	if err != nil {
+		log.Fatal(err)
+	}
+	for name, result := range checks {
+		fmt.Println(name, result.Status, result.Reason, result.Elapsed)
+	}
+}
+```
+
+Run `node check.mts`, `bun check.mts` or `go run .`. This example sends up to four
 model turns. Creating a client sends none. Probes use synthetic inputs
 and never execute tools or read your conversations. They use the client's
 credential, timeout and retry settings. Retries and credential renewal
@@ -57,9 +87,8 @@ the server reported.
 - `error` means the request could not establish the behavior. Check the
   endpoint, credentials and timeout. An HTTP status is included when available.
 
-Omitted checks have no result. Aborting the caller's signal stops the run
-and rejects the promise. A check reports its turn count and elapsed
-milliseconds. `firstText` measures time from the start of that check to
+Omitted checks have no result. Cancelling the signal or context stops the run
+with an error. A check reports its turn count and elapsed time. `firstText` measures time from the start of that check to
 the first text delta. Tool-only replies may have none. Input and output
 counts are totals across the check when all turns reported usage.
 

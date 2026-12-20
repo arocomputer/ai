@@ -1,13 +1,13 @@
 # Validate JSON
 
-Turn a log line into a port number your UI can use. Give `parse` a schema
-from a validation library such as Zod. Ai sends it to the model, checks the
-answer against it and types the result. To try it without a key,
-[test a failure offline](#test-a-failure-offline).
+Turn an answer into a value your code can use. Give `parse` a schema and Ai sends
+it to the model, checks the answer and gives you the result with its type. In
+TypeScript the schema can come from a library such as Zod. In Go the answer is
+decoded into your struct.
 
 ## Extract a port
 
-Run `bun add zod` and save this as `port.mts` in [your project](install.md). Choose a model with
+For TypeScript, run `bun add zod`. Save this as `port.mts` or `main.go` in [your project](install.md). Choose a model with
 [native structured output](catalog.md#check-a-model) and set the
 [OpenAI environment variables](first.md#stream-a-live-reply). The example
 makes one billable request.
@@ -28,16 +28,56 @@ console.log(value.port)
 if (reply.usage) console.log(reply.usage)
 ```
 
-Run `bun port.mts` or `node port.mts`. Expect `4174`, followed by token
-counts if the provider reports them. TypeScript knows `value.port` is a number.
+```go
+package main
 
-The schema rejects `{"port":"4174"}` and `{"port":70000}`. A valid number
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log"
+	"os"
+	"time"
+
+	"aro.computer/ai"
+)
+
+type preview struct {
+	Port int `json:"port"`
+}
+
+func main() {
+	client, err := ai.Connect("openai/"+os.Getenv("MODEL"), ai.Options{Key: os.Getenv("OPENAI_API_KEY")})
+	if err != nil {
+		log.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	value, reply, err := client.Parse(ctx, ai.Turn{
+		Messages: []ai.Message{ai.User("Find the active port. Port 4173 busy. Listening on 4174.")},
+	}, ai.JSON[preview]{Schema: json.RawMessage(`{"type":"object","properties":{"port":{"type":"integer"}},"required":["port"],"additionalProperties":false}`)})
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(value.Port)
+	if reply.Usage != nil {
+		fmt.Printf("%+v\n", *reply.Usage)
+	}
+}
+```
+
+Run `bun port.mts`, `node port.mts` or `go run .`. Expect `4174`, followed by token
+counts if the provider reports them.
+
+Both reject `{"port":"4174"}`, and the Zod schema also rejects `{"port":70000}`.
+In Go, [add your own check](#check-the-value-yourself) for ranges. A valid number
 can still be the wrong port. Confirm it belongs to the user's project
 before connecting to it.
 
 ## Choose a validator
 
-Ai works with any library that supports [Standard JSON Schema](https://standardschema.dev/json-schema)
+This applies to TypeScript. Ai works with any library that supports [Standard JSON Schema](https://standardschema.dev/json-schema)
 and depends on none of them. Current versions of Zod and ArkType work as they
 are. For Valibot, wrap the schema with `toStandardJsonSchema` from
 `@valibot/to-json-schema`.
@@ -48,8 +88,11 @@ Providers accept only part of JSON Schema:
 - **Claude rejects limits such as `minimum` and `maxLength`.** Ai moves them
   into the field's description, and your validator still enforces them.
 
-To work without a library, pass plain JSON Schema with a `parse` function
-that returns the value or throws. Ai sends that schema unchanged.
+## Check the value yourself
+
+You can also write the JSON Schema by hand and check the answer in a `parse`
+function. Ai sends your schema unchanged, so follow the provider's limits above.
+In Go, leave `Parse` out to decode into your type and reject unknown fields.
 
 ```ts
 import type { Client } from "@arocomputer/ai"
@@ -74,17 +117,50 @@ export async function port(ai: Client, log: string) {
 }
 ```
 
+```go
+package preview
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+
+	"aro.computer/ai"
+)
+
+func Port(ctx context.Context, client *ai.Client, log string) (int, error) {
+	port, _, err := client.Parse(ctx, ai.Turn{
+		Messages: []ai.Message{ai.User("Find the active port. " + log)},
+	}, ai.JSON[int]{
+		Schema: json.RawMessage(`{"type":"object","properties":{"port":{"type":"integer"}},"required":["port"],"additionalProperties":false}`),
+		Parse: func(answer []byte) (int, error) {
+			var value struct{ Port int }
+			if err := json.Unmarshal(answer, &value); err != nil {
+				return 0, err
+			}
+			if value.Port < 1 || value.Port > 65535 {
+				return 0, fmt.Errorf("port %d is out of range", value.Port)
+			}
+			return value.Port, nil
+		},
+	})
+	return port, err
+}
+```
+
 ## Choose how to request JSON
 
 The default `mode` is `"native"`. Ai requests strict JSON Schema on
 Responses and Chat Completions, or `output_config.format` on Anthropic
 Messages. Check [model support](catalog.md) first.
 
-For a model that only follows text instructions, set `mode: "prompt"`.
+For a model that only follows text instructions, set `mode: "prompt"`, or
+`Prompt: true` in Go.
 Ai includes the schema in the instructions. Both modes reject incomplete
 turns, tool calls, invalid JSON and duplicate keys before your validator
 runs. A rejected answer throws an `AnswerError` whose message names the
-fields that failed. Its `reply` still carries the text and its usage.
+fields that failed. Its `reply` still carries the text and its usage. In Go,
+`Parse` returns the rejected `Reply` beside the error.
 
 For a second example, [route a support ticket](../examples/triage.ts).
 The app checks a proposed queue against a list and verifies the model's
@@ -92,10 +168,8 @@ quote against the original ticket.
 
 ## Test a failure offline
 
-Run [structured.ts](../test/consumer/structured.ts) from the
-[example checkout](first.md#run-the-example) with `bun test/consumer/structured.ts`.
-It prints `4173`. Change the scripted reply to `{"port":70000}` and run it
-again. Expect `Invalid port` from the local parser.
+[Script the model](testing.md) with a reply of `{"port":70000}` and check that
+your app handles the error.
 
 Use `generate({ schema, ... })` only if you intend to handle JSON decoding
 and validation yourself.

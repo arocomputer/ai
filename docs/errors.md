@@ -1,9 +1,10 @@
 # Troubleshoot a request
 
-Start with what happened when you called `generate`.
+Start with what happened when you called `generate`. A `ProviderError` in this
+guide is an `*ai.Error` in Go.
 
 - **It returned a reply.** Check `outcome` for [missing text](#the-reply-is-empty-or-stops-early) or [missing tool calls](#a-tool-call-is-missing).
-- **It threw an error.** Check for cancellation, then [inspect the status and error code](#the-provider-rejected-a-request).
+- **It failed with an error.** Check for cancellation, then [inspect the status and error code](#the-provider-rejected-a-request).
 - **You used `parse`.** [Check the JSON and your parser](#the-json-parser-rejected-the-answer) separately.
 
 ## The reply is empty or stops early
@@ -14,7 +15,7 @@ contain only calls. Even a completed text reply can be empty. On
 `paused`, decide whether to continue the Messages exchange. For
 `refused`, show the user what happened.
 
-If the iterator throws after you display text, mark the reply as partial. You decide whether to start
+If a stream fails after you display text, mark the reply as partial. You decide whether to start
 over. The [retry helper](limits.md#retry-a-transient-failure) stops retrying
 as soon as it delivers text.
 
@@ -39,8 +40,9 @@ Handle cancellation first. Then check `ProviderError.status` and `code`.
 Local failures use status zero. A provider can report an error inside
 an HTTP 200 stream. Error messages give the status and error code and are safe
 to log. The provider's own explanation is in `detail`. It can repeat the
-user's input, so keep it out of logs. `console.error(error)` leaves it out.
-An `AnswerError` carries the model's reply, so keep that out of logs too.
+user's input, so keep it out of logs. Printing the error leaves it out.
+In TypeScript, an `AnswerError` carries the model's reply, so keep that out of logs
+too.
 
 ```ts
 import { overflowed, ProviderError } from "@arocomputer/ai"
@@ -56,6 +58,36 @@ export function explain(error: unknown, signal: AbortSignal) {
 }
 ```
 
+```go
+package preview
+
+import (
+	"context"
+	"errors"
+
+	"aro.computer/ai"
+)
+
+func Explain(err error) string {
+	var failure *ai.Error
+	switch {
+	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+		return "Request cancelled or timed out"
+	case ai.Overflowed(err):
+		return "Shorten the conversation"
+	case !errors.As(err, &failure):
+		return "Check the application error"
+	case failure.Status == 401:
+		return "Check the credential for this provider"
+	case failure.Status == 429:
+		return "Check provider rate limits and quota"
+	case failure.Code == "invalid_turn":
+		return "Check the provider response format"
+	}
+	return "Check the request and provider status"
+}
+```
+
 `overflowed` recognizes common context-window errors. Shorten the
 transcript before trying again. For `request_limit`, `response_limit`,
 `event_limit` or `error_limit`, review the [byte limits](limits.md#bound-the-data).
@@ -65,12 +97,12 @@ These limits measure bytes independently of the model's context window.
 
 Check that the model supports the requested schema. Ask the model
 for plain JSON when using `parse`. Markdown fences and duplicate keys
-can cause Ai to reject an answer before your validator runs. Either way you get
-an `AnswerError`. Its `reply` holds the rejected reply and the tokens it
+can cause Ai to reject an answer before your validator runs. In Go, `Parse`
+returns the rejected `Reply` with the error. In TypeScript, you get an
+`AnswerError`. Its `reply` holds the rejected reply and the tokens it
 used. The message names each field your schema rejected. If your own `parse`
 threw, `cause` holds its error. Test it with a known valid value and a value
-that violates your domain rules. The [port example](structured.md#test-a-failure-offline) exercises
-both paths offline.
+that violates your domain rules. You can [do both offline](structured.md#test-a-failure-offline).
 
 ## Usage is missing
 

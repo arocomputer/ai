@@ -9,7 +9,7 @@ the token counts. Your app decides when to download and cache the catalog.
 To list models on a trusted OpenAI-compatible server, use the same API
 root you would pass to [connect](providers.md#custom-endpoints). With a
 [local llama.cpp server](providers.md#local-servers) running, save this
-as `discover.mts` and run `node discover.mts` or `bun discover.mts`.
+as `discover.mts` or `main.go` and run `node discover.mts`, `bun discover.mts` or `go run .`.
 
 ```ts
 import * as models from "@arocomputer/ai/models"
@@ -17,6 +17,33 @@ import * as models from "@arocomputer/ai/models"
 const server = await models.discover({ baseURL: "http://127.0.0.1:8080/v1", key: "" })
 for (const model of server.models) {
   console.log(model.id, model.context ?? "context unknown")
+}
+```
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	"aro.computer/ai"
+	"aro.computer/ai/models"
+)
+
+func main() {
+	server, err := models.Discover(context.Background(), ai.Endpoint{BaseURL: "http://127.0.0.1:8080/v1"})
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, model := range server.Models {
+		if model.Context == nil {
+			fmt.Println(model.ID, "context unknown")
+			continue
+		}
+		fmt.Println(model.ID, *model.Context)
+	}
 }
 ```
 
@@ -49,18 +76,39 @@ const room = models.budget(limits, request)
 console.log(room.fits, room.input, room.output)
 ```
 
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+
+	"aro.computer/ai/models"
+)
+
+func main() {
+	limits := models.TokenLimits{Context: new(int64(8192)), Output: new(int64(2048))}
+	room, err := limits.Budget(models.TokenNeed{Input: new(int64(6000)), Output: 1024, Reserve: 512})
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(*room.Fits, *room.Input, *room.Output)
+}
+```
+
 This prints `true 656 656`. Input and output share the remaining 656 tokens.
 `reserve` keeps space available for later work. Ai never trims messages
 or changes a turn's output limit for you.
 
 If the request exceeds any known limits, `fits` is false and `exceeded`
-lists those limits. Otherwise, `fits` is undefined if the context window
+lists those limits. Otherwise, `fits` is unknown, so absent in TypeScript and `nil`
+in Go, if the context window
 or input count is unknown. A true result covers only the limits you
 supplied. A server can still reject the request.
 
 ## Check a model
 
-Save this as `model.mts` in [your project](install.md) and set `MODEL` to
+Save this as `model.mts` or `main.go` in [your project](install.md) and set `MODEL` to
 an OpenAI model ID. The example downloads the public catalog without
 sending a prompt. It checks for tool support, an 8,192-token context
 window and an output limit of at least 1,024 tokens.
@@ -68,9 +116,7 @@ window and an output limit of at least 1,024 tokens.
 ```ts
 import * as models from "@arocomputer/ai/models"
 
-const response = await fetch(models.source, { signal: AbortSignal.timeout(10_000) })
-if (!response.ok) throw new Error("Catalog unavailable")
-const catalog = models.parse(await response.json())
+const catalog = await models.load({ signal: AbortSignal.timeout(10_000) })
 const model = models.find(catalog, "openai/" + process.env.MODEL)
 const reasons = models.unsupported(model, {
   tools: true,
@@ -80,7 +126,39 @@ const reasons = models.unsupported(model, {
 console.log(model.id, reasons)
 ```
 
-Run `bun model.mts` or `node model.mts`. You'll see the model ID and a
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"time"
+
+	"aro.computer/ai/models"
+)
+
+func main() {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	catalog, err := models.Load(ctx, nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	model, err := catalog.Find("openai/" + os.Getenv("MODEL"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	reasons, err := model.Unsupported(models.Requirements{Tools: true, Context: 8192, Output: 1024})
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(model.ID, reasons)
+}
+```
+
+Run `bun model.mts`, `node model.mts` or `go run .`. You'll see the model ID and a
 list of unmet or unknown requirements. An empty list means the
 catalog reports support for every requested feature. A reason like
 `tools unknown` means the catalog lacks evidence.
@@ -88,7 +166,7 @@ catalog reports support for every requested feature. A reason like
 To check for [native structured answers](structured.md), add `structured: true`
 to the criteria.
 `find` takes a `provider/model` name and preserves further slashes in the
-model ID. It throws for missing entries and unsupported routes.
+model ID. It fails for missing entries and unsupported routes.
 
 For a repeatable check, use a reviewed snapshot like the
 [offline catalog example](../test/consumer/catalog.ts). Treat endpoint URLs
@@ -98,7 +176,7 @@ destinations and keys in your app. The provider determines account access.
 ## Find matching models
 
 To compare providers without a model request, run
-[models.ts](../examples/models.ts) from the [source checkout](first.md#run-the-example).
+[models.ts](../examples/models.ts) from the [source checkout](install.md#work-from-a-checkout).
 For example, `bun examples/models.ts google` estimates the cost of 1,000
 tool-enabled turns and lists the lowest priced matches.
 
@@ -118,6 +196,35 @@ const choices = models.list(catalog, {
 console.log(choices.map(model => model.id))
 ```
 
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	"aro.computer/ai/models"
+)
+
+func main() {
+	catalog, err := models.Load(context.Background(), nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	choices, err := catalog.List(models.Filter{
+		Provider:     "google",
+		Requirements: models.Requirements{Tools: true, Input: 6000, Output: 1024},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, model := range choices {
+		fmt.Println(model.ID)
+	}
+}
+```
+
 `input` is your estimate, including conversation history and tools. Ai checks
 any separate input limit, the output limit and room for both in the context
 window. Even an output-only requirement must fit the context window.
@@ -130,7 +237,7 @@ Selecting a model never sends a request.
 ## Estimate a turn
 
 Pass `cost` the completed reply and the catalog entry for the
-model that served the request.
+model that served the request. In Go, it's a method on the model.
 
 ```ts
 import { type Reply } from "@arocomputer/ai"
@@ -142,18 +249,38 @@ export function price(model: models.Model, reply: Reply) {
 }
 ```
 
+```go
+package preview
+
+import (
+	"fmt"
+
+	"aro.computer/ai"
+	"aro.computer/ai/models"
+)
+
+func Price(model models.Model, reply ai.Reply) string {
+	cost, known := model.Cost(reply)
+	if !known {
+		return "Price unknown"
+	}
+	return fmt.Sprintf("$%.6f", cost.Total)
+}
+```
+
 The estimate uses USD rates per million text tokens. For example,
 1,000 uncached input tokens at $2 per million and 100 output tokens at
 $10 per million add up to $0.003. Cache reads and writes are already part
 of total input. Ai applies their separate rates where needed.
 
-`cost(model, reply)` returns
+The result has
 `input`, `output`, `cached`, `cacheWrite` and `total` in USD. For context
 tiers, Ai uses the highest threshold strictly exceeded by total input
 tokens, including cached tokens. The legacy 200k threshold applies only
 when the catalog supplies no tiers.
 
 A known free turn returns zero. Missing usage, missing applicable rates,
-unsupported tiers and distinct reasoning prices return `undefined`.
+unsupported tiers and distinct reasoning prices return `undefined`, or `false` as
+Go's second value.
 Keep unknown prices visible. These estimates describe text tokens at
 catalog prices. Check your provider for plan credits, discounts and fees.

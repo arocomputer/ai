@@ -6,7 +6,7 @@ only the messages you include in each request.
 
 ## Ask a follow-up
 
-Save this as `chat.mts` in [your project](install.md). Set the
+Save this as `chat.mts` or `main.go` in [your project](install.md). Set the
 [OpenAI environment variables](first.md#stream-a-live-reply). Both requests
 can incur charges.
 
@@ -31,7 +31,47 @@ console.log(await ask("Port 4173 busy. Listening on 4174. Which port do I open?"
 console.log(await ask("Why did it change?"))
 ```
 
-Run `bun chat.mts` or `node chat.mts`. The first reply should give port
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"time"
+
+	"aro.computer/ai"
+)
+
+func main() {
+	client, err := ai.Connect("openai/"+os.Getenv("MODEL"), ai.Options{Key: os.Getenv("OPENAI_API_KEY")})
+	if err != nil {
+		log.Fatal(err)
+	}
+	var messages []ai.Message
+
+	ask := func(text string) string {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		question := ai.User(text)
+		reply, err := client.Generate(ctx, ai.Turn{Messages: append(messages, question)})
+		if err != nil {
+			log.Fatal(err)
+		}
+		if reply.Outcome != ai.OutcomeText {
+			log.Fatal(reply.Outcome)
+		}
+		messages = append(messages, question, reply.Message)
+		return reply.Text
+	}
+
+	fmt.Println(ask("Port 4173 busy. Listening on 4174. Which port do I open?"))
+	fmt.Println(ask("Why did it change?"))
+}
+```
+
+Run `bun chat.mts`, `node chat.mts` or `go run .`. The first reply should give port
 `4174`. The second should explain that port `4173` was busy.
 
 The example saves only successful exchanges. Use separate histories for
@@ -52,7 +92,8 @@ step and `stop` for the provider's explanation.
 | `truncated` | Inspect the stop reason. A shorter prompt or larger output budget may help. |
 
 The last three outcomes are incomplete and expose no calls. A broken
-stream, invalid batch or unsupported terminal state rejects the promise.
+stream, invalid batch or unsupported terminal state is an error instead of a
+reply.
 If a request fails, [check the outcome or error code](errors.md).
 
 ## Preserve the assistant message

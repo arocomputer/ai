@@ -13,7 +13,8 @@ separate from prompts, transcripts and logs.
 
 ## Use OpenCode Go
 
-[Go supports other coding agents](https://opencode.ai/docs/go/) that
+OpenCode Go is a subscription and has nothing to do with the Go language.
+[It supports other coding agents](https://opencode.ai/docs/go/) that
 send typical coding requests. Use your own app name and version for
 `app`. Generate an opaque `session` ID once per conversation and
 reuse it across turns. Ai sends it as `x-opencode-session`. Choose the
@@ -44,6 +45,56 @@ const reply = await ai.generate({
   messages: [user("Explain why JSON.stringify({ port: undefined }) drops the port.")],
 })
 if (reply.outcome === "text") console.log(reply.text)
+```
+
+```go
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"fmt"
+	"log"
+	"os"
+	"time"
+
+	"aro.computer/ai"
+	"aro.computer/ai/opencode"
+)
+
+func main() {
+	key := os.Getenv("OPENCODE_API_KEY")
+	client, err := ai.Connect("opencode-go/"+os.Getenv("MODEL"), ai.Options{
+		Key:     key,
+		App:     "preview-reviewer/1.0",
+		Timeout: ai.Timeout{Total: 30 * time.Second},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	ctx := context.Background()
+	usage, err := opencode.Usage(ctx, opencode.Account{Key: key})
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, meter := range []opencode.Meter{usage.Rolling, usage.Weekly, usage.Monthly} {
+		if meter.Status == "rate-limited" {
+			log.Fatal("Check Go usage before continuing")
+		}
+	}
+
+	reply, err := client.Generate(ctx, ai.Turn{
+		Session:  rand.Text(),
+		Messages: []ai.Message{ai.User("Explain why JSON.stringify({ port: undefined }) drops the port.")},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	if reply.Outcome == ai.OutcomeText {
+		fmt.Println(reply.Text)
+	}
+}
 ```
 
 ## Reuse a saved key
@@ -123,10 +174,60 @@ export async function authorize(
 }
 ```
 
+```go
+package preview
+
+import (
+	"context"
+
+	"aro.computer/ai"
+	"aro.computer/ai/openrouter"
+)
+
+// Authorize opens the sign-in page with redirect, which returns the address the
+// browser came back to.
+func Authorize(ctx context.Context, redirect func(url string) (string, error), model string) (*ai.Client, error) {
+	attempt, err := openrouter.Begin(openrouter.Options{
+		CallbackURL: "https://example.com/auth/openrouter",
+		Label:       "Preview",
+	})
+	if err != nil {
+		return nil, err
+	}
+	address, err := redirect(attempt.URL)
+	if err != nil {
+		return nil, err
+	}
+	key, err := attempt.Finish(ctx, address)
+	if err != nil {
+		return nil, err
+	}
+	return ai.Connect("openrouter/"+model, ai.Options{Key: key})
+}
+```
+
 Use your own HTTPS callback or an HTTP localhost listener. Ai checks the
 callback origin, path and state before exchanging the code. Start a fresh
 attempt if the exchange fails. Your application owns the callback server,
 browser launch, cancellation and secure storage of the issued key.
+
+## Check a key before saving it
+
+In Go, `credentials.Verify(ctx, provider, key)` from `aro.computer/ai/credentials`
+checks a key without sending a prompt. The TypeScript client has no equivalent yet.
+It sends HTTPS GET requests to fixed addresses, refuses redirects and stops after
+15 seconds or your context's earlier deadline.
+
+| Provider | What it checks |
+| --- | --- |
+| `openai`, `anthropic`, `google`, `deepseek`, `xai`, `mistral` | The model list refuses an anonymous request, then accepts the key |
+| `openrouter` | The key's usage |
+| `opencode-go` | The rolling, weekly and monthly usage windows. A spent limit is an error. |
+
+Use `errors.Is(err, credentials.ErrRejected)` to offer another try after a 401.
+`credentials.ErrUnsupported` means the key is unverified, and a restricted key may
+not be allowed to list models. Success confirms only the checked operation, not
+model access, billing or tool support.
 
 ## Gemini and Claude
 

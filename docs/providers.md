@@ -2,7 +2,8 @@
 
 Choose where to send requests, then call `connect` with `provider/model`
 and a key for that provider. Your app reads the environment variables.
-You can reuse the client across conversations.
+You can reuse the client across conversations. Where this guide passes
+`key: ""`, leave `Key` out in Go.
 
 | Provider | Default API | Supply |
 | --- | --- | --- |
@@ -26,8 +27,7 @@ endpoint. Model features can differ from its native API.
 
 The [live example](first.md#stream-a-live-reply) uses OpenAI. To try it with
 Anthropic, set `MODEL` to a Claude model ID and `ANTHROPIC_API_KEY` to your
-Anthropic API key. In `preview.mts`, replace the import and OpenAI setup
-with the code below. Keep the `const stream` line and everything after it.
+Anthropic API key. Replace the OpenAI connection with this one and keep the rest.
 
 ```ts
 import { connect, user } from "@arocomputer/ai"
@@ -39,8 +39,19 @@ if (!model || !key) throw new Error("Set MODEL and ANTHROPIC_API_KEY")
 const ai = connect(`anthropic/${model}`, { key })
 ```
 
-Run `bun preview.mts` or `node preview.mts`. You should see an explanation
-of why the preview moved to port `4174`. This request can incur charges.
+```go
+package preview
+
+import (
+	"os"
+
+	"aro.computer/ai"
+)
+
+func Connect() (*ai.Client, error) {
+	return ai.Connect("anthropic/"+os.Getenv("MODEL"), ai.Options{Key: os.Getenv("ANTHROPIC_API_KEY")})
+}
+```
 
 Keep keys on the server or in a local user's secure store. For ChatGPT plan
 access, [add ChatGPT sign-in](chatgpt.md). The Anthropic connection requires
@@ -66,7 +77,7 @@ alias so your app can refer to it by name.
 llama-server -m /path/to/model.gguf --alias local --host 127.0.0.1 --port 8080
 ```
 
-Save this as `local.mts`. The preset uses
+Save this as `local.mts` or `main.go`. The preset uses
 `http://127.0.0.1:8080/v1` and streaming Chat Completions by default.
 An empty key sends no authorization header.
 
@@ -83,9 +94,42 @@ if (reply.outcome !== "text") throw new Error(reply.outcome)
 console.log(reply.text)
 ```
 
-Run `bun local.mts` or `node local.mts`. If you changed the port, pass
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"time"
+
+	"aro.computer/ai"
+)
+
+func main() {
+	client, err := ai.Connect("llama.cpp/local", ai.Options{})
+	if err != nil {
+		log.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+
+	reply, err := client.Generate(ctx, ai.Turn{
+		Messages: []ai.Message{ai.User("Explain what a preview server does in one sentence.")},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	if reply.Outcome != ai.OutcomeText {
+		log.Fatal(reply.Outcome)
+	}
+	fmt.Println(reply.Text)
+}
+```
+
+Run `bun local.mts`, `node local.mts` or `go run .`. If you changed the port, pass
 `baseURL: "http://127.0.0.1:9000/v1"` with your port. If you enabled
-authentication, pass the server key as `key`.
+authentication, pass the server key as `key`. In Go, set `BaseURL` and `Key`.
 
 For tool calls, choose a model and chat template that support them.
 On llama.cpp builds with a Responses endpoint, set `protocol: "responses"`
@@ -106,6 +150,19 @@ const ai = connect("custom/your-model-id", {
   protocol: "chat",
   key: "",
 })
+```
+
+```go
+package preview
+
+import "aro.computer/ai"
+
+func Connect() (*ai.Client, error) {
+	return ai.Connect("custom/your-model-id", ai.Options{
+		BaseURL:  "http://127.0.0.1:1234/v1",
+		Protocol: ai.ProtocolChat,
+	})
+}
 ```
 
 Supply the API root including any prefix such as `/v1`. Ai appends the
@@ -140,7 +197,8 @@ before supplying a key. For a different compatible gateway use `custom`.
 
 For expiring credentials, pass an async function as `key`. Ai calls
 it with `false` for the first request. After an HTTP 401, Ai calls it
-with `true` and tries once more. Return the refreshed key or throw. If
+with `true` and tries once more. In Go, set `KeyFunc` instead of `Key`. It also
+receives the request's context. Return the refreshed key or throw. If
 a service rotates refresh tokens, serialize renewal per account and
 persist the replacement before handing it to another request.
 
@@ -150,5 +208,5 @@ Select trusted endpoints in application code. If you use a URL from a user or
 [catalog entry](catalog.md), you may send credentials and prompts to the
 wrong host. Use HTTPS for remote providers. Ai rejects redirects. If
 you supply a custom `fetch`, enforce the same redirect policy and honor
-the request's abort signal. The [offline example](../test/consumer/tools.ts)
-uses this option to avoid network requests.
+the request's abort signal. In Go, `HTTPClient` replaces the default client. Ai
+still refuses redirects, and its transport must honor cancellation.
