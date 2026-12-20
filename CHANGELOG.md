@@ -6,6 +6,12 @@
 
 - When a ChatGPT plan runs out, retries stop at once and you get the error. Ai used to keep asking, though the plan doesn't reset for hours or days.
 
+## ts/Unreleased
+
+### Fixed
+
+- When a ChatGPT plan runs out, retries stop at once and you get the error. Ai used to keep asking, though the plan doesn't reset for hours or days.
+
 ## go/v0.1.2 · 2026-12-20
 
 Test your AI app without a model
@@ -46,33 +52,6 @@ them to your code with no key or network. Names are shorter too, so
 - When Claude sends a tool call's arguments all at once, a repeated argument fails a completed turn.
 - OpenAI models keep their reasoning between turns when your `BaseURL` ends in a slash.
 
-## go/v0.1.1 · 2026-12-20
-
-Ai speaks Go
-
-Ai now has a Go client. Install it with `go get aro.computer/ai`. It needs only
-Go's standard library, and it checks every tool call before your code sees it,
-as the TypeScript client does.
-
-### New
-
-- [Use Ai from Go](go/README.md) for Responses, Chat Completions and Anthropic Messages. Connect by provider, renew keys, set deadlines and byte limits, and opt into retries. Both clients use the same errors and limits.
-- [Stream with a Go iterator](go/README.md#stream-parse-and-probe), parse structured answers and typed tool batches, and probe a model.
-- [Choose a model in Go](go/README.md#choose-a-model) with the models.dev catalog, cost estimates, token budgets and server discovery.
-- [Connect an account in Go](go/README.md#connect-an-account) with OpenCode Go usage, OpenRouter PKCE and ChatGPT plan sign-in.
-- [Send ChatGPT sign-in through your own HTTP client](go/README.md#connect-an-account) in Go with `chatgpt.WithHTTPClient`, for example to control proxies.
-- [Check provider access in Go](go/README.md#check-a-provider-key) without making a model call.
-
-### Improved
-
-- Go applications no longer need the Node bridge example. It remains for Rust.
-
-## ts/Unreleased
-
-### Fixed
-
-- When a ChatGPT plan runs out, retries stop at once and you get the error. Ai used to keep asking, though the plan doesn't reset for hours or days.
-
 ## ts/v0.1.2 · 2026-12-20
 
 Zod in, typed answers out
@@ -111,6 +90,27 @@ are shorter now, so [update your code](docs/migrate.md) when you upgrade.
 - When Claude sends a tool call's arguments all at once, a repeated argument fails a completed turn. Ai used to keep the last value without telling you.
 - OpenAI models keep their reasoning between turns when your `baseURL` ends in a slash.
 - A command-line app no longer exits while [ChatGPT sign-in](docs/chatgpt.md) waits for the browser. Call `close` when you finish.
+
+## go/v0.1.1 · 2026-12-20
+
+Ai speaks Go
+
+Ai now has a Go client. Install it with `go get aro.computer/ai`. It needs only
+Go's standard library, and it checks every tool call before your code sees it,
+as the TypeScript client does.
+
+### New
+
+- [Use Ai from Go](go/README.md) for Responses, Chat Completions and Anthropic Messages. Connect by provider, renew keys, set deadlines and byte limits, and opt into retries. Both clients use the same errors and limits.
+- [Stream with a Go iterator](go/README.md#stream-parse-and-probe), parse structured answers and typed tool batches, and probe a model.
+- [Choose a model in Go](go/README.md#choose-a-model) with the models.dev catalog, cost estimates, token budgets and server discovery.
+- [Connect an account in Go](go/README.md#connect-an-account) with OpenCode Go usage, OpenRouter PKCE and ChatGPT plan sign-in.
+- [Send ChatGPT sign-in through your own HTTP client](go/README.md#connect-an-account) in Go with `chatgpt.WithHTTPClient`, for example to control proxies.
+- [Check provider access in Go](go/README.md#check-a-provider-key) without making a model call.
+
+### Improved
+
+- Go applications no longer need the Node bridge example. It remains for Rust.
 
 ## ts/v0.1.1 · 2026-12-20
 

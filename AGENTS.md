@@ -86,6 +86,13 @@ topic except protocols, and calls its test package `aitest`.
   `## ts/Unreleased` or `## go/Unreleased`, using `### New`, `### Improved`
   or `### Fixed`. A change to both clients gets a line in each. Leave out
   empty headings. A section with notes needs a title line above its lists.
+  Keep both Unreleased sections on top and the releases of both clients below
+  them in one list, newest first, the higher version first on the same day.
+- Keep a bullet to one sentence where you can. Give it at most one link, at
+  its end, and only when the reader needs the page to act. Link each page once
+  per release. Put in backticks only what the reader types or looks up. Start
+  a breaking change with `**Breaking:**`, exactly so: the site folds Improved
+  and Fixed behind their counts but always shows those.
 - **Ask the owner which client and exact version to release and wait for
   their answer.** If the owner already specified it for this release, use that
   version. Go's `v0.1.0` is taken: Go's module proxy cached it from a tag
