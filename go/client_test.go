@@ -151,24 +151,24 @@ func TestStructuredRejectsARefusal(t *testing.T) {
 func TestDecodeValidatesTheWholeBatch(t *testing.T) {
 	type port struct{ Port int }
 	lookup := JSONTool[port](Tool{Name: "lookup", Description: "Look up the port", Schema: json.RawMessage(`{"type":"object"}`)})
-	stop := TypedTool{Tool: Tool{Name: "stop"}, Parse: func([]byte) (any, error) { return true, nil }}
+	stop := Tool{Name: "stop", Parse: func([]byte) (any, error) { return true, nil }}
 	call := Call{ID: "one", Name: "lookup", Arguments: `{"port":4173}`}
-	parsed, err := Decode([]Call{call}, []TypedTool{lookup, stop})
+	parsed, err := Decode([]Call{call}, []Tool{lookup, stop})
 	if err != nil || len(parsed) != 1 || parsed[0].Args != (port{4173}) || parsed[0].ID != "one" {
 		t.Fatal(parsed, err)
 	}
 	for _, arguments := range []string{`{"port":3,"nested":{"a":1,"\u0061":2}}`, `{"port":"text"}`, `{"port":1,"extra":2}`, `[]`, `7`} {
-		if _, err := Decode([]Call{call, {ID: "two", Name: "lookup", Arguments: arguments}}, []TypedTool{lookup}); err == nil {
+		if _, err := Decode([]Call{call, {ID: "two", Name: "lookup", Arguments: arguments}}, []Tool{lookup}); err == nil {
 			t.Fatal("accepted", arguments)
 		}
 	}
 	for name, attempt := range map[string]func() ([]ParsedCall, error){
-		"repeated call ID": func() ([]ParsedCall, error) { return Decode([]Call{call, call}, []TypedTool{lookup}) },
-		"unknown tool":     func() ([]ParsedCall, error) { return Decode([]Call{call}, []TypedTool{stop}) },
+		"repeated call ID": func() ([]ParsedCall, error) { return Decode([]Call{call, call}, []Tool{lookup}) },
+		"unknown tool":     func() ([]ParsedCall, error) { return Decode([]Call{call}, []Tool{stop}) },
 		"blank call ID": func() ([]ParsedCall, error) {
-			return Decode([]Call{{ID: " ", Name: "lookup", Arguments: "{}"}}, []TypedTool{lookup})
+			return Decode([]Call{{ID: " ", Name: "lookup", Arguments: "{}"}}, []Tool{lookup})
 		},
-		"repeated tool name": func() ([]ParsedCall, error) { return Decode(nil, []TypedTool{lookup, lookup}) },
+		"repeated tool name": func() ([]ParsedCall, error) { return Decode(nil, []Tool{lookup, lookup}) },
 	} {
 		if _, err := attempt(); err == nil {
 			t.Fatal("accepted", name)

@@ -61,10 +61,14 @@ func Answer(call Call, output string) Message {
 }
 
 // Tool describes an application function. Schema is a JSON Schema object.
+// Parse, which Decode needs, receives a call's JSON object and must return an
+// error for invalid arguments. It should have no side effects. See JSONTool.
 type Tool struct {
 	Name        string          `json:"name"`
 	Description string          `json:"description"`
 	Schema      json.RawMessage `json:"schema"`
+
+	Parse func(arguments []byte) (any, error) `json:"-"`
 }
 
 // Choice constrains tool use for one turn. The zero value leaves the

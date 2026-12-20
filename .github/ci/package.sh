@@ -26,6 +26,8 @@ cp -R test/consumer test/integration test/stress "$work/test/"
 cd "$work"
 printf '%s\n' '{"private":true,"type":"module"}' >package.json
 npm install --offline --no-audit --no-fund --ignore-scripts "./$archive"
+# The examples validate with Zod, which the package itself never needs.
+ln -s "$root/node_modules/zod" node_modules/zod
 cmp "$root/LICENSE" node_modules/@arocomputer/ai/LICENSE
 cmp "$root/NOTICE" node_modules/@arocomputer/ai/NOTICE
 node --input-type=module <<'JS'

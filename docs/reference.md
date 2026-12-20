@@ -49,26 +49,27 @@ every turn. All other fields below are optional.
 | `max` | Most tokens to generate, including thinking. ChatGPT plans reject it. |
 | `effort` | Reasoning level, passed to the provider unchanged. [Claude models before Opus 4.6](providers.md#set-the-effort-on-claude) don't accept one |
 | `session` | Conversation ID for gateway routing or caching |
-| `schema`, `strict` | Request a schema and optionally require native support. The caller validates the reply. |
+| `schema`, `strict` | Request a JSON Schema or validator schema and optionally require native support. The caller validates the reply. |
 | `signal` | Abort signal for cancellation or a deadline |
 | `onRetry` | Synchronous callback with `attempt`, `status`, `code` and `wait` in milliseconds |
 | `onStats` | Synchronous callback for [attempt metrics](limits.md#measure-latency) |
 
 ## stream
 
-`ai.stream(turn)` takes the same fields as `generate`. Iterate over
-`StreamEvent` values with `for await`. Check `event.type` for `text` with
-`event.text` or `done` with `event.reply`. The iterator throws on failure.
-See [Stream a reply](stream.md).
+`ai.stream(turn)` takes the same fields as `generate` and starts the request.
+Loop over it once with `for await` to read text, then `await stream.reply` for
+the `Reply`. Both fail with the same error. Breaking out of the loop cancels the
+request. See [Stream a reply](stream.md).
 
 ## parse
 
 `await ai.parse(turn)` returns `{ value, reply }`. Supply `messages`,
-`schema` and a synchronous `parse(value)` that throws on invalid input. The
-parser's return type determines the type of `value`. The method accepts the
+and a `schema` from [Zod or a similar library](structured.md#choose-a-validator),
+which also gives `value` its type. With plain JSON Schema, add a synchronous
+`parse(value)` that returns the value or throws. The method accepts the
 other `generate` fields except `tools`, `choice` and `strict`. The default
 `mode` is `"native"`. You can also use `"prompt"`. See how to
-[validate JSON](structured.md) with a port number parser.
+[validate JSON](structured.md) for a port number.
 
 ## probe
 
@@ -86,7 +87,8 @@ requires one. The result has an entry for each selected check. See
 | `assistant` | `reply.message` | `text`, `calls` and optional protocol-specific `native` items |
 | `tool` | `answer(call, output)` | Matching `id`, `name` and string `output` |
 
-A `ToolSpec` has a `name`, `description` and JSON `schema` for its arguments.
+A `Tool` has a `name`, `description` and `schema` for its arguments. Build it with
+[`tool`](tools.md#parse-a-typed-batch) to check and type them with `decode`.
 A proposed `Call` has an `id`, `name` and `arguments` containing the
 original JSON text. [Check calls](tools.md#decide-what-can-run) before
 running tools.

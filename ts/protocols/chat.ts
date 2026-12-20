@@ -2,6 +2,7 @@
 import { endpoints } from "../providers/endpoints.ts"
 import { failure, interrupted, send, type Stream } from "../transport/sse.ts"
 import { result, invalid } from "./result.ts"
+import { describe } from "../schema.ts"
 import {
   ProviderError,
   type Call,
@@ -29,7 +30,7 @@ export function chat(endpoint: Endpoint): Provider {
       if (req.tools.length)
         body.tools = req.tools.map((t) => ({
           type: "function",
-          function: { name: t.name, description: t.description, parameters: t.schema },
+          function: { name: t.name, description: t.description, parameters: describe(t.schema) },
         }))
       const choice = req.choice
       if (choice && req.tools.length) {
@@ -42,7 +43,7 @@ export function chat(endpoint: Endpoint): Provider {
       if (req.schema)
         body.response_format = {
           type: "json_schema",
-          json_schema: { name: "answer", schema: req.schema, ...(req.strict ? { strict: true } : {}) },
+          json_schema: { name: "answer", schema: describe(req.schema, req.strict), ...(req.strict ? { strict: true } : {}) },
         }
       return send(
         endpoint,

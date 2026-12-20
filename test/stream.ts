@@ -16,9 +16,7 @@ export function stream(...events: object[]): Response {
 /** Collect the text a client streams, then its validated reply. */
 export async function read(client: Client, turn: Turn) {
   let text = ""
-  for await (const event of client.stream(turn)) {
-    if (event.type === "done") return { text, reply: event.reply }
-    text += event.text
-  }
-  throw new Error("The stream ended without a reply")
+  const stream = client.stream(turn)
+  for await (const delta of stream) text += delta
+  return { text, reply: await stream.reply }
 }

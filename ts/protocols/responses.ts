@@ -1,6 +1,7 @@
 // Stateless Responses turns replay encrypted reasoning from the caller’s transcript.
 import { failure, interrupted, send, type Stream } from "../transport/sse.ts"
 import { result, invalid } from "./result.ts"
+import { describe } from "../schema.ts"
 import {
   type Call,
   type Endpoint,
@@ -52,7 +53,7 @@ export function responsesProvider(
           type: "function",
           name: t.name,
           description: t.description,
-          parameters: t.schema,
+          parameters: describe(t.schema),
         }))
         body.tools = namespace
           ? [{ type: "namespace", name: namespace, description: "Application tools.", tools: functions }]
@@ -63,7 +64,7 @@ export function responsesProvider(
           format: {
             type: "json_schema",
             name: "answer",
-            schema: req.schema,
+            schema: describe(req.schema, req.strict),
             ...(req.strict ? { strict: true } : {}),
           },
         }

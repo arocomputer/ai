@@ -13,8 +13,15 @@ export type Native = { protocol: Protocol; items: unknown[] }
 
 export type Protocol = "responses" | "chat" | "anthropic"
 
-/** A function the model may call, with a JSON Schema for its arguments. */
-export type ToolSpec = { name: string; description: string; schema: object }
+/** A function the model may call. Build one with `tool` to get its arguments checked and typed. */
+export type Tool<Name extends string = string, T = unknown> = {
+  name: Name
+  description: string
+  /** JSON Schema for the arguments, or a Standard Schema that can describe itself as one. */
+  schema: object
+  /** Validates the arguments and throws when they're wrong. `decode` needs it. */
+  parse?: (value: unknown) => T
+}
 
 export type Choice = "auto" | "required" | "none" | { name: string }
 
@@ -56,10 +63,10 @@ export type Request = {
   model: string
   instructions: string
   messages: Message[]
-  tools: ToolSpec[]
+  tools: Tool[]
   choice?: Choice
   effort?: string
-  /** Request a schema. Use parse() to validate the final answer locally. */
+  /** Request a JSON Schema or Standard Schema. Use parse() to validate the final answer locally. */
   schema?: object
   /** Require native schema support when supplying a schema. */
   strict?: boolean

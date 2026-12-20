@@ -51,18 +51,17 @@ const key = process.env.OPENAI_API_KEY
 if (!model || !key) throw new Error("Set MODEL and OPENAI_API_KEY")
 
 const ai = connect(`openai/${model}`, { key })
-for await (const event of ai.stream({
+const stream = ai.stream({
   instructions: "Explain the log in one sentence. Include the URL.",
   messages: [user("Port 4173 in use. Listening at http://localhost:4174")],
   signal: AbortSignal.timeout(30_000),
-})) {
-  if (event.type === "text") process.stdout.write(event.text)
-  else {
-    console.log()
-    if (event.reply.outcome !== "text") throw new Error(event.reply.outcome)
-    if (event.reply.usage) console.log(event.reply.usage)
-  }
-}
+})
+for await (const text of stream) process.stdout.write(text)
+console.log()
+
+const { outcome, usage } = await stream.reply
+if (outcome !== "text") throw new Error(outcome)
+if (usage) console.log(usage)
 ```
 
 Run `bun preview.mts` or `node preview.mts`. Expect an explanation like
@@ -71,8 +70,8 @@ The wording and token counts depend on your model.
 
 ## Read the result
 
-Each `text` event carries a new fragment. The last event carries the reply,
-and `event.reply.text` is the whole text. Printing both would show
+The loop gives you each new piece of text. When it ends, `stream.reply` has the
+completed reply, and its `text` is the whole answer. Printing both would show
 the answer twice. A stream can fail after the first words arrive, so use
 the fragments for display and check the [outcome](usage.md#read-the-outcome)
 before acting on a reply.

@@ -21,14 +21,12 @@ try {
   console.log()
   const key = await attempt.finish(code)
   const ai = connect(`openrouter/${model}`, { key, timeout: 30_000 })
-  for await (const event of ai.stream({ messages: [user(prompt)], max: 256 })) {
-    if (event.type === "text") process.stdout.write(event.text)
-    else {
-      console.log()
-      if (event.reply.outcome !== "text") throw new Error(event.reply.outcome)
-      if (event.reply.usage) console.error(event.reply.usage)
-    }
-  }
+  const stream = ai.stream({ messages: [user(prompt)], max: 256 })
+  for await (const text of stream) process.stdout.write(text)
+  console.log()
+  const { outcome, usage } = await stream.reply
+  if (outcome !== "text") throw new Error(outcome)
+  if (usage) console.error(usage)
 } finally {
   terminal.close()
 }

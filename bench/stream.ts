@@ -16,10 +16,9 @@ const prompt = "say hello"
 
 async function client() {
   let text = ""
-  for await (const event of ai.stream({ messages: [{ role: "user", text: prompt }] })) {
-    if (event.type === "text") text += event.text
-    else assert.equal(event.reply.text, "hello world")
-  }
+  const stream = ai.stream({ messages: [{ role: "user", text: prompt }] })
+  for await (const delta of stream) text += delta
+  assert.equal((await stream.reply).text, "hello world")
   assert.equal(text, "hello world")
 }
 

@@ -2,6 +2,7 @@
 import { failure, interrupted, send, type Stream } from "../transport/sse.ts"
 import { isObject } from "../transport/json.ts"
 import { result, invalid } from "./result.ts"
+import { describe, type Rejects } from "../schema.ts"
 import {
   ProviderError,
   type Call,
@@ -11,18 +12,38 @@ import {
   type Reply,
 } from "../turn.ts"
 
+const limits = new Set([
+  "minimum",
+  "maximum",
+  "exclusiveMinimum",
+  "exclusiveMaximum",
+  "multipleOf",
+  "minLength",
+  "maxLength",
+  "maxItems",
+])
+const formats = new Set("date-time time date duration email hostname uri ipv4 ipv6 uuid".split(" "))
+
+/** Claude compiles a strict schema into a grammar, and answers these keywords with HTTP 400. */
+const rejects: Rejects = (keyword, value) => {
+  if (keyword === "format") return !formats.has(String(value))
+  if (keyword === "minItems") return Number(value) > 1
+  // Lookarounds, word boundaries and backreferences.
+  if (keyword === "pattern") return /\(\?|\\[bB1-9]/.test(String(value))
+  return limits.has(keyword)
+}
 export function anthropic(endpoint: Endpoint): Provider {
   return {
     async generate(req) {
       let system = req.instructions
-      if (req.schema && !req.strict) system += `\n\nThe required schema:\n${JSON.stringify(req.schema)}`
+      if (req.schema && !req.strict) system += `\n\nThe required schema:\n${JSON.stringify(describe(req.schema))}`
       const body: Record<string, unknown> = {
         model: req.model,
         max_tokens: req.max ?? 32000,
         stream: true,
         messages: encode(req.messages),
       }
-      const format = req.schema && req.strict && { type: "json_schema", schema: req.schema }
+      const format = req.schema && req.strict && { type: "json_schema", schema: describe(req.schema, true, rejects) }
       if (format || req.effort)
         body.output_config = { ...(format ? { format } : {}), ...(req.effort ? { effort: req.effort } : {}) }
       if (system) body.system = [{ type: "text", text: system, cache_control: { type: "ephemeral" } }]
@@ -32,7 +53,7 @@ export function anthropic(endpoint: Endpoint): Provider {
         body.tools = req.tools.map((t) => ({
           name: t.name,
           description: t.description,
-          input_schema: t.schema,
+          input_schema: describe(t.schema),
         }))
       const choice = req.choice
       if (choice && req.tools.length)

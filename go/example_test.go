@@ -46,14 +46,14 @@ func ExampleClient_Generate() {
 	})
 	turn := ai.Turn{
 		Messages: []ai.Message{{Role: "user", Text: "Which port serves the web preview?"}},
-		Tools:    []ai.Tool{port.Tool},
+		Tools:    []ai.Tool{port},
 	}
 	ctx := context.Background()
 	reply, err := client.Generate(ctx, turn)
 	if err != nil {
 		panic(err)
 	}
-	calls, err := ai.Decode(reply.Calls, []ai.TypedTool{port})
+	calls, err := ai.Decode(reply.Calls, []ai.Tool{port})
 	if err != nil {
 		panic(err)
 	}

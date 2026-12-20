@@ -23,11 +23,10 @@ const ai = connect("openai/fixture", {
   },
 })
 
-for await (const event of ai.stream({
+const stream = ai.stream({
   messages: [{ role: "user", text: "Which port is my preview on?" }],
   onRetry: ({ status }) => console.log("Retrying after", status),
-})) {
-  if (event.type === "text") process.stdout.write(event.text)
-  else if (event.reply.outcome !== "text") throw new Error("Expected a complete reply")
-}
+})
+for await (const text of stream) process.stdout.write(text)
 console.log()
+if ((await stream.reply).outcome !== "text") throw new Error("Expected a complete reply")

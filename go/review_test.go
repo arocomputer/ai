@@ -162,8 +162,8 @@ func TestATransportErrorIsNotCopiedIntoTheMessage(t *testing.T) {
 }
 
 func TestGuardsForAMissingDecoderAndAMissingSchema(t *testing.T) {
-	tool := TypedTool{Tool: Tool{Name: "lookup"}}
-	if _, err := Decode([]Call{{ID: "c1", Name: "lookup", Arguments: "{}"}}, []TypedTool{tool}); err == nil {
+	tool := Tool{Name: "lookup"}
+	if _, err := Decode([]Call{{ID: "c1", Name: "lookup", Arguments: "{}"}}, []Tool{tool}); err == nil {
 		t.Fatal("a tool without a decoder parsed a call")
 	}
 	requests := 0

@@ -27,23 +27,19 @@ test("connected retries report waits and produce one final streamed turn", async
         ? stream(delta, final)
         : new Response('{"error":{"code":"busy"}}', { status: 429, headers: { "retry-after": "0" } }),
   })
-  const events = []
-  for await (const e of client.stream({
+  const texts: string[] = []
+  const live = client.stream({
     ...turn,
     onRetry: (e) => retries.push(e),
     onStats: (d) => stats.push(d),
-  }))
-    events.push(e)
+  })
+  for await (const text of live) texts.push(text)
   assert.deepEqual(retries, [{ attempt: 1, wait: 0, status: 429, code: "busy" }])
   assert.equal(stats.length, 2)
   assert.equal(stats[0].speed, undefined)
   assert.ok(stats[1].speed! > 0)
-  assert.deepEqual(
-    events.map((e) => e.type),
-    ["text", "done"],
-  )
-  assert.deepEqual(events[0], { type: "text", text: "Hello" })
-  assert.ok(events[1].type === "done" && events[1].reply.text === "Hello")
+  assert.deepEqual(texts, ["Hello"])
+  assert.equal((await live.reply).text, "Hello")
 })
 
 test("setup mistakes fail in connect and say how to fix them", () => {
@@ -80,7 +76,7 @@ test("a streamed prefix is delivered once, even when the connection is interrupt
     },
   })
   const events = client.stream(turn)
-  assert.deepEqual((await events.next()).value, { type: "text", text: "Hello" })
+  assert.equal((await events.next()).value, "Hello")
   await assert.rejects(events.next(), { code: "stream_interrupted" })
   assert.equal(calls, 1)
 })
@@ -101,13 +97,29 @@ test("breaking iteration cancels a pending body read", async () => {
         }),
       ),
   })
-  for await (const event of client.stream(turn)) {
-    assert.equal(event.type, "text")
+  const live = client.stream(turn)
+  for await (const text of live) {
+    assert.equal(text, "Hello")
     break
   }
   assert.equal(cancelled, true)
+  await assert.rejects(live.reply, { name: "AbortError" })
 })
 
+test("a stream's reply resolves without reading the text, and its failure needs no handler", async () => {
+  const client = connect("openai/fixture", { ...settings, fetch: async () => stream(delta, final) })
+  assert.equal((await client.stream(turn).reply).text, "Hello")
+  const unhandled: unknown[] = []
+  const record = (error: unknown) => unhandled.push(error)
+  process.on("unhandledRejection", record)
+  const broken = connect("openai/fixture", { ...settings, fetch: async () => stream(delta) })
+  await assert.rejects(async () => {
+    for await (const _ of broken.stream(turn));
+  }, { code: "stream_interrupted" })
+  await new Promise((resolve) => setImmediate(resolve))
+  process.off("unhandledRejection", record)
+  assert.deepEqual(unhandled, [])
+})
 test("the overall deadline bounds retry waits and credential lookup", async () => {
   const stuck = connect("openai/fixture", {
     ...settings,
@@ -209,7 +221,7 @@ test("cancelling a paused iterator hides any buffered tool result", async () => 
       }),
   })
   const events = ai.stream({ ...turn, signal: stop.signal, onStats: () => read.resolve() })
-  assert.equal((await events.next()).value?.type, "text")
+  assert.equal((await events.next()).value, "Hello")
   await read.promise
   stop.abort()
   await assert.rejects(events.next(), { name: "AbortError" })

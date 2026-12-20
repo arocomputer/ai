@@ -18,26 +18,20 @@ try {
     if (text === "/clear") history.length = 0
     else if (text) {
       const question = user(text)
-      for await (const event of ai.stream({
+      const stream = ai.stream({
         messages: [...history, question],
         signal: stop.signal,
         max: 256,
         instructions: "Answer concisely. Ask for clarification if you lack context.",
-      })) {
-        if (event.type === "text") {
-          process.stdout.write(event.text)
-          continue
-        }
-        const turn = event.reply
-        console.log()
-        if (turn.outcome !== "text") {
-          console.error("Reply omitted from history:", turn.outcome)
-          continue
-        }
-        history.push(question, turn.message)
+      })
+      for await (const delta of stream) process.stdout.write(delta)
+      console.log()
+      const { message, outcome, usage } = await stream.reply
+      if (outcome === "text") {
+        history.push(question, message)
         if (history.length > 12) history.splice(0, 2)
-        if (turn.usage) console.error(turn.usage.input, "in /", turn.usage.output, "out")
-      }
+        if (usage) console.error(usage.input, "in /", usage.output, "out")
+      } else console.error("Reply omitted from history:", outcome)
     }
     if (process.stdin.isTTY) terminal.prompt()
   }

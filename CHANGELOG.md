@@ -12,6 +12,7 @@ Short names, Claude effort levels and safer errors
 
 - **Breaking:** names are shorter, and you connect with `ai.Connect("openai/gpt-5", ai.Options{Key: key})`. [Update your code](docs/migrate.md). Saved messages still work.
 - The catalog, OpenRouter sign-in and OpenCode Go usage have [their own packages](docs/migrate.md#import-by-topic): `models`, `openrouter` and `opencode`.
+- `ai.Tool` replaces `ai.TypedTool`, so a turn and `ai.Decode` take the same tools.
 - `client.Parse` replaces `ai.Structured`. Ai now needs Go 1.27.
 - `reply.Usage` is nil when the provider didn't report it.
 - `Connect` rejects a `Namespace` outside Responses, and ChatGPT plans reject `Max`. Ai used to ignore both.
@@ -51,6 +52,7 @@ Short names, Claude effort levels and safer errors
 
 ### New
 
+- `parse` and `tool` accept schemas from [Zod, ArkType or Valibot](docs/structured.md#choose-a-validator). One schema tells the model what to send, checks the result and gives it a type. Ai still has no dependencies.
 - `user` and `answer` build the messages you send, and `reply.text` and `reply.calls` read the ones you get back.
 - A rejected structured answer throws an [`AnswerError`](docs/structured.md#choose-how-to-request-json) that keeps the reply and its token usage.
 
@@ -58,7 +60,7 @@ Short names, Claude effort levels and safer errors
 
 - **Breaking:** names are shorter, and you connect with `connect("openai/gpt-5", { key })`. [Update your code](docs/migrate.md). Saved messages still work.
 - The catalog, protocol clients, OpenRouter sign-in and OpenCode Go usage have [their own imports](docs/migrate.md#import-by-topic), such as `@arocomputer/ai/models`.
-- `stream` is the one way to read live text from a client. `onText` remains on the protocol clients.
+- [`stream`](docs/stream.md) gives you plain text, and `await stream.reply` the completed reply. It replaces `onText` on a connected client. `onText` remains on the protocol clients.
 - `reply.usage` is absent when the provider didn't report it.
 - `connect` rejects a `namespace` outside Responses, and ChatGPT plans reject `max`. Ai used to ignore both.
 - Error messages no longer quote the provider. Its explanation, which can repeat your prompt, moved to `detail`.
