@@ -63,6 +63,8 @@ as the TypeScript client does.
 
 ## ts/Unreleased
 
+## ts/v0.1.2 · 2026-12-20
+
 Zod in, typed answers out
 
 Hand `parse` a Zod schema and you get back a value that's already checked and
