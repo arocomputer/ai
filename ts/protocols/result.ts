@@ -1,8 +1,8 @@
 // Normalize provider outcomes before a caller can see any proposed calls.
-import { ProviderError, type Call, type Native, type Response } from "../turn.ts"
+import { ProviderError, type Call, type Native, type Reply } from "../turn.ts"
 
 export function invalid(message: string): never {
-  throw new ProviderError(message, 200, "invalid_turn")
+  throw new ProviderError(message, { status: 200, code: "invalid_turn" })
 }
 
 /** Validate the whole batch without rewriting the provider's argument strings. */
@@ -35,11 +35,11 @@ type Result = {
   input?: number
   output?: number
   cached?: number
-  cacheWrite?: number
+  written?: number
 }
 
 /** Keep incomplete results out of executable call batches and native call replay. */
-export function result(r: Result): Response {
+export function result(r: Result): Reply {
   const { text, model, stop, incomplete } = r
   if (typeof stop !== "string" || !stop || (model != null && typeof model !== "string"))
     invalid("invalid provider metadata")
@@ -57,21 +57,23 @@ export function result(r: Result): Response {
         : calls.length
           ? "tools"
           : "text"
-  for (const n of [r.input, r.output, r.cached, r.cacheWrite])
+  for (const n of [r.input, r.output, r.cached, r.written])
     if (n != null && (!Number.isSafeInteger(n) || n < 0)) invalid("invalid token usage")
   const cached = r.cached ?? 0
-  const writes = r.cacheWrite ?? 0
+  const writes = r.written ?? 0
   const input = (r.input ?? 0) + (r.native?.protocol === "anthropic" ? cached + writes : 0)
   if (!Number.isSafeInteger(input) || (r.input != null && cached > input)) invalid("inconsistent token usage")
-  const message: Response["message"] = { role: "assistant", text, calls }
+  const message: Reply["message"] = { role: "assistant", text, calls }
   if (r.native && (!incomplete || (outcome === "paused" && !r.calls.length))) message.native = r.native
   return {
+    text,
+    calls,
     message,
     outcome,
-    stopReason: stop,
-    incomplete,
+    stop,
     model,
-    usageKnown: r.input != null && r.output != null,
-    usage: { input, output: r.output ?? 0, cached, ...(writes ? { cacheWrite: writes } : {}) },
+    ...(r.input == null || r.output == null
+      ? {}
+      : { usage: { input, output: r.output, cached, ...(writes ? { written: writes } : {}) } }),
   }
 }

@@ -26,7 +26,7 @@ For [boundaries.json](boundaries.json), stream either the exact UTF-8 `chunks`
 without extra delimiters, or serialize `events` as above. Compare `expected`
 against the returned outcome. An `error` rejects the turn. For `cancelled`,
 cancel synchronously on the first text delta and expect cancellation. Only
-`tools` may expose calls. Compare usage and its availability when specified.
+`tools` may expose calls. Compare usage when specified. A null means the reply must not report any.
 
 [The fragmentation test](../test/fragmentation.test.ts) uses 1,200 reproducible
 seeds per protocol to vary line endings, chunk boundaries and the location
@@ -43,7 +43,7 @@ with `suffix`. Keep opaque signed and encrypted data intact.
 
 ## Requests
 
-Each row of [requests.json](requests.json) has a `connection` and a `turn`.
+Each row of [requests.json](requests.json) has a `connect` ID, its `options` and a `turn`.
 Connect with a fake transport and send the turn. Reply with any stream. The
 reply is not compared.
 
@@ -57,8 +57,8 @@ Each row of [errors.json](errors.json) is one failed turn on a custom
 connection with key `k`. Reply with `status`, `headers` and `body`, or with
 HTTP 200 and the `chunks` joined, or the bytes in `hex`.
 
-- Compare the error's `status`, `code`, `message`, `detail` and `retryAfter`
-  in seconds with `expected`. A missing `detail` or `retryAfter` means the error
+- Compare the error's `status`, `code`, `message`, `detail` and `wait`
+  in milliseconds with `expected`. A missing `detail` or `wait` means the error
   carries none. `message` never quotes the provider.
 - `overflowed` is the answer to "did the conversation exceed the context window?"
 - For `retried`, allow one retry and cancel inside the retry notification.

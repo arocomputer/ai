@@ -1,8 +1,8 @@
-export { connect, type Connection } from "./client/connect.ts"
+export { connect, type Client, type Options } from "./client/connect.ts"
 export type { ProbeCheck, ProbeOptions, ProbeResult } from "./client/probe.ts"
 export { overflowed, withRetries, type RetryPolicy } from "./client/retry.ts"
 export type { StreamEvent } from "./client/stream.ts"
-export { tool, parseCalls, type Tool } from "./client/tools.ts"
+export { decode, tool, type Tool } from "./client/tools.ts"
 
 export { find, listModels, loadCatalog, parseCatalog, source, unsupported } from "./models/catalog.ts"
 export type { Catalog, Model, Requirements } from "./models/catalog.ts"
@@ -18,10 +18,10 @@ export type { ProviderName } from "./providers/endpoints.ts"
 export { openCodeGoUsage, type GoMeter } from "./providers/opencode.ts"
 export { beginOpenRouter } from "./providers/openrouter.ts"
 
-export { AnswerError, ProviderError } from "./turn.ts"
+export { answer, AnswerError, ProviderError, user } from "./turn.ts"
 export type {
   Call,
-  Diagnostics,
+  Choice,
   Endpoint,
   Key,
   Limits,
@@ -30,10 +30,10 @@ export type {
   Outcome,
   Protocol,
   Provider,
+  Reply,
   Request,
-  Response,
   RetryEvent,
-  ToolChoice,
+  Stats,
   ToolSpec,
   Turn,
   Usage,

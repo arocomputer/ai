@@ -8,13 +8,13 @@ import {
   type Endpoint,
   type Message,
   type Provider,
-  type Response,
+  type Reply,
 } from "../turn.ts"
 
 export function chat(endpoint: Endpoint): Provider {
-  const google = endpoint.baseURL.replace(/\/+$/, "") === endpoints.google
+  const google = endpoint.url.replace(/\/+$/, "") === endpoints.google
   return {
-    async complete(req) {
+    async generate(req) {
       const body: Record<string, unknown> = {
         model: req.model,
         messages: [
@@ -25,13 +25,13 @@ export function chat(endpoint: Endpoint): Provider {
         stream_options: { include_usage: true },
       }
       if (req.effort) body.reasoning_effort = req.effort
-      if (req.maxOutput) body.max_tokens = req.maxOutput
+      if (req.max) body.max_tokens = req.max
       if (req.tools.length)
         body.tools = req.tools.map((t) => ({
           type: "function",
-          function: { name: t.name, description: t.description, parameters: t.parameters },
+          function: { name: t.name, description: t.description, parameters: t.schema },
         }))
-      const choice = req.toolChoice
+      const choice = req.choice
       if (choice && req.tools.length) {
         if (typeof choice === "string") body.tool_choice = choice
         else {
@@ -42,7 +42,7 @@ export function chat(endpoint: Endpoint): Provider {
       if (req.schema)
         body.response_format = {
           type: "json_schema",
-          json_schema: { name: "answer", schema: req.schema, ...(req.strictSchema ? { strict: true } : {}) },
+          json_schema: { name: "answer", schema: req.schema, ...(req.strict ? { strict: true } : {}) },
         }
       return send(
         endpoint,
@@ -101,7 +101,7 @@ async function decode(
   events: Stream,
   onText: ((delta: string) => void) | undefined,
   google: boolean,
-): Promise<Response> {
+): Promise<Reply> {
   const signatures = new Map<number, string>()
   let text = ""
   const parts: { id: string; name: string; arguments: string }[] = []
@@ -141,7 +141,8 @@ async function decode(
     for (const t of delta.tool_calls ?? []) {
       if (!t || typeof t !== "object") invalid("invalid tool fragment")
       const i = t.index ?? parts.length
-      if (!Number.isSafeInteger(i) || i < 0 || i > 4095) throw new ProviderError("invalid tool index", 200)
+      if (!Number.isSafeInteger(i) || i < 0 || i > 4095)
+        throw new ProviderError("invalid tool index", { status: 200 })
       const p = (parts[i] ??= { id: "", name: "", arguments: "" })
       const signature = t.extra_content?.google?.thought_signature
       if (google && signature != null) {

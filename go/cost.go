@@ -7,11 +7,11 @@ import (
 
 // Cost is an estimate in USD for the text tokens of one turn, by component.
 type Cost struct {
-	Input      float64 `json:"input"`
-	Output     float64 `json:"output"`
-	CacheRead  float64 `json:"cacheRead"`
-	CacheWrite float64 `json:"cacheWrite"`
-	Total      float64 `json:"total"`
+	Input   float64 `json:"input"`
+	Output  float64 `json:"output"`
+	Cached  float64 `json:"cached"`
+	Written float64 `json:"written"`
+	Total   float64 `json:"total"`
 }
 
 // ratesFor picks the price tier for an input size. It returns false when the
@@ -54,13 +54,13 @@ func ratesFor(price any, input int64) (any, bool) {
 // CostBreakdown estimates what the turn's text tokens cost under the model's
 // catalog prices. It returns false when usage or a needed rate is unknown,
 // which is different from a free turn.
-func (m Model) CostBreakdown(turn Response) (Cost, bool) {
+func (m Model) CostBreakdown(reply Reply) (Cost, bool) {
 	price, ok := parseValue(m.Cost)
-	usage := turn.Usage
-	if !turn.UsageKnown || !ok || price == nil {
+	usage := reply.Usage
+	if usage == nil || !ok || price == nil {
 		return Cost{}, false
 	}
-	for _, n := range []int64{usage.Input, usage.Output, usage.Cached, usage.CacheWrite} {
+	for _, n := range []int64{usage.Input, usage.Output, usage.Cached, usage.Written} {
 		if n < 0 || n > maxSafe {
 			return Cost{}, false
 		}
@@ -69,7 +69,7 @@ func (m Model) CostBreakdown(turn Response) (Cost, bool) {
 	if !ok {
 		return Cost{}, false
 	}
-	amounts := []int64{usage.Input - usage.Cached - usage.CacheWrite, usage.Output, usage.Cached, usage.CacheWrite}
+	amounts := []int64{usage.Input - usage.Cached - usage.Written, usage.Output, usage.Cached, usage.Written}
 	var costs [4]float64
 	total := 0.0
 	for i, name := range []string{"input", "output", "cache_read", "cache_write"} {
@@ -93,11 +93,11 @@ func (m Model) CostBreakdown(turn Response) (Cost, bool) {
 	if math.IsInf(total, 0) {
 		return Cost{}, false
 	}
-	return Cost{Input: costs[0] / 1e6, Output: costs[1] / 1e6, CacheRead: costs[2] / 1e6, CacheWrite: costs[3] / 1e6, Total: total / 1e6}, true
+	return Cost{Input: costs[0] / 1e6, Output: costs[1] / 1e6, Cached: costs[2] / 1e6, Written: costs[3] / 1e6, Total: total / 1e6}, true
 }
 
 // EstimateCost is the total of CostBreakdown.
-func (m Model) EstimateCost(turn Response) (float64, bool) {
-	cost, ok := m.CostBreakdown(turn)
+func (m Model) EstimateCost(reply Reply) (float64, bool) {
+	cost, ok := m.CostBreakdown(reply)
 	return cost.Total, ok
 }

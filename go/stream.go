@@ -7,25 +7,24 @@ import (
 	"sync"
 )
 
-// StreamEvent is provisional text, or the validated turn when Response is set.
+// StreamEvent is provisional text, or the validated turn when Reply is set.
 type StreamEvent struct {
-	Text     string
-	Response *Response
+	Text  string
+	Reply *Reply
 }
 
 // Stream sends one turn and yields text as it arrives, then a final event
-// carrying the Response. Text the consumer hasn't read yet is coalesced. A
+// carrying the Reply. Text the consumer hasn't read yet is coalesced. A
 // failure is the last element, with a non-nil error. Breaking out of the loop
-// cancels the request. Turn.OnText is replaced.
+// cancels the request.
 func (c *Client) Stream(ctx context.Context, turn Turn) iter.Seq2[StreamEvent, error] {
 	return func(yield func(StreamEvent, error) bool) {
-		turn := turn
 		ctx, cancel := context.WithCancel(ctx)
 		defer cancel()
 		var mu sync.Mutex
 		var unread strings.Builder
 		wake := make(chan struct{}, 1)
-		turn.OnText = func(delta string) {
+		onText := func(delta string) {
 			mu.Lock()
 			unread.WriteString(delta)
 			mu.Unlock()
@@ -35,12 +34,12 @@ func (c *Client) Stream(ctx context.Context, turn Turn) iter.Seq2[StreamEvent, e
 			}
 		}
 		type outcome struct {
-			response Response
+			response Reply
 			err      error
 		}
 		done := make(chan outcome, 1)
 		go func() {
-			response, err := c.Complete(ctx, turn)
+			response, err := c.run(ctx, turn, onText)
 			done <- outcome{response, err}
 		}()
 		flush := func() bool {
@@ -71,7 +70,7 @@ func (c *Client) Stream(ctx context.Context, turn Turn) iter.Seq2[StreamEvent, e
 				case result.err != nil:
 					yield(StreamEvent{}, result.err)
 				default:
-					yield(StreamEvent{Response: &result.response}, nil)
+					yield(StreamEvent{Reply: &result.response}, nil)
 				}
 				return
 			}

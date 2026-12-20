@@ -15,11 +15,9 @@ if (!/^([1-9]|10)$/.test(REPEATS)) throw new Error("REPEATS must be between 1 an
 if (!/^\d+$/.test(CONTEXT_WORDS) || +CONTEXT_WORDS < 1 || +CONTEXT_WORDS > 16384)
   throw new Error("CONTEXT_WORDS must be between 1 and 16384")
 
-const ai = connect({
-  provider,
-  model: MODEL,
-  apiKey: "",
-  baseURL: "http://127.0.0.1:" + port + "/v1",
+const ai = connect(`${provider}/${MODEL}`, {
+  key: "",
+  url: "http://127.0.0.1:" + port + "/v1",
   protocol: PROTOCOL,
   timeout: 90000,
 })
@@ -37,7 +35,7 @@ for (let index = 0; index < Number(REPEATS); index++) {
   })
   runs.push(run)
   for (const [key, result] of Object.entries(run)) {
-    console.error(index + 1, key, result.status, result.reason ?? "", Math.round(result.elapsedMs) + "ms")
+    console.error(index + 1, key, result.status, result.reason ?? "", Math.round(result.elapsed) + "ms")
     if (result.status !== "pass") process.exitCode = 1
   }
 }

@@ -1,6 +1,6 @@
 # Validate JSON
 
-Turn a log line into a port number your UI can use. Give `structured` a
+Turn a log line into a port number your UI can use. Give `parse` a
 JSON Schema for the model and a parser that checks the result in your app.
 To try the parser without a key, [test a failure offline](#test-a-failure-offline).
 
@@ -12,19 +12,12 @@ Save this as `port.mts` in [your project](install.md). Choose a model with
 makes one billable request.
 
 ```ts
-import { connect } from "@arocomputer/ai"
+import { connect, user } from "@arocomputer/ai"
 
-const ai = connect({
-  provider: "openai",
-  model: process.env.MODEL!,
-  apiKey: process.env.OPENAI_API_KEY!,
-})
+const ai = connect(`openai/${process.env.MODEL}`, { key: process.env.OPENAI_API_KEY! })
 
-const { value, response } = await ai.structured({
-  messages: [{
-    role: "user",
-    text: "Find the active port. Port 4173 busy. Listening on 4174.",
-  }],
+const { value, reply } = await ai.parse({
+  messages: [user("Find the active port. Port 4173 busy. Listening on 4174.")],
   signal: AbortSignal.timeout(30_000),
   schema: {
     type: "object",
@@ -45,7 +38,7 @@ const { value, response } = await ai.structured({
 })
 
 console.log(value)
-if (response.usageKnown) console.log(response.usage)
+if (reply.usage) console.log(reply.usage)
 ```
 
 Run `bun port.mts` or `node port.mts`. Expect `4174`, followed by token
@@ -68,7 +61,7 @@ turns, tool calls and invalid JSON before calling `parse`. The current
 source build also rejects duplicate keys in any object, including keys
 written with equivalent Unicode escapes. Throw from `parse` whenever a
 value violates your application's rules. A rejected answer throws an
-`AnswerError` whose `response` still carries the reply and its usage.
+`AnswerError` whose `reply` still carries the text and its usage.
 
 For a second example, [route a support ticket](../examples/triage.ts).
 The app checks a proposed queue against a list and verifies the model's
@@ -81,5 +74,5 @@ Run [structured.ts](../test/consumer/structured.ts) from the
 It prints `4173`. Change the scripted reply to `{"port":70000}` and run it
 again. Expect `Invalid port` from the local parser.
 
-Use `complete({ schema, ... })` only if you intend to handle JSON decoding
+Use `generate({ schema, ... })` only if you intend to handle JSON decoding
 and validation yourself.

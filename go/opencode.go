@@ -48,10 +48,10 @@ type GoUsage struct {
 	Monthly GoMeter `json:"monthly"`
 }
 
-// GoAccount names the OpenCode Go credential to read usage for. Set APIKey
+// GoAccount names the OpenCode Go credential to read usage for. Set Key
 // or KeyFunc. A nil HTTPClient uses the default one.
 type GoAccount struct {
-	APIKey     string
+	Key        string
 	KeyFunc    func(ctx context.Context, renew bool) (string, error)
 	HTTPClient *http.Client
 }
@@ -61,7 +61,7 @@ type GoAccount struct {
 // ctx has no deadline.
 func OpenCodeGoUsage(ctx context.Context, account GoAccount) (GoUsage, error) {
 	if account.KeyFunc == nil {
-		if err := checkGoKey(account.APIKey); err != nil {
+		if err := checkGoKey(account.Key); err != nil {
 			return GoUsage{}, err
 		}
 	}
@@ -75,7 +75,7 @@ func OpenCodeGoUsage(ctx context.Context, account GoAccount) (GoUsage, error) {
 		if err := ctx.Err(); err != nil {
 			return GoUsage{}, err
 		}
-		key := account.APIKey
+		key := account.Key
 		if account.KeyFunc != nil {
 			var err error
 			if key, err = supply(ctx, goKeyFunc(account.KeyFunc), renew); err != nil {

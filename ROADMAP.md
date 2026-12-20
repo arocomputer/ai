@@ -12,7 +12,7 @@ permission checks, persistence and interface.
 - Stateless replay, opt-in retries, models.dev lookup and local ChatGPT
   authorization helpers. A retry stops once text has reached the caller.
 - Bounded HTTP and SSE, explicit stop outcomes, validated tool batches,
-  typed structured answers and per-attempt diagnostics.
+  typed structured answers and per-attempt stats.
 - Validated catalog fields, capability checks and flat text-token estimates
   that distinguish missing usage or prices from a free turn.
 - [Portable fixtures](fixtures/README.md) for complete and truncated turns

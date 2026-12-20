@@ -49,16 +49,25 @@ type Native struct {
 	Items    []json.RawMessage `json:"items"`
 }
 
-// Tool describes an application function. Parameters is a JSON Schema object.
+// User returns a user message.
+func User(text string) Message { return Message{Role: "user", Text: text} }
+
+// Answer returns the tool message that answers call with its output, or with
+// a description of why it failed.
+func Answer(call Call, output string) Message {
+	return Message{Role: "tool", ID: call.ID, Name: call.Name, Output: output}
+}
+
+// Tool describes an application function. Schema is a JSON Schema object.
 type Tool struct {
 	Name        string          `json:"name"`
 	Description string          `json:"description"`
-	Parameters  json.RawMessage `json:"parameters"`
+	Schema      json.RawMessage `json:"schema"`
 }
 
-// ToolChoice constrains tool use for one turn. The zero value leaves the
+// Choice constrains tool use for one turn. The zero value leaves the
 // choice to the server. Use Auto, Required, None or Named.
-type ToolChoice struct {
+type Choice struct {
 	// Mode is "auto", "required", "none" or "named".
 	Mode string
 	// Name is the tool a named choice requires.
@@ -66,19 +75,19 @@ type ToolChoice struct {
 }
 
 var (
-	Auto     = ToolChoice{Mode: "auto"}
-	Required = ToolChoice{Mode: "required"}
-	None     = ToolChoice{Mode: "none"}
+	Auto     = Choice{Mode: "auto"}
+	Required = Choice{Mode: "required"}
+	None     = Choice{Mode: "none"}
 )
 
 // Named requires exactly one call to the named tool.
-func Named(name string) ToolChoice { return ToolChoice{Mode: "named", Name: name} }
+func Named(name string) Choice { return Choice{Mode: "named", Name: name} }
 
 // MarshalJSON writes the TypeScript form: "auto", "required", "none" or
 // {"name": "..."}. The zero value is null.
-func (c ToolChoice) MarshalJSON() ([]byte, error) {
+func (c Choice) MarshalJSON() ([]byte, error) {
 	switch {
-	case c == ToolChoice{}:
+	case c == Choice{}:
 		return []byte("null"), nil
 	case c.Mode == "named":
 		return json.Marshal(map[string]string{"name": c.Name})
@@ -88,15 +97,15 @@ func (c ToolChoice) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON reads the form MarshalJSON writes. An empty name stays a
 // named choice, which a turn then rejects.
-func (c *ToolChoice) UnmarshalJSON(data []byte) error {
+func (c *Choice) UnmarshalJSON(data []byte) error {
 	switch value, _ := parseValue(data); v := value.(type) {
 	case nil:
-		*c = ToolChoice{}
+		*c = Choice{}
 	case string:
 		if v != "auto" && v != "required" && v != "none" {
 			return errors.New("ai: invalid tool choice")
 		}
-		*c = ToolChoice{Mode: v}
+		*c = Choice{Mode: v}
 	case obj:
 		name, ok := v["name"].(string)
 		if !ok {
@@ -111,10 +120,10 @@ func (c *ToolChoice) UnmarshalJSON(data []byte) error {
 
 // Usage counts tokens. Cached is the part of Input served from the provider's cache.
 type Usage struct {
-	Input      int64 `json:"input"`
-	Output     int64 `json:"output"`
-	Cached     int64 `json:"cached"`
-	CacheWrite int64 `json:"cacheWrite,omitempty"`
+	Input   int64 `json:"input"`
+	Output  int64 `json:"output"`
+	Cached  int64 `json:"cached"`
+	Written int64 `json:"written,omitempty"`
 }
 
 // Outcome classifies a completed turn.
@@ -132,24 +141,24 @@ const (
 // bytes. A zero field uses the default: 8 MiB, 16 MiB, 2 MiB and 64 KiB.
 type Limits struct{ Request, Response, Event, Error int }
 
-// Diagnostics describes one Complete call on a protocol client. Counts exclude
+// Stats describes one Generate call on a protocol client. Counts exclude
 // HTTP headers. It never carries credentials, prompts or response text.
-type Diagnostics struct {
-	Outcome       Outcome // Empty when the attempt fails before a valid response.
-	Requests      int
-	RequestBytes  int64
-	ResponseBytes int64
-	Elapsed       time.Duration
-	FirstText     time.Duration // Zero when no text arrived.
+type Stats struct {
+	Outcome  Outcome // Empty when the attempt fails before a valid response.
+	Requests int
+	Sent     int64
+	Received int64
+	Elapsed  time.Duration
+	First    time.Duration // Zero when no text arrived.
 	// Reported output tokens per second including connection time. Zero when unknown.
-	TokensPerSecond float64
-	RequestID       string
+	Speed     float64
+	RequestID string
 }
 
-// RetryEvent reports a failed attempt that will be retried after Delay.
+// RetryEvent reports a failed attempt that will be retried after Wait.
 type RetryEvent struct {
 	Attempt int // Starts at one.
-	Delay   time.Duration
+	Wait    time.Duration
 	Status  int
 	Code    string
 }
@@ -159,61 +168,92 @@ type Turn struct {
 	Instructions string
 	Messages     []Message
 	Tools        []Tool
-	ToolChoice   ToolChoice
+	Choice       Choice
 	Effort       string
-	// Schema requests a JSON answer. Use Structured to validate it locally.
+	// Schema requests a JSON answer. Use Client.Parse to validate it locally.
 	Schema json.RawMessage
-	// StrictSchema requires native schema support for Schema.
-	StrictSchema bool
-	// MaxOutput is the requested output token budget. Zero leaves it to the
-	// provider. Namespaced Responses omits it.
-	MaxOutput int
+	// Strict requires native schema support for Schema.
+	Strict bool
+	// Max is the most tokens to generate, including thinking. Zero leaves it to
+	// the provider. ChatGPT plans set their own and reject this.
+	Max int
 	// Session is a stable conversation ID that gateways use to route and cache.
 	Session string
-	// OnText receives provisional text. Only the returned Response has tool calls.
-	OnText        func(delta string) `json:"-"`
-	OnRetry       func(RetryEvent)   `json:"-"`
-	OnDiagnostics func(Diagnostics)  `json:"-"`
+	OnRetry func(RetryEvent) `json:"-"`
+	OnStats func(Stats)      `json:"-"`
 }
 
 // Request is a Turn bound to a model, as a Provider receives it.
 type Request struct {
 	Model string
 	Turn
+	// OnText receives provisional text. Only the returned Reply has tool calls.
+	OnText func(delta string)
 }
 
-// Response is one completed turn. An incomplete turn carries the provider's
-// stop reason in Incomplete and never exposes calls.
-type Response struct {
+// Reply is one validated turn. Only OutcomeText and OutcomeTools are complete.
+type Reply struct {
+	Text string
+	// Calls is empty unless Outcome is OutcomeTools.
+	Calls []Call
+	// Message belongs at the end of the conversation. It carries what the
+	// provider needs to continue.
 	Message Message
-	Usage   Usage
-	// UsageKnown is false when the provider omitted token counts, which is
-	// different from reporting zero.
-	UsageKnown bool
-	Outcome    Outcome
-	StopReason string
-	Model      string
-	RequestID  string
-	Incomplete string
+	Outcome Outcome
+	// Stop is the provider's own reason for stopping.
+	Stop string
+	// Usage is nil when the provider omitted token counts, which is different
+	// from reporting zero.
+	Usage     *Usage
+	Model     string
+	RequestID string
 }
 
-// Provider completes one model turn. Implementations retry nothing; see WithRetries.
+// complete reports whether the model finished its turn.
+func (r Reply) complete() bool { return r.Outcome == OutcomeText || r.Outcome == OutcomeTools }
+
+// Timeout bounds a turn's phases. A zero field sets no limit.
+type Timeout struct {
+	// Total covers the whole turn, including key lookup and retries.
+	Total time.Duration
+	// First covers the wait for each response to start.
+	First time.Duration
+	// Idle covers each gap between received data.
+	Idle time.Duration
+}
+
+func (t Timeout) check() error {
+	if t.Total < 0 || t.First < 0 || t.Idle < 0 {
+		return errors.New("ai: timeouts must not be negative")
+	}
+	return nil
+}
+
+// bound applies Total to ctx.
+func (t Timeout) bound(ctx context.Context) (context.Context, context.CancelFunc) {
+	if t.Total == 0 {
+		return ctx, func() {}
+	}
+	return context.WithTimeout(ctx, t.Total)
+}
+
+// Provider generates one model turn. Implementations retry nothing; see WithRetries.
 type Provider interface {
-	Complete(ctx context.Context, req Request) (Response, error)
+	Generate(ctx context.Context, req Request) (Reply, error)
 }
 
 // Endpoint is a trusted API root and how to reach it.
 type Endpoint struct {
-	BaseURL string
+	URL string
 	// Key is a fixed credential. Leave Key and KeyFunc empty for anonymous access.
 	Key string
 	// KeyFunc supplies a credential per request. It receives renew=true once,
 	// after the provider rejects the previous token with HTTP 401.
-	KeyFunc          func(ctx context.Context, renew bool) (string, error)
-	UserAgent        string
-	FirstByteTimeout time.Duration
-	IdleTimeout      time.Duration
-	Limits           Limits
+	KeyFunc func(ctx context.Context, renew bool) (string, error)
+	// App is your application's name and version, sent as the user agent.
+	App     string
+	Timeout Timeout
+	Limits  Limits
 	// HTTPClient replaces the default client, for budgets or offline tests.
 	// Redirects are never followed. Its transport must honor request
 	// cancellation, as net/http's does, or deadlines can't stop it.
@@ -222,9 +262,9 @@ type Endpoint struct {
 
 // toolPolicy validates the requested choice before any key lookup and returns
 // the check to run on the reply. It returns nil when no choice was made.
-func toolPolicy(req Request) (func(Response) error, error) {
-	choice := req.ToolChoice
-	if choice == (ToolChoice{}) {
+func toolPolicy(req Request) (func(Reply) error, error) {
+	choice := req.Choice
+	if choice == (Choice{}) {
 		return nil, nil
 	}
 	offered := make(map[string]bool, len(req.Tools))
@@ -242,11 +282,11 @@ func toolPolicy(req Request) (func(Response) error, error) {
 		!named && (choice.Name != "" || choice.Mode != "required" && choice.Mode != "auto" && choice.Mode != "none") {
 		return nil, errors.New("ai: invalid tool choice or unknown tool")
 	}
-	return func(reply Response) error {
-		if reply.Incomplete != "" {
+	return func(reply Reply) error {
+		if !reply.complete() {
 			return nil
 		}
-		calls := reply.Message.Calls
+		calls := reply.Calls
 		ignored := choice.Mode == "required" && len(calls) == 0 ||
 			choice.Mode == "none" && len(calls) != 0 ||
 			named && (len(calls) != 1 || calls[0].Name != choice.Name)

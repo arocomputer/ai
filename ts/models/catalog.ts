@@ -48,7 +48,7 @@ export type Model = {
   id: string
   name: string
   protocol: Protocol
-  baseURL: string
+  url: string
   /** Environment variables that may hold the provider's credential, in order. */
   env: string[]
   context?: number
@@ -150,16 +150,16 @@ function resolve(p: Entry, m: ModelEntry): Model | undefined {
   const npm = m.provider?.npm ?? p.npm ?? ""
   const google = p.id === "google" && npm === "@ai-sdk/google" && !m.provider?.api && !p.api
   const fallback = Object.hasOwn(fallbackURLs, npm) ? fallbackURLs[npm] : ""
-  const baseURL = (m.provider?.api ?? p.api ?? fallback).replace(/\/+$/, "")
+  const url = (m.provider?.api ?? p.api ?? fallback).replace(/\/+$/, "")
   const protocol: Protocol =
     npm === "@ai-sdk/openai" ? "responses" : npm === "@ai-sdk/anthropic" ? "anthropic" : "chat"
-  if ((!google && unsupportedSDK.test(npm)) || !baseURL) return
+  if ((!google && unsupportedSDK.test(npm)) || !url) return
   return {
     provider: p.id,
     id: m.id,
     name: m.name,
     protocol,
-    baseURL,
+    url,
     env: p.env ?? [],
     context: m.limit?.context,
     input: m.limit?.input,

@@ -1,4 +1,4 @@
-import { ProviderError, type Message, type Response, type Turn } from "../turn.ts"
+import { answer, ProviderError, type Message, type Reply, type Request, type Turn } from "../turn.ts"
 import { isObject } from "../transport/json.ts"
 import { parseUnique } from "./parse.ts"
 
@@ -26,13 +26,13 @@ export type ProbeResult = {
   reason?: "text" | "stream" | "json" | "call" | "incomplete" | "invalid_turn" | "request"
   httpStatus?: number
   turns: number
-  elapsedMs: number
-  firstTextMs?: number
+  elapsed: number
+  first?: number
   inputTokens?: number
   outputTokens?: number
 }
 
-type Complete = (turn: Turn) => Promise<Response>
+type Generate = (turn: Turn & Pick<Request, "onText">) => Promise<Reply>
 
 function marker() {
   return 10000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 90000)
@@ -57,11 +57,11 @@ function field(key: string) {
 }
 
 /** Probe a tool choice without executing any proposed calls or sending application data. */
-async function tools(check: ProbeCheck, turn: Complete, revision: number): Promise<ProbeResult["reason"]> {
+async function tools(check: ProbeCheck, turn: Generate, revision: number): Promise<ProbeResult["reason"]> {
   const actions = ["read_size", "read_port"].map((name) => ({
     name,
     description: name === "read_size" ? "Get the build size in bytes." : "Get the preview port number.",
-    parameters: field("revision"),
+    schema: field("revision"),
   }))
   const messages: Message[] = [
     {
@@ -69,12 +69,12 @@ async function tools(check: ProbeCheck, turn: Complete, revision: number): Promi
       text: `Look up the preview port for revision ${revision}. Use the matching tool exactly once. If a revision is stale, retry with the replacement. After success reply only with the port number.`,
     },
   ]
-  const reply = await turn({ messages, tools: actions, toolChoice: "required" })
-  const [call] = reply.message.calls
-  if (reply.incomplete) return "incomplete"
+  const reply = await turn({ messages, tools: actions, choice: "required" })
+  const [call] = reply.calls
+  if (reply.outcome !== "text" && reply.outcome !== "tools") return "incomplete"
   if (
     reply.outcome !== "tools" ||
-    reply.message.calls.length !== 1 ||
+    reply.calls.length !== 1 ||
     call.name !== "read_port" ||
     !matches(call.arguments, "revision", revision)
   )
@@ -82,26 +82,25 @@ async function tools(check: ProbeCheck, turn: Complete, revision: number): Promi
   if (check === "tools") return
 
   const retry = check === "recovery"
-  const answer = retry ? revision + 1 : 1024 + (marker() % 8000)
+  const expected = retry ? revision + 1 : 1024 + (marker() % 8000)
   const output = retry
-    ? `Error: stale revision. Retry with revision ${answer}.`
-    : JSON.stringify({ port: answer })
-  messages.push(reply.message, { role: "tool", id: call.id, name: call.name, output })
-  const next = await turn({ messages, tools: actions, toolChoice: retry ? "required" : "none" })
-  if (next.incomplete) return "incomplete"
-  if (!retry)
-    return next.outcome === "text" && next.message.text.trim() === String(answer) ? undefined : "text"
-  const [corrected] = next.message.calls
+    ? `Error: stale revision. Retry with revision ${expected}.`
+    : JSON.stringify({ port: expected })
+  messages.push(reply.message, answer(call, output))
+  const next = await turn({ messages, tools: actions, choice: retry ? "required" : "none" })
+  if (next.outcome !== "text" && next.outcome !== "tools") return "incomplete"
+  if (!retry) return next.outcome === "text" && next.text.trim() === String(expected) ? undefined : "text"
+  const [corrected] = next.calls
   if (
     next.outcome !== "tools" ||
-    next.message.calls.length !== 1 ||
+    next.calls.length !== 1 ||
     corrected.name !== call.name ||
-    !matches(corrected.arguments, "revision", answer)
+    !matches(corrected.arguments, "revision", expected)
   )
     return "call"
 }
 
-async function exercise(check: ProbeCheck, turn: Complete, padding?: number): Promise<ProbeResult["reason"]> {
+async function exercise(check: ProbeCheck, turn: Generate, padding?: number): Promise<ProbeResult["reason"]> {
   const value = marker()
   if (check === "tools" || check === "multiTurn" || check === "recovery") return tools(check, turn, value)
   let text = `Reply with only this number: ${value}`
@@ -121,19 +120,19 @@ async function exercise(check: ProbeCheck, turn: Complete, padding?: number): Pr
     messages: [{ role: "user", text }],
     instructions,
     schema,
-    strictSchema: !!schema,
+    strict: !!schema,
     onText: (s) => {
       deltas += s
     },
   })
-  if (reply.outcome !== "text" || reply.incomplete) return "incomplete"
-  if (check === "streaming" && (!deltas || deltas !== reply.message.text)) return "stream"
-  if (schema) return matches(reply.message.text, "revision", value) ? undefined : "json"
-  return reply.message.text.trim() === String(value) ? undefined : "text"
+  if (reply.outcome !== "text") return "incomplete"
+  if (check === "streaming" && (!deltas || deltas !== reply.text)) return "stream"
+  if (schema) return matches(reply.text, "revision", value) ? undefined : "json"
+  return reply.text.trim() === String(value) ? undefined : "text"
 }
 
-/** Record observations for this invocation only. Never expose response bodies or provider errors. */
-export async function probe(complete: Complete, options: ProbeOptions) {
+/** Record observations for this invocation only. `max` limits each reply. Never expose response bodies or provider errors. */
+export async function probe(generate: Generate, options: ProbeOptions, max: number | undefined) {
   const { context, session, signal } = options
   if (context !== undefined && (!Number.isSafeInteger(context) || context < 1 || context > 16384))
     throw new RangeError("context must be 1 to 16384 filler words")
@@ -143,7 +142,7 @@ export async function probe(complete: Complete, options: ProbeOptions) {
   for (const check of selected) {
     signal?.throwIfAborted()
     const start = performance.now()
-    const result: ProbeResult = { status: "pass", turns: 0, elapsedMs: 0 }
+    const result: ProbeResult = { status: "pass", turns: 0, elapsed: 0 }
     let input = 0,
       output = 0,
       known = true
@@ -153,19 +152,19 @@ export async function probe(complete: Complete, options: ProbeOptions) {
         async (turn) => {
           signal?.throwIfAborted()
           result.turns++
-          const reply = await complete({
+          const reply = await generate({
             ...turn,
             signal,
             session,
-            maxOutput: 256,
+            max,
             onText(chunk) {
-              result.firstTextMs ??= performance.now() - start
+              result.first ??= performance.now() - start
               turn.onText?.(chunk)
             },
           })
-          if (!reply.usageKnown) known = false
-          input += reply.usage.input
-          output += reply.usage.output
+          if (!reply.usage) known = false
+          input += reply.usage?.input ?? 0
+          output += reply.usage?.output ?? 0
           return reply
         },
         context,
@@ -189,7 +188,7 @@ export async function probe(complete: Complete, options: ProbeOptions) {
       if (error instanceof ProviderError && error.status) result.httpStatus = error.status
     }
     signal?.throwIfAborted()
-    result.elapsedMs = performance.now() - start
+    result.elapsed = performance.now() - start
     results[check] = result
   }
   return results

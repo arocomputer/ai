@@ -15,7 +15,7 @@ export function tool<const Name extends string, T>(definition: Tool<Name, T>): T
 type Parsed<T> = T extends Tool<infer Name, infer Args> ? { id: string; name: Name; args: Args } : never
 
 /** Parse a whole batch before the caller acts. Parsers should have no side effects. */
-export function parseCalls<T extends Tool>(calls: readonly Call[], tools: readonly T[]): Parsed<T>[] {
+export function decode<T extends Tool>(calls: readonly Call[], tools: readonly T[]): Parsed<T>[] {
   const byName = new Map(tools.map((t) => [t.name, t]))
   if (byName.size !== tools.length) throw new Error("Duplicate tool name")
   const ids = new Set<string>()

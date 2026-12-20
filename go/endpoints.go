@@ -84,7 +84,7 @@ func destination(provider, url string, override Protocol) (string, Protocol, err
 			root = url
 		}
 		if root == "" {
-			return "", "", errors.New("ai: a custom provider requires a base URL")
+			return "", "", errors.New("ai: a custom provider requires a URL")
 		}
 		if override != "" {
 			protocol = override

@@ -41,18 +41,18 @@ test("the example refuses relative paths, shared files, links and multiple keys"
 })
 
 test("missing Go credentials stop the request before any prompt leaves the client", async () => {
-  const settings = { provider: "opencode-go", model: "fixture", userAgent: "test/1" } as const
-  assert.throws(() => connect({ ...settings, apiKey: "" }), /Missing OpenCode Go key/)
+  const settings = { provider: "opencode-go", model: "fixture", app: "test/1" } as const
+  assert.throws(() => connect("opencode-go/fixture", { ...settings, key: "" }), /Missing OpenCode Go key/)
   let requests = 0
-  const ai = connect({
+  const ai = connect("opencode-go/fixture", {
     ...settings,
-    apiKey: async () => " ",
+    key: async () => " ",
     fetch: async () => {
       requests++
       return new Response()
     },
   })
-  await assert.rejects(ai.complete({ messages: [], session: "fixture" }), /Missing OpenCode Go key/)
+  await assert.rejects(ai.generate({ messages: [], session: "fixture" }), /Missing OpenCode Go key/)
   const stop = AbortSignal.abort()
   await assert.rejects(
     openCodeGoUsage(async () => {

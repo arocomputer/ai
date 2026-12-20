@@ -2,13 +2,13 @@
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
-import { connect, type Protocol, type ToolChoice } from "../ts/index.ts"
+import { connect, type Protocol, type Choice } from "../ts/index.ts"
 import { stream } from "./stream.ts"
 
 const tools = ["lookup", "finish"].map((name) => ({
   name,
   description: name,
-  parameters: { type: "object" },
+  schema: { type: "object" },
 }))
 const input = { messages: [{ role: "user" as const, text: "Look it up" }], tools }
 const fixtures: { protocol: Protocol; events: object[] }[] = JSON.parse(
@@ -18,11 +18,9 @@ const fixtures: { protocol: Protocol; events: object[] }[] = JSON.parse(
 for (const { protocol, events } of fixtures) {
   test(protocol + " translates tool choices and rejects disallowed results", async () => {
     const sent: unknown[] = []
-    const ai = connect({
-      provider: "custom",
-      baseURL: "https://example.invalid",
-      model: "fixture",
-      apiKey: "",
+    const ai = connect("custom/fixture", {
+      url: "https://example.invalid",
+      key: "",
       protocol,
       fetch: async (_, init) => {
         const body = JSON.parse(String(init.body))
@@ -31,7 +29,7 @@ for (const { protocol, events } of fixtures) {
         return stream(...events)
       },
     })
-    const run = (toolChoice?: ToolChoice) => ai.complete({ ...input, toolChoice })
+    const run = (choice?: Choice) => ai.generate({ ...input, choice })
     await run()
     await run("auto")
     await run("required")
@@ -49,7 +47,7 @@ for (const { protocol, events } of fixtures) {
         : [undefined, "auto", "required", named[protocol], "none"],
     )
     await assert.rejects(run({ name: "finish" }), { code: "invalid_turn" })
-    await assert.rejects(ai.complete({ ...input, tools: [tools[1]], toolChoice: "required" }), {
+    await assert.rejects(ai.generate({ ...input, tools: [tools[1]], choice: "required" }), {
       code: "invalid_turn",
     })
   })
@@ -57,36 +55,33 @@ for (const { protocol, events } of fixtures) {
 
 test("llama.cpp Responses requires only the selected tool and rejects a different call", async () => {
   let returned = "finish"
-  const ai = connect({
-    provider: "llama.cpp",
+  const ai = connect("llama.cpp/fixture", {
     protocol: "responses",
-    baseURL: "https://example.invalid/inference/v1/",
-    model: "fixture",
-    apiKey: "test",
+    url: "https://example.invalid/inference/v1/",
+    key: "test",
     fetch: async (url, init) => {
       assert.equal(url, "https://example.invalid/inference/v1/responses")
       assert.equal(new Headers(init.headers).get("authorization"), "Bearer test")
       const body = JSON.parse(String(init.body))
       assert.equal(body.tool_choice, "required")
       assert.equal(body.parallel_tool_calls, false)
-      assert.deepEqual(body.tools, [{ type: "function", ...tools[1] }])
+      const { name, description, schema } = tools[1]
+      assert.deepEqual(body.tools, [{ type: "function", name, description, parameters: schema }])
       const item = { type: "function_call", name: returned, call_id: "a", arguments: "{}" }
       return stream({ type: "response.completed", response: { output: [item] } })
     },
   })
-  const request = { ...input, toolChoice: { name: "finish" } }
-  const reply = await ai.complete(request)
-  assert.deepEqual(reply.message.calls.map((call) => call.name), ["finish"])
+  const request = { ...input, choice: { name: "finish" } }
+  const reply = await ai.generate(request)
+  assert.deepEqual(reply.calls.map((call) => call.name), ["finish"])
   returned = "lookup"
-  await assert.rejects(ai.complete(request), { code: "invalid_turn" })
+  await assert.rejects(ai.generate(request), { code: "invalid_turn" })
 })
 
 test("a named choice in a namespace requires the sole selected function", async () => {
-  const ai = connect({
-    provider: "chatgpt",
+  const ai = connect("chatgpt/fixture", {
     namespace: "demo",
-    apiKey: "k",
-    model: "fixture",
+    key: "k",
     fetch: async (_, init) => {
       const body = JSON.parse(String(init.body))
       assert.equal(body.tool_choice, "required")
@@ -99,41 +94,37 @@ test("a named choice in a namespace requires the sole selected function", async 
       return stream({ type: "response.completed", response: { output: [item] } })
     },
   })
-  const reply = await ai.complete({ ...input, toolChoice: { name: "lookup" } })
-  assert.equal(reply.message.calls[0].name, "lookup")
+  const reply = await ai.generate({ ...input, choice: { name: "lookup" } })
+  assert.equal(reply.calls[0].name, "lookup")
 })
 
 test("invalid choices fail before key lookup", async () => {
-  const ai = connect({
-    provider: "anthropic",
-    model: "fixture",
-    apiKey: async () => assert.fail("key lookup"),
+  const ai = connect("anthropic/fixture", {
+    key: async () => assert.fail("key lookup"),
   })
-  await assert.rejects(ai.complete({ messages: [], toolChoice: "required" }), TypeError)
-  await assert.rejects(ai.complete({ ...input, toolChoice: { name: "missing" } }), TypeError)
-  await assert.rejects(ai.complete({ ...input, tools: [tools[0], tools[0]], toolChoice: "auto" }), TypeError)
+  await assert.rejects(ai.generate({ messages: [], choice: "required" }), TypeError)
+  await assert.rejects(ai.generate({ ...input, choice: { name: "missing" } }), TypeError)
+  await assert.rejects(ai.generate({ ...input, tools: [tools[0], tools[0]], choice: "auto" }), TypeError)
 })
 
 test("required fails on prose, preserves refusals and truncation, and never exposes a mixed batch", async () => {
   const call = { type: "function_call", name: "lookup", call_id: "a", arguments: "{}" }
   let output: object[] = [{ type: "message", content: [{ type: "output_text", text: "Ready" }] }]
   let status = "completed"
-  const ai = connect({
-    provider: "openai",
-    model: "fixture",
-    apiKey: "k",
+  const ai = connect("openai/fixture", {
+    key: "k",
     fetch: async () => stream({ type: "response." + status, response: { status, output } }),
   })
-  const request = { ...input, toolChoice: "required" as const }
-  await assert.rejects(ai.complete(request), { code: "invalid_turn" })
+  const request = { ...input, choice: "required" as const }
+  await assert.rejects(ai.generate(request), { code: "invalid_turn" })
   output = [call, { ...call, name: "finish", call_id: "b" }]
-  await assert.rejects(ai.complete({ ...input, toolChoice: { name: "lookup" } }), { code: "invalid_turn" })
-  assert.equal((await ai.complete(request)).message.calls.length, 2)
+  await assert.rejects(ai.generate({ ...input, choice: { name: "lookup" } }), { code: "invalid_turn" })
+  assert.equal((await ai.generate(request)).calls.length, 2)
   output = [{ type: "message", content: [{ type: "refusal" }] }]
-  assert.equal((await ai.complete(request)).outcome, "refused")
+  assert.equal((await ai.generate(request)).outcome, "refused")
   status = "incomplete"
   output = [call]
-  const result = await ai.complete(request)
+  const result = await ai.generate(request)
   assert.equal(result.outcome, "truncated")
-  assert.deepEqual(result.message.calls, [])
+  assert.deepEqual(result.calls, [])
 })

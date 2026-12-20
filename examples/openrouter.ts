@@ -1,6 +1,6 @@
 import { createInterface } from "node:readline/promises"
 import { Writable } from "node:stream"
-import { beginOpenRouter, connect } from "@arocomputer/ai"
+import { beginOpenRouter, connect, user } from "@arocomputer/ai"
 
 const model = process.env.MODEL
 if (!model) throw new Error("Set MODEL to an OpenRouter model ID")
@@ -18,14 +18,14 @@ try {
   process.stdout.write("Single-use authorization code (hidden): ")
   const code = await terminal.question("")
   console.log()
-  const apiKey = await attempt.finish(code)
-  const ai = connect({ provider: "openrouter", model, apiKey, timeout: 30_000 })
-  for await (const event of ai.stream({ messages: [{ role: "user", text: prompt }], maxOutput: 256 })) {
+  const key = await attempt.finish(code)
+  const ai = connect(`openrouter/${model}`, { key, timeout: 30_000 })
+  for await (const event of ai.stream({ messages: [user(prompt)], max: 256 })) {
     if (event.type === "text") process.stdout.write(event.text)
     else {
       console.log()
-      if (event.response.outcome !== "text") throw new Error(event.response.outcome)
-      if (event.response.usageKnown) console.error(event.response.usage)
+      if (event.reply.outcome !== "text") throw new Error(event.reply.outcome)
+      if (event.reply.usage) console.error(event.reply.usage)
     }
   }
 } finally {

@@ -17,12 +17,10 @@ test("compatible providers use their documented destinations and formats", async
     ["amazon-bedrock", "https://bedrock-mantle.us-east-1.api.aws/v1"],
     ["azure", "https://demo.openai.azure.com/openai/v1"],
   ] as const) {
-    const baseURL = provider === "amazon-bedrock" || provider === "azure" ? base : undefined
-    const client = connect({
-      provider,
-      model: "demo",
-      apiKey: provider === "ollama" ? "" : "test",
-      baseURL,
+    const url = provider === "amazon-bedrock" || provider === "azure" ? base : undefined
+    const client = connect(`${provider}/demo`, {
+      key: provider === "ollama" ? "" : "test",
+      url,
       fetch: async (url, init) => {
         assert.equal(url, base + (provider === "azure" ? "/responses" : "/chat/completions"))
         assert.equal(
@@ -35,18 +33,16 @@ test("compatible providers use their documented destinations and formats", async
           : stream(answer)
       },
     })
-    assert.equal((await client.complete(turn)).outcome, "text")
+    assert.equal((await client.generate(turn)).outcome, "text")
     assert.throws(() =>
-      connect({ provider, model: "demo", apiKey: "test", baseURL: "https://example.invalid/v1" }),
+      connect(`${provider}/demo`, { key: "test", url: "https://example.invalid/v1" }),
     )
   }
 })
 
 test("llama.cpp defaults to anonymous loopback Chat Completions", async () => {
-  const client = connect({
-    provider: "llama.cpp",
-    model: "local",
-    apiKey: "",
+  const client = connect("llama.cpp/local", {
+    key: "",
     fetch: async (url, init) => {
       assert.equal(url, "http://127.0.0.1:8080/v1/chat/completions")
       assert.equal(new Headers(init.headers).has("authorization"), false)
@@ -54,36 +50,32 @@ test("llama.cpp defaults to anonymous loopback Chat Completions", async () => {
       return stream(answer)
     },
   })
-  assert.equal((await client.complete(turn)).message.text, "ok")
+  assert.equal((await client.generate(turn)).text, "ok")
 })
 
 test("custom and llama.cpp reject remote HTTP before looking up a key", async () => {
   for (const provider of ["custom", "llama.cpp"] as const) {
-    const client = connect({
-      provider,
-      baseURL: "http://example.invalid:8080/v1",
-      model: "local",
-      apiKey: async () => assert.fail("key lookup"),
+    const client = connect(`${provider}/local`, {
+      url: "http://example.invalid:8080/v1",
+      key: async () => assert.fail("key lookup"),
       fetch: async () => assert.fail("network request"),
     })
-    await assert.rejects(client.complete(turn), /trusted HTTPS/)
+    await assert.rejects(client.generate(turn), /trusted HTTPS/)
   }
 })
 
 test("OpenCode Go requires application and conversation identity before credentials", async () => {
   let calls = 0
   const settings = {
-    provider: "opencode-go" as const,
-    model: "fixture",
-    apiKey: async () => {
+    key: async () => {
       calls++
       return "demo"
     },
   }
-  assert.throws(() => connect(settings), /userAgent/)
-  const ai = connect({
+  assert.throws(() => connect("opencode-go/fixture", settings), /app/)
+  const ai = connect("opencode-go/fixture", {
     ...settings,
-    userAgent: "test-agent/1.0",
+    app: "test-agent/1.0",
     fetch: async (url, init) => {
       assert.equal(url, "https://opencode.ai/inference/go/openai/v1/chat/completions")
       const headers = new Headers(init.headers)
@@ -92,9 +84,9 @@ test("OpenCode Go requires application and conversation identity before credenti
       return stream(answer)
     },
   })
-  await assert.rejects(ai.complete(turn), /session/)
+  await assert.rejects(ai.generate(turn), /session/)
   assert.equal(calls, 0)
-  await ai.complete({ ...turn, session: "session-1" })
+  await ai.generate({ ...turn, session: "session-1" })
   assert.equal(calls, 1)
 })
 
@@ -164,8 +156,7 @@ test("Gemini replays thought signatures with the matching tool call only on the 
   }
   const bodies: any[] = []
   const settings = {
-    model: "fixture",
-    apiKey: "test",
+    key: "test",
     fetch: async (_: string, init: RequestInit) => {
       bodies.push(JSON.parse(String(init.body)))
       return bodies.length === 1
@@ -173,15 +164,15 @@ test("Gemini replays thought signatures with the matching tool call only on the 
         : stream(answer)
     },
   }
-  const ai = connect({ ...settings, provider: "google" })
-  const result = await ai.complete(turn)
+  const ai = connect("google/fixture", { ...settings })
+  const result = await ai.generate(turn)
   const messages = [
     ...turn.messages,
     result.message,
     { role: "tool" as const, id: "call", name: "port", output: "4173" },
   ]
-  await ai.complete({ messages })
-  await connect({ ...settings, provider: "openrouter" }).complete({ messages })
+  await ai.generate({ messages })
+  await connect("openrouter/fixture", { ...settings }).generate({ messages })
   assert.deepEqual(bodies[1].messages[1].tool_calls[0].extra_content, signature)
   assert.equal(bodies[2].messages[1].tool_calls[0].extra_content, undefined)
 })
@@ -189,17 +180,15 @@ test("Gemini replays thought signatures with the matching tool call only on the 
 test("Go protocol selection keeps the subscriber key on the Go route", async () => {
   for (const protocol of ["responses", "anthropic"] as const) {
     const settings = {
-      provider: "opencode-go" as const,
       protocol,
-      apiKey: "test",
-      userAgent: "demo/1.0",
-      model: "demo",
+      key: "test",
+      app: "demo/1.0",
     }
     assert.throws(
-      () => connect({ ...settings, baseURL: "https://opencode.ai/inference/openai/v1" }),
+      () => connect("opencode-go/fixture", { ...settings, url: "https://opencode.ai/inference/openai/v1" }),
       /Go requires/,
     )
-    const ai = connect({
+    const ai = connect("opencode-go/fixture", {
       ...settings,
       fetch: async (url, init) => {
         const headers = new Headers(init.headers)
@@ -213,6 +202,6 @@ test("Go protocol selection keeps the subscriber key on the Go route", async () 
         return stream({ type: "message_delta", delta: { stop_reason: "end_turn" } }, { type: "message_stop" })
       },
     })
-    await ai.complete({ ...turn, session: "id" })
+    await ai.generate({ ...turn, session: "id" })
   }
 })

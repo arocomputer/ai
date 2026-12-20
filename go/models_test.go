@@ -43,10 +43,9 @@ type catalogFixture struct {
 		Reasons []string
 	}
 	Cost []struct {
-		Model      string
-		Usage      Usage
-		UsageKnown bool
-		Cost       *Cost
+		Model string
+		Usage *Usage
+		Cost  *Cost
 	}
 	Budget []struct {
 		Limits   TokenLimits
@@ -105,13 +104,13 @@ func TestPortableCatalog(t *testing.T) {
 	close := func(a, b float64) bool { return math.Abs(a-b) <= 1e-12*math.Max(math.Abs(a), math.Abs(b)) }
 	for _, c := range f.Cost {
 		model, _ := catalog.Find(c.Model)
-		turn := Response{Usage: c.Usage, UsageKnown: c.UsageKnown}
+		turn := Reply{Usage: c.Usage}
 		got, ok := model.CostBreakdown(turn)
 		total, okTotal := model.EstimateCost(turn)
 		if ok != (c.Cost != nil) || ok != okTotal || total != got.Total {
 			t.Errorf("cost %s %+v: %+v %v", c.Model, c.Usage, got, ok)
 		} else if want := c.Cost; ok && !(close(got.Input, want.Input) && close(got.Output, want.Output) &&
-			close(got.CacheRead, want.CacheRead) && close(got.CacheWrite, want.CacheWrite) && close(got.Total, want.Total)) {
+			close(got.Cached, want.Cached) && close(got.Written, want.Written) && close(got.Total, want.Total)) {
 			t.Errorf("cost %s %+v: %+v, want %+v", c.Model, c.Usage, got, *want)
 		}
 	}
@@ -122,7 +121,7 @@ func TestPortableCatalog(t *testing.T) {
 		}
 	}
 	for _, c := range f.Discover {
-		list, err := Discover(t.Context(), Endpoint{BaseURL: "https://example.invalid/v1/", HTTPClient: &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		list, err := Discover(t.Context(), Endpoint{URL: "https://example.invalid/v1/", HTTPClient: &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
 			if r.Method != http.MethodGet || r.URL.String() != "https://example.invalid/v1/models" || r.Header.Get("Authorization") != "" {
 				t.Error(r.Method, r.URL, r.Header)
 			}
@@ -140,7 +139,7 @@ func TestPortableCatalog(t *testing.T) {
 
 func TestDiscoveryRefusesUnsafeDestinationsBeforeAKey(t *testing.T) {
 	for _, url := range []string{"http://example.invalid", "https://example.invalid/v1?x=1", "https://example.invalid/v1#x", "https://me@example.invalid", " https://example.invalid", ""} {
-		_, err := Discover(t.Context(), Endpoint{BaseURL: url, KeyFunc: func(context.Context, bool) (string, error) {
+		_, err := Discover(t.Context(), Endpoint{URL: url, KeyFunc: func(context.Context, bool) (string, error) {
 			t.Error("credential lookup for", url)
 			return "", nil
 		}})
@@ -153,7 +152,7 @@ func TestDiscoveryRefusesUnsafeDestinationsBeforeAKey(t *testing.T) {
 func TestDiscoveryRenewsOnceOnTheSameEndpoint(t *testing.T) {
 	var seen []string
 	_, err := Discover(t.Context(), Endpoint{
-		BaseURL: "https://example.invalid/v1",
+		URL: "https://example.invalid/v1",
 		KeyFunc: func(_ context.Context, renew bool) (string, error) {
 			if renew {
 				return "renewed", nil
@@ -172,13 +171,13 @@ func TestDiscoveryRenewsOnceOnTheSameEndpoint(t *testing.T) {
 }
 
 func TestDiscoveryBoundsTheBodyAndItsDeadlines(t *testing.T) {
-	endpoint := Endpoint{BaseURL: "https://example.invalid/v1", Limits: Limits{Response: 4}, HTTPClient: &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+	endpoint := Endpoint{URL: "https://example.invalid/v1", Limits: Limits{Response: 4}, HTTPClient: &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
 		return stalled(r, `{"data":`), nil
 	})}}
 	if _, err := Discover(t.Context(), endpoint); code(err) != "response_limit" {
 		t.Fatal(err)
 	}
-	endpoint.Limits, endpoint.IdleTimeout = Limits{Response: 64}, 20*time.Millisecond
+	endpoint.Limits, endpoint.Timeout = Limits{Response: 64}, Timeout{Idle: 20 * time.Millisecond}
 	if _, err := Discover(t.Context(), endpoint); code(err) != "idle_timeout" {
 		t.Fatal(err)
 	}
@@ -186,7 +185,7 @@ func TestDiscoveryBoundsTheBodyAndItsDeadlines(t *testing.T) {
 		<-r.Context().Done()
 		return nil, r.Context().Err()
 	})}
-	endpoint.IdleTimeout, endpoint.FirstByteTimeout = 0, 20*time.Millisecond
+	endpoint.Timeout = Timeout{First: 20 * time.Millisecond}
 	if _, err := Discover(t.Context(), endpoint); code(err) != "first_byte_timeout" {
 		t.Fatal(err)
 	}

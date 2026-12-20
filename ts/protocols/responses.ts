@@ -6,7 +6,7 @@ import {
   type Endpoint,
   type Message,
   type Provider,
-  type Response,
+  type Reply,
 } from "../turn.ts"
 
 /** Supply a tool namespace for ChatGPT plan access. */
@@ -24,20 +24,21 @@ export function responsesProvider(
   }: { reasoning: boolean; namespace?: string; isolateNamedTool?: boolean },
 ): Provider {
   return {
-    async complete(req) {
+    async generate(req) {
+      if (namespace && req.max !== undefined)
+        throw new TypeError("ChatGPT plans set their own output limit, so leave out max")
       const body: Record<string, unknown> = {
         model: req.model,
         input: req.messages.flatMap(encode),
         stream: true,
         store: false,
       }
-      // Namespaced plan requests keep their provider-managed output budget.
-      if (!namespace && req.maxOutput !== undefined) body.max_output_tokens = req.maxOutput
+      if (req.max !== undefined) body.max_output_tokens = req.max
       if (req.instructions) body.instructions = req.instructions
       if (reasoning) body.include = ["reasoning.encrypted_content"]
       if (req.effort) body.reasoning = { effort: req.effort }
       if (req.tools.length) {
-        const choice = req.toolChoice
+        const choice = req.choice
         let tools = req.tools
         if (choice && typeof choice === "object") {
           body.parallel_tool_calls = false
@@ -51,7 +52,7 @@ export function responsesProvider(
           type: "function",
           name: t.name,
           description: t.description,
-          parameters: t.parameters,
+          parameters: t.schema,
         }))
         body.tools = namespace
           ? [{ type: "namespace", name: namespace, description: "Application tools.", tools: functions }]
@@ -63,7 +64,7 @@ export function responsesProvider(
             type: "json_schema",
             name: "answer",
             schema: req.schema,
-            ...(req.strictSchema ? { strict: true } : {}),
+            ...(req.strict ? { strict: true } : {}),
           },
         }
       return send(
@@ -111,7 +112,7 @@ async function decode(
   events: Stream,
   onText?: (delta: string) => void,
   namespace?: string,
-): Promise<Response> {
+): Promise<Reply> {
   const streamed: any[] = []
   const pending = new Map<number, { item: Record<string, unknown>; args?: string; done?: boolean }>()
   const finished = new Set<number>()

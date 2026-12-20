@@ -2,7 +2,7 @@
 import { ProviderError, type Provider } from "../turn.ts"
 
 /** How long retries may take in total, and how slow a failed attempt may be and still be retried. */
-export type RetryPolicy = { budget: number; slow: number; maxAttempts?: number }
+export type RetryPolicy = { budget: number; slow: number; attempts?: number }
 
 const defaultPolicy: RetryPolicy = { budget: 60_000, slow: 20_000 }
 
@@ -13,7 +13,7 @@ export function withRetries(
   options: Partial<RetryPolicy> = {},
 ): Provider {
   const policy = { ...defaultPolicy, ...options }
-  const attempts = policy.maxAttempts ?? 4
+  const attempts = policy.attempts ?? 4
   if (
     !Number.isSafeInteger(attempts) ||
     attempts < 1 ||
@@ -21,7 +21,7 @@ export function withRetries(
   )
     throw new RangeError("invalid retry policy")
   return {
-    async complete(req) {
+    async generate(req) {
       const start = performance.now()
       let delivered = false
       const { onText } = req
@@ -35,7 +35,7 @@ export function withRetries(
         req.signal?.throwIfAborted()
         const began = performance.now()
         try {
-          return await p.complete(input)
+          return await p.generate(input)
         } catch (err) {
           if (
             attempt >= attempts ||
@@ -47,14 +47,14 @@ export function withRetries(
             throw err
           // Spread out our own backoff so clients that failed together don't return together.
           const backoff = Math.min(2 ** (attempt - 1) * 1000, 30_000) * (0.5 + Math.random() / 2)
-          const wait = err.retryAfter !== undefined ? err.retryAfter * 1000 : backoff
+          const wait = err.wait ?? backoff
           if (
             performance.now() - began > policy.slow ||
             performance.now() - start + wait > policy.budget ||
             wait > 2_147_483_647
           )
             throw err
-          req.onRetry?.({ attempt, delayMs: wait, status: err.status, code: err.code })
+          req.onRetry?.({ attempt, wait, status: err.status, code: err.code })
           onRetry?.(attempt, err)
           await sleep(wait, req.signal)
           if (performance.now() - start > policy.budget) throw err

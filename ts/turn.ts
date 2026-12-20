@@ -14,12 +14,12 @@ export type Native = { protocol: Protocol; items: unknown[] }
 export type Protocol = "responses" | "chat" | "anthropic"
 
 /** A function the model may call, with a JSON Schema for its arguments. */
-export type ToolSpec = { name: string; description: string; parameters: object }
+export type ToolSpec = { name: string; description: string; schema: object }
 
-export type ToolChoice = "auto" | "required" | "none" | { name: string }
+export type Choice = "auto" | "required" | "none" | { name: string }
 
 /** Token counts. `cached` is the part of `input` served from the provider's cache. */
-export type Usage = { input: number; output: number; cached: number; cacheWrite?: number }
+export type Usage = { input: number; output: number; cached: number; written?: number }
 
 export type Outcome = "text" | "tools" | "refused" | "paused" | "truncated"
 
@@ -27,42 +27,46 @@ export type Outcome = "text" | "tools" | "refused" | "paused" | "truncated"
 export type Limits = { request: number; response: number; event: number; error: number }
 
 /** Counts exclude HTTP headers. No credentials, prompts or response text are included. */
-export type Diagnostics = {
+export type Stats = {
   /** Absent when the attempt fails before producing a valid response. */
   outcome?: Outcome
   requests: number
-  requestBytes: number
-  responseBytes: number
-  elapsedMs: number
-  firstTextMs?: number
+  sent: number
+  received: number
+  /** Milliseconds for the whole turn. */
+  elapsed: number
+  /** Milliseconds until the first text. */
+  first?: number
   /** Reported output tokens per second including connection time. */
-  tokensPerSecond?: number
+  speed?: number
   requestId?: string
 }
 
 export type RetryEvent = {
   /** Number of the failed attempt, starting at one. */
   attempt: number
-  delayMs: number
+  /** Milliseconds until the next attempt. */
+  wait: number
   status: number
   code: string
 }
 
+/** What a protocol client sends. A connected client fills in the model and takes a `Turn`. */
 export type Request = {
   model: string
   instructions: string
   messages: Message[]
   tools: ToolSpec[]
-  toolChoice?: ToolChoice
+  choice?: Choice
   effort?: string
-  /** Request a schema. Use structured() to validate the final answer locally. */
+  /** Request a schema. Use parse() to validate the final answer locally. */
   schema?: object
   /** Require native schema support when supplying a schema. */
-  strictSchema?: boolean
+  strict?: boolean
   onRetry?: (event: RetryEvent) => void
-  onDiagnostics?: (stats: Diagnostics) => void
-  /** Requested output tokens, including thinking. Namespaced Responses omits this field. */
-  maxOutput?: number
+  onStats?: (stats: Stats) => void
+  /** Most tokens to generate, including thinking. ChatGPT plans set their own and reject this. */
+  max?: number
   /** A stable id for the conversation, which gateways use to route and cache. */
   session?: string
   /** Receives text as it arrives. Only the completed response supplies tool calls. */
@@ -70,24 +74,37 @@ export type Request = {
   signal?: AbortSignal
 }
 
-export type Turn = Omit<Request, "instructions" | "model" | "tools"> &
+/** One turn for a connected client. Read live text with `stream`. */
+export type Turn = Omit<Request, "instructions" | "model" | "tools" | "onText"> &
   Partial<Pick<Request, "instructions" | "tools">>
 
-/** An incomplete turn carries the provider's stop reason. */
-export type Response = {
+/** A validated turn. Only the outcomes `text` and `tools` are complete. */
+export type Reply = {
+  text: string
+  /** Empty unless the outcome is `tools`. */
+  calls: Call[]
+  /** Append this to the conversation. It carries what the provider needs to continue. */
   message: Extract<Message, { role: "assistant" }>
-  usage: Usage
-  /** Built-in clients report these fields. Custom providers can opt in. */
-  usageKnown?: boolean
-  outcome?: Outcome
-  stopReason?: string
+  outcome: Outcome
+  /** The provider's own reason for stopping. */
+  stop?: string
+  /** Absent when the provider didn't report it. */
+  usage?: Usage
   model?: string
   requestId?: string
-  incomplete?: string
 }
 
-/** Completes one model turn. Implementations retry nothing; see `withRetries`. */
-export type Provider = { complete(req: Request): Promise<Response> }
+export function user(text: string): Message {
+  return { role: "user", text }
+}
+
+/** Answer a tool call with its output, or with a description of why it failed. */
+export function answer(call: Pick<Call, "id" | "name">, output: string): Message {
+  return { role: "tool", id: call.id, name: call.name, output }
+}
+
+/** Generates one model turn. Implementations retry nothing; see `withRetries`. */
+export type Provider = { generate(req: Request): Promise<Reply> }
 
 /**
  * Provider or transport failure. Local failures use status 0. The message never quotes the provider,
@@ -98,52 +115,60 @@ export class ProviderError extends Error {
   code: string
   /** The provider's own explanation. Treat it as untrusted and private. */
   detail?: string
-  /** Seconds the provider asked to wait before retrying, from Retry-After. */
-  retryAfter?: number
-  constructor(message: string, status = 0, code = "", retryAfter?: number, detail?: string) {
+  /** Milliseconds the provider asked to wait before retrying, from Retry-After. */
+  wait?: number
+  constructor(
+    message: string,
+    {
+      status = 0,
+      code = "",
+      detail,
+      wait,
+    }: { status?: number; code?: string; detail?: string; wait?: number } = {},
+  ) {
     super(message)
     this.name = "ProviderError"
     this.status = status
     this.code = code
-    this.retryAfter = retryAfter
     this.detail = detail
+    this.wait = wait
   }
 }
 
-/** A finished reply that isn't the JSON answer requested. `response` keeps the reply and its usage. */
+/** A finished reply that isn't the JSON answer requested. `reply` keeps it and its usage. */
 export class AnswerError extends Error {
-  response: Response
-  constructor(message: string, response: Response, cause?: unknown) {
+  reply: Reply
+  constructor(message: string, reply: Reply, cause?: unknown) {
     super(message, { cause })
     this.name = "AnswerError"
-    this.response = response
+    this.reply = reply
   }
 }
 
 /** Snapshot the requested policy before an asynchronous credential lookup or fetch. */
-export function toolPolicy({ toolChoice, tools }: Request) {
-  if (toolChoice === undefined) return
+export function toolPolicy({ choice, tools }: Request) {
+  if (choice === undefined) return
   const offered = new Set(tools.map((tool) => tool.name))
-  const name = typeof toolChoice === "object" && toolChoice ? toolChoice.name : undefined
+  const name = typeof choice === "object" && choice ? choice.name : undefined
   if (offered.size !== tools.length) throw new TypeError("Duplicate tool name")
-  if (toolChoice === "required" && !offered.size) throw new TypeError("Required tool choice needs tools")
+  if (choice === "required" && !offered.size) throw new TypeError("Required tool choice needs tools")
   if (
-    toolChoice !== "required" &&
-    toolChoice !== "auto" &&
-    toolChoice !== "none" &&
+    choice !== "required" &&
+    choice !== "auto" &&
+    choice !== "none" &&
     (typeof name !== "string" || !name.trim() || !offered.has(name))
   )
     throw new TypeError("Invalid tool choice or unknown tool")
-  return (reply: Response) => {
-    if (reply.incomplete) return
-    const calls = reply.message.calls
+  return (reply: Reply) => {
+    const { calls, outcome } = reply
+    if (outcome !== "text" && outcome !== "tools") return
     if (
-      (toolChoice === "required" && !calls.length) ||
-      (toolChoice === "none" && calls.length) ||
+      (choice === "required" && !calls.length) ||
+      (choice === "none" && calls.length) ||
       (name !== undefined && (calls.length !== 1 || calls[0].name !== name)) ||
       calls.some((call) => !offered.has(call.name))
     )
-      throw new ProviderError("provider ignored tool choice", 200, "invalid_turn")
+      throw new ProviderError("provider ignored tool choice", { status: 200, code: "invalid_turn" })
   }
 }
 
@@ -151,11 +176,13 @@ export function toolPolicy({ toolChoice, tools }: Request) {
 export type Key = string | ((renew: boolean) => Promise<string>)
 
 export type Endpoint = {
-  baseURL: string
+  /** API root, such as `https://api.openai.com/v1`. */
+  url: string
   key: Key
-  userAgent?: string
-  firstByteTimeout?: number
-  idleTimeout?: number
+  /** Your application's name and version, sent as the user agent. */
+  app?: string
+  /** Milliseconds to wait for a response to start, and for each later chunk. */
+  timeout?: { first?: number; idle?: number }
   limits?: Partial<Limits>
   /** Optional application transport for budgets or offline tests. */
   fetch?: (url: string, init: RequestInit) => Promise<globalThis.Response>

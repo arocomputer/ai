@@ -39,7 +39,7 @@ use the port your app already knows.
 
 ## What is a turn?
 
-One call to `ai.complete()` asks the model for one response. That's a turn.
+One call to `ai.generate()` asks the model for one reply. That's a turn.
 The tool example takes two turns. In the first, the model asks for the port.
 Your app looks it up and sends the result with the conversation in the
 second call. The model can now answer the user.

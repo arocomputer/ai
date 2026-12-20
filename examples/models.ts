@@ -9,7 +9,7 @@ const matches = listModels(catalog, { provider, tools: true, input: usage.input,
 if (!matches.length) throw new Error("No matching models for " + provider)
 const priced = []
 for (const model of matches) {
-  const cost = estimateCost(model, { usage, usageKnown: true })
+  const cost = estimateCost(model, { usage })
   if (cost !== undefined) priced.push({ id: model.id, cost })
 }
 console.log(provider, "· 1,000 turns · 16k input + 1k output per turn")

@@ -15,26 +15,26 @@ type anthropicClient struct{ endpoint Endpoint }
 // thinking blocks and groups tool results into user turns.
 func Anthropic(endpoint Endpoint) Provider { return anthropicClient{endpoint} }
 
-func (c anthropicClient) Complete(ctx context.Context, req Request) (Response, error) {
+func (c anthropicClient) Generate(ctx context.Context, req Request) (Reply, error) {
 	system := req.Instructions
-	if req.Schema != nil && !req.StrictSchema {
+	if req.Schema != nil && !req.Strict {
 		var schema bytes.Buffer
 		if err := json.Compact(&schema, req.Schema); err != nil {
-			return Response{}, errors.New("ai: invalid answer schema")
+			return Reply{}, errors.New("ai: invalid answer schema")
 		}
 		system += "\n\nThe required schema:\n" + schema.String()
 	}
 	limit := 32000
-	if req.MaxOutput > 0 {
-		limit = req.MaxOutput
+	if req.Max > 0 {
+		limit = req.Max
 	}
 	messages, err := anthropicMessages(req.Messages)
 	if err != nil {
-		return Response{}, err
+		return Reply{}, err
 	}
 	body := obj{"model": req.Model, "max_tokens": limit, "stream": true, "messages": messages}
 	output := obj{}
-	if req.Schema != nil && req.StrictSchema {
+	if req.Schema != nil && req.Strict {
 		output["format"] = obj{"type": "json_schema", "schema": req.Schema}
 	}
 	if req.Effort != "" {
@@ -55,7 +55,7 @@ func (c anthropicClient) Complete(ctx context.Context, req Request) (Response, e
 			delete(tools[i], "type")
 		}
 		body["tools"] = tools
-		choice := req.ToolChoice
+		choice := req.Choice
 		switch {
 		case choice.Name != "":
 			body["tool_choice"] = obj{"type": "tool", "name": choice.Name, "disable_parallel_tool_use": true}
@@ -134,7 +134,7 @@ func anthropicMessages(messages []Message) ([]obj, error) {
 	return turns, nil
 }
 
-func decodeAnthropic(stream *events, onText func(string)) (Response, error) {
+func decodeAnthropic(stream *events, onText func(string)) (Reply, error) {
 	var blocks []obj
 	var fragments []string
 	var initial []any
@@ -152,20 +152,20 @@ func decodeAnthropic(stream *events, onText func(string)) (Response, error) {
 	for {
 		f, ok, err := stream.next()
 		if err != nil {
-			return Response{}, err
+			return Reply{}, err
 		}
 		if !ok {
-			return Response{}, interrupted()
+			return Reply{}, interrupted()
 		}
 		data := f.data
 		kind, _ := at(data, "type").(string)
 		block := strings.HasPrefix(kind, "content_block_")
 		index, okIndex := safeInt(at(data, "index"))
 		if (at(data, "index") != undef || block) && (!okIndex || index < 0 || index > 4095) {
-			return Response{}, &Error{Message: "invalid block index", Status: 200}
+			return Reply{}, &Error{Message: "invalid block index", Status: 200}
 		}
 		if stop != nil && block {
-			return Response{}, invalid("content after stop reason")
+			return Reply{}, invalid("content after stop reason")
 		}
 		switch kind {
 		case "message_start":
@@ -174,12 +174,12 @@ func decodeAnthropic(stream *events, onText func(string)) (Response, error) {
 		case "content_block_start":
 			started, _ := at(data, "content_block").(obj)
 			if kind, _ := at(started, "type").(string); index != int64(len(blocks)) || kind == "" {
-				return Response{}, invalid("invalid block start")
+				return Reply{}, invalid("invalid block start")
 			}
 			if started["type"] == "text" {
 				s, ok := at(started, "text").(string)
 				if !ok {
-					return Response{}, invalid("invalid initial text")
+					return Reply{}, invalid("invalid initial text")
 				}
 				onText(s)
 			}
@@ -187,7 +187,7 @@ func decodeAnthropic(stream *events, onText func(string)) (Response, error) {
 			if sent := member(member(f.raw, "content_block"), "input"); sent != nil {
 				var compact bytes.Buffer
 				if json.Compact(&compact, sent) != nil {
-					return Response{}, invalid("invalid block start")
+					return Reply{}, invalid("invalid block start")
 				}
 				input = compact.String()
 			}
@@ -197,14 +197,14 @@ func decodeAnthropic(stream *events, onText func(string)) (Response, error) {
 			initial = append(initial, input)
 		case "content_block_delta":
 			if !open[index] {
-				return Response{}, invalid("delta outside of open block")
+				return Reply{}, invalid("delta outside of open block")
 			}
 			b, d := blocks[index], at(data, "delta")
 			switch at(d, "type") {
 			case "text_delta":
 				s, ok := at(d, "text").(string)
 				if b["type"] != "text" || !ok {
-					return Response{}, invalid("invalid text delta")
+					return Reply{}, invalid("invalid text delta")
 				}
 				previous, _ := b["text"].(string)
 				b["text"] = previous + s
@@ -212,11 +212,11 @@ func decodeAnthropic(stream *events, onText func(string)) (Response, error) {
 			case "input_json_delta":
 				s, ok := at(d, "partial_json").(string)
 				if b["type"] != "tool_use" || !ok {
-					return Response{}, invalid("invalid tool delta")
+					return Reply{}, invalid("invalid tool delta")
 				}
 				if input := at(b, "input"); input != undef {
 					if fields, ok := input.(obj); !ok || len(fields) > 0 {
-						return Response{}, invalid("conflicting initial and streamed tool input")
+						return Reply{}, invalid("conflicting initial and streamed tool input")
 					}
 				}
 				fragments[index] += s
@@ -228,7 +228,7 @@ func decodeAnthropic(stream *events, onText func(string)) (Response, error) {
 			}
 		case "content_block_stop":
 			if !open[index] {
-				return Response{}, invalid("unexpected block stop")
+				return Reply{}, invalid("unexpected block stop")
 			}
 			delete(open, index)
 			if b := blocks[index]; b["type"] == "tool_use" && fragments[index] != "" {
@@ -236,7 +236,7 @@ func decodeAnthropic(stream *events, onText func(string)) (Response, error) {
 			}
 		case "message_delta":
 			if stop != nil {
-				return Response{}, invalid("unexpected message after stop reason")
+				return Reply{}, invalid("unexpected message after stop reason")
 			}
 			if reason := at(at(data, "delta"), "stop_reason"); truthy(reason) {
 				stop = reason
@@ -244,14 +244,14 @@ func decodeAnthropic(stream *events, onText func(string)) (Response, error) {
 			assign(at(data, "usage"))
 		case "error":
 			failure := at(data, "error")
-			return Response{}, streamError(at(failure, "message"), "the provider reported an error", at(failure, "type"))
+			return Reply{}, streamError(at(failure, "message"), "the provider reported an error", at(failure, "type"))
 		case "message_stop":
 			if len(open) > 0 {
-				return Response{}, invalid("unfinished content block")
+				return Reply{}, invalid("unfinished content block")
 			}
 			reason, _ := stop.(string)
 			if !slices.Contains([]string{"end_turn", "tool_use", "stop_sequence", "max_tokens", "refusal", "pause_turn", "model_context_window_exceeded"}, reason) {
-				return Response{}, invalid("missing or unknown Messages stop reason")
+				return Reply{}, invalid("missing or unknown Messages stop reason")
 			}
 			var text strings.Builder
 			var calls []looseCall
@@ -269,12 +269,12 @@ func decodeAnthropic(stream *events, onText func(string)) (Response, error) {
 					calls = append(calls, looseCall{at(b, "id"), at(b, "name"), arguments})
 				}
 				if native.Items[i], err = encode(b); err != nil {
-					return Response{}, err
+					return Reply{}, err
 				}
 			}
 			finished := reason == "end_turn" || reason == "stop_sequence"
 			if reason == "tool_use" && len(calls) == 0 || finished && len(calls) > 0 {
-				return Response{}, invalid("inconsistent Messages stop reason")
+				return Reply{}, invalid("inconsistent Messages stop reason")
 			}
 			incomplete := reason
 			switch {
@@ -293,7 +293,7 @@ func decodeAnthropic(stream *events, onText func(string)) (Response, error) {
 				input:      at(usage, "input_tokens"),
 				output:     at(usage, "output_tokens"),
 				cached:     at(usage, "cache_read_input_tokens"),
-				cacheWrite: at(usage, "cache_creation_input_tokens"),
+				written:    at(usage, "cache_creation_input_tokens"),
 			})
 		}
 	}

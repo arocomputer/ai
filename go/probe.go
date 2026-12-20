@@ -43,7 +43,7 @@ type ProbeResult struct {
 	HTTPStatus int
 	Turns      int
 	Elapsed    time.Duration
-	FirstText  time.Duration // Zero when no text arrived.
+	First      time.Duration // Zero when no text arrived.
 	// UsageKnown is true when every turn reported the token counts summed here.
 	UsageKnown                bool
 	InputTokens, OutputTokens int64
@@ -69,24 +69,24 @@ func integerField(key string) json.RawMessage {
 	return json.RawMessage(`{"type":"object","properties":{"` + key + `":{"type":"integer"}},"required":["` + key + `"],"additionalProperties":false}`)
 }
 
-type completer func(Turn) (Response, error)
+type generator func(Turn, func(string)) (Reply, error)
 
 // probeTools checks a tool choice without executing any proposed call or
 // sending application data. It returns the failure reason, or "".
-func probeTools(check ProbeCheck, complete completer, revision int) (string, error) {
+func probeTools(check ProbeCheck, generate generator, revision int) (string, error) {
 	actions := []Tool{
-		{Name: "read_size", Description: "Get the build size in bytes.", Parameters: integerField("revision")},
-		{Name: "read_port", Description: "Get the preview port number.", Parameters: integerField("revision")},
+		{Name: "read_size", Description: "Get the build size in bytes.", Schema: integerField("revision")},
+		{Name: "read_port", Description: "Get the preview port number.", Schema: integerField("revision")},
 	}
 	messages := []Message{{Role: "user", Text: fmt.Sprintf("Look up the preview port for revision %d. Use the matching tool exactly once. If a revision is stale, retry with the replacement. After success reply only with the port number.", revision)}}
-	reply, err := complete(Turn{Messages: messages, Tools: actions, ToolChoice: Required})
+	reply, err := generate(Turn{Messages: messages, Tools: actions, Choice: Required}, nil)
 	if err != nil {
 		return "", err
 	}
-	if reply.Incomplete != "" {
+	if !reply.complete() {
 		return "incomplete", nil
 	}
-	calls := reply.Message.Calls
+	calls := reply.Calls
 	if reply.Outcome != OutcomeTools || len(calls) != 1 || calls[0].Name != "read_port" || !matches(calls[0].Arguments, "revision", revision) {
 		return "call", nil
 	}
@@ -103,31 +103,31 @@ func probeTools(check ProbeCheck, complete completer, revision int) (string, err
 		output = fmt.Sprintf("Error: stale revision. Retry with revision %d.", answer)
 		choice = Required
 	}
-	messages = append(messages, reply.Message, Message{Role: "tool", ID: call.ID, Name: call.Name, Output: output})
-	next, err := complete(Turn{Messages: messages, Tools: actions, ToolChoice: choice})
+	messages = append(messages, reply.Message, Answer(call, output))
+	next, err := generate(Turn{Messages: messages, Tools: actions, Choice: choice}, nil)
 	if err != nil {
 		return "", err
 	}
-	if next.Incomplete != "" {
+	if !next.complete() {
 		return "incomplete", nil
 	}
 	if !retry {
-		if next.Outcome == OutcomeText && trim(next.Message.Text) == strconv.Itoa(answer) {
+		if next.Outcome == OutcomeText && trim(next.Text) == strconv.Itoa(answer) {
 			return "", nil
 		}
 		return "text", nil
 	}
-	corrected := next.Message.Calls
+	corrected := next.Calls
 	if next.Outcome != OutcomeTools || len(corrected) != 1 || corrected[0].Name != call.Name || !matches(corrected[0].Arguments, "revision", answer) {
 		return "call", nil
 	}
 	return "", nil
 }
 
-func exercise(check ProbeCheck, complete completer, padding int) (string, error) {
+func exercise(check ProbeCheck, generate generator, padding int) (string, error) {
 	value := marker()
 	if check == ProbeTools || check == ProbeMultiTurn || check == ProbeRecovery {
-		return probeTools(check, complete, value)
+		return probeTools(check, generate, value)
 	}
 	turn := Turn{Messages: []Message{{Role: "user", Text: fmt.Sprintf("Reply with only this number: %d", value)}}}
 	switch check {
@@ -136,32 +136,32 @@ func exercise(check ProbeCheck, complete completer, padding int) (string, error)
 		turn.Messages[0].Text = fmt.Sprintf("%d and %d", value, value+1)
 	case ProbeStructured:
 		turn.Messages[0].Text = fmt.Sprintf(`Return a JSON object containing only the integer revision %d under the key "revision".`, value)
-		turn.Schema, turn.StrictSchema = integerField("revision"), true
+		turn.Schema, turn.Strict = integerField("revision"), true
 	case ProbeContext:
 		turn.Messages[0].Text = fmt.Sprintf("The reference number is %d.\n%s\nReturn just the reference number from the start.", value, strings.Repeat("padding ", padding))
 	}
 	var deltas strings.Builder
-	turn.OnText = func(delta string) { deltas.WriteString(delta) }
-	reply, err := complete(turn)
+	reply, err := generate(turn, func(delta string) { deltas.WriteString(delta) })
 	switch {
 	case err != nil:
 		return "", err
-	case reply.Outcome != OutcomeText || reply.Incomplete != "":
+	case reply.Outcome != OutcomeText:
 		return "incomplete", nil
-	case check == ProbeStreaming && (deltas.Len() == 0 || deltas.String() != reply.Message.Text):
+	case check == ProbeStreaming && (deltas.Len() == 0 || deltas.String() != reply.Text):
 		return "stream", nil
 	case turn.Schema != nil:
-		if !matches(reply.Message.Text, "revision", value) {
+		if !matches(reply.Text, "revision", value) {
 			return "json", nil
 		}
-	case trim(reply.Message.Text) != strconv.Itoa(value):
+	case trim(reply.Text) != strconv.Itoa(value):
 		return "text", nil
 	}
 	return "", nil
 }
 
 // Probe exercises the selected behaviors against the connected model with
-// synthetic turns of at most 256 output tokens. Results describe this run
+// synthetic turns of at most 256 output tokens, except on ChatGPT plans, which
+// set their own limit. Results describe this run
 // only. It returns an error for invalid options or a cancelled context; a
 // failed check is a result, not an error.
 func (c *Client) Probe(ctx context.Context, options ProbeOptions) (map[ProbeCheck]ProbeResult, error) {
@@ -190,24 +190,26 @@ func (c *Client) Probe(ctx context.Context, options ProbeOptions) (map[ProbeChec
 		}
 		start := time.Now()
 		result := ProbeResult{Status: "pass", UsageKnown: true}
-		reason, err := exercise(check, func(turn Turn) (Response, error) {
+		reason, err := exercise(check, func(turn Turn, onText func(string)) (Reply, error) {
 			if err := ctx.Err(); err != nil {
-				return Response{}, err
+				return Reply{}, err
 			}
 			result.Turns++
-			onText := turn.OnText
-			turn.Session, turn.MaxOutput = options.Session, 256
-			turn.OnText = func(delta string) {
-				if result.FirstText == 0 {
-					result.FirstText = max(time.Since(start), 1)
+			turn.Session = options.Session
+			if !c.plan {
+				turn.Max = 256
+			}
+			reply, err := c.run(ctx, turn, func(delta string) {
+				if result.First == 0 {
+					result.First = max(time.Since(start), 1)
 				}
 				if onText != nil {
 					onText(delta)
 				}
-			}
-			reply, err := c.Complete(ctx, turn)
-			if err == nil {
-				result.UsageKnown = result.UsageKnown && reply.UsageKnown
+			})
+			if err == nil && reply.Usage == nil {
+				result.UsageKnown = false
+			} else if err == nil {
 				result.InputTokens += reply.Usage.Input
 				result.OutputTokens += reply.Usage.Output
 			}

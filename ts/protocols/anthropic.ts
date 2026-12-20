@@ -8,21 +8,21 @@ import {
   type Endpoint,
   type Message,
   type Provider,
-  type Response,
+  type Reply,
 } from "../turn.ts"
 
 export function anthropic(endpoint: Endpoint): Provider {
   return {
-    async complete(req) {
+    async generate(req) {
       let system = req.instructions
-      if (req.schema && !req.strictSchema) system += `\n\nThe required schema:\n${JSON.stringify(req.schema)}`
+      if (req.schema && !req.strict) system += `\n\nThe required schema:\n${JSON.stringify(req.schema)}`
       const body: Record<string, unknown> = {
         model: req.model,
-        max_tokens: req.maxOutput ?? 32000,
+        max_tokens: req.max ?? 32000,
         stream: true,
         messages: encode(req.messages),
       }
-      const format = req.schema && req.strictSchema && { type: "json_schema", schema: req.schema }
+      const format = req.schema && req.strict && { type: "json_schema", schema: req.schema }
       if (format || req.effort)
         body.output_config = { ...(format ? { format } : {}), ...(req.effort ? { effort: req.effort } : {}) }
       if (system) body.system = [{ type: "text", text: system, cache_control: { type: "ephemeral" } }]
@@ -32,9 +32,9 @@ export function anthropic(endpoint: Endpoint): Provider {
         body.tools = req.tools.map((t) => ({
           name: t.name,
           description: t.description,
-          input_schema: t.parameters,
+          input_schema: t.schema,
         }))
-      const choice = req.toolChoice
+      const choice = req.choice
       if (choice && req.tools.length)
         body.tool_choice =
           typeof choice === "object"
@@ -85,7 +85,7 @@ function parse(args: string): unknown {
   }
 }
 
-async function decode(events: Stream, onText?: (delta: string) => void): Promise<Response> {
+async function decode(events: Stream, onText?: (delta: string) => void): Promise<Reply> {
   const blocks: any[] = []
   const json: string[] = []
   const open = new Set<number>()
@@ -98,7 +98,7 @@ async function decode(events: Stream, onText?: (delta: string) => void): Promise
         (typeof data.type === "string" && data.type.startsWith("content_block_"))) &&
       (!Number.isSafeInteger(data.index) || data.index < 0 || data.index > 4095)
     )
-      throw new ProviderError("invalid block index", 200)
+      throw new ProviderError("invalid block index", { status: 200 })
     if (stop && typeof data.type === "string" && data.type.startsWith("content_block_"))
       invalid("content after stop reason")
     switch (data.type) {
@@ -192,7 +192,7 @@ async function decode(events: Stream, onText?: (delta: string) => void): Promise
           input: usage.input_tokens,
           output: usage.output_tokens,
           cached: usage.cache_read_input_tokens,
-          cacheWrite: usage.cache_creation_input_tokens ?? 0,
+          written: usage.cache_creation_input_tokens ?? 0,
         })
       }
     }

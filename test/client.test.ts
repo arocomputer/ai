@@ -1,9 +1,9 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { connect, type Diagnostics, type RetryEvent } from "../ts/index.ts"
-import { stream } from "./stream.ts"
+import { connect, type Stats, type RetryEvent } from "../ts/index.ts"
+import { read, stream } from "./stream.ts"
 
-const settings = { provider: "openai" as const, model: "fixture", apiKey: "fixture" }
+const settings = { key: "fixture" }
 const turn = { messages: [{ role: "user" as const, text: "hello" }] }
 const delta = { type: "response.output_text.delta", delta: "Hello" }
 const final = {
@@ -17,9 +17,9 @@ const final = {
 
 test("connected retries report waits and produce one final streamed turn", async () => {
   const retries: RetryEvent[] = []
-  const stats: Diagnostics[] = []
+  const stats: Stats[] = []
   let n = 0
-  const client = connect({
+  const client = connect("openai/fixture", {
     ...settings,
     retries: 1,
     fetch: async () =>
@@ -31,36 +31,37 @@ test("connected retries report waits and produce one final streamed turn", async
   for await (const e of client.stream({
     ...turn,
     onRetry: (e) => retries.push(e),
-    onDiagnostics: (d) => stats.push(d),
+    onStats: (d) => stats.push(d),
   }))
     events.push(e)
-  assert.deepEqual(retries, [{ attempt: 1, delayMs: 0, status: 429, code: "busy" }])
+  assert.deepEqual(retries, [{ attempt: 1, wait: 0, status: 429, code: "busy" }])
   assert.equal(stats.length, 2)
-  assert.equal(stats[0].tokensPerSecond, undefined)
-  assert.ok(stats[1].tokensPerSecond! > 0)
+  assert.equal(stats[0].speed, undefined)
+  assert.ok(stats[1].speed! > 0)
   assert.deepEqual(
     events.map((e) => e.type),
     ["text", "done"],
   )
   assert.deepEqual(events[0], { type: "text", text: "Hello" })
-  assert.ok(events[1].type === "done" && events[1].response.message.text === "Hello")
+  assert.ok(events[1].type === "done" && events[1].reply.text === "Hello")
 })
 
 test("setup mistakes fail in connect and say how to fix them", () => {
   const unset = undefined as unknown as string
-  assert.throws(() => connect({ ...settings, apiKey: unset }), /Set apiKey for openai/)
-  assert.throws(() => connect({ ...settings, provider: "opena" as "openai" }), /"opena"\. Use openai, chatgpt/)
+  assert.throws(() => connect("openai/fixture", { ...settings, key: unset }), /Set key for openai/)
+  assert.throws(() => connect(`openai/${undefined}`, settings), /Name a provider and model/)
+  assert.throws(() => connect("opena/fixture" as "openai/fixture", { ...settings }), /"opena"\. Use openai, chatgpt/)
 })
 
 test("backoff without Retry-After stays between half and all of the planned wait", async () => {
   const stop = new AbortController()
   let wait = 0
-  const client = connect({ ...settings, retries: 1, fetch: async () => new Response("", { status: 503 }) })
-  const pending = client.complete({
+  const client = connect("openai/fixture", { ...settings, retries: 1, fetch: async () => new Response("", { status: 503 }) })
+  const pending = client.generate({
     ...turn,
     signal: stop.signal,
-    onRetry: ({ delayMs }) => {
-      wait = delayMs
+    onRetry: (event) => {
+      wait = event.wait
       stop.abort()
     },
   })
@@ -70,7 +71,7 @@ test("backoff without Retry-After stays between half and all of the planned wait
 
 test("a streamed prefix is delivered once, even when the connection is interrupted", async () => {
   let calls = 0
-  const client = connect({
+  const client = connect("openai/fixture", {
     ...settings,
     retries: 2,
     fetch: async () => {
@@ -86,7 +87,7 @@ test("a streamed prefix is delivered once, even when the connection is interrupt
 
 test("breaking iteration cancels a pending body read", async () => {
   let cancelled = false
-  const client = connect({
+  const client = connect("openai/fixture", {
     ...settings,
     fetch: async () =>
       new Response(
@@ -108,15 +109,15 @@ test("breaking iteration cancels a pending body read", async () => {
 })
 
 test("the overall deadline bounds retry waits and credential lookup", async () => {
-  const stuck = connect({
+  const stuck = connect("openai/fixture", {
     ...settings,
     timeout: 35,
-    apiKey: async () => new Promise<string>(() => {}),
+    key: async () => new Promise<string>(() => {}),
     fetch: async () => assert.fail(),
   })
-  await assert.rejects(stuck.complete(turn), { name: "TimeoutError" })
+  await assert.rejects(stuck.generate(turn), { name: "TimeoutError" })
   let calls = 0
-  const client = connect({
+  const client = connect("openai/fixture", {
     ...settings,
     timeout: 35,
     retries: 1,
@@ -125,26 +126,25 @@ test("the overall deadline bounds retry waits and credential lookup", async () =
       return new Response("", { status: 503 })
     },
   })
-  await assert.rejects(client.complete(turn), { name: "TimeoutError" })
+  await assert.rejects(client.generate(turn), { name: "TimeoutError" })
   assert.equal(calls, 1)
 })
 
 test("first byte covers pending headers and empty chunks, idle starts on data", async () => {
-  const pending = connect({
+  const pending = connect("openai/fixture", {
     ...settings,
-    firstByteTimeout: 30,
+    timeout: { first: 30 },
     fetch: async () => new Promise<Response>(() => {}),
   })
-  await assert.rejects(pending.complete(turn), { code: "first_byte_timeout" })
+  await assert.rejects(pending.generate(turn), { code: "first_byte_timeout" })
   for (const [data, code] of [
     ["", "first_byte_timeout"],
     [": ping\n\n", "idle_timeout"],
   ]) {
     let cancelled = false
-    const client = connect({
+    const client = connect("openai/fixture", {
       ...settings,
-      firstByteTimeout: 40,
-      idleTimeout: 30,
+      timeout: { first: 40, idle: 30 },
       fetch: async () =>
         new Response(
           new ReadableStream({
@@ -157,7 +157,7 @@ test("first byte covers pending headers and empty chunks, idle starts on data", 
           }),
         ),
     })
-    await assert.rejects(client.complete(turn), { code })
+    await assert.rejects(client.generate(turn), { code })
     assert.ok(cancelled)
   }
 })
@@ -165,10 +165,10 @@ test("first byte covers pending headers and empty chunks, idle starts on data", 
 test("all protocols classify premature EOF as transient and malformed frames as permanent", async () => {
   for (const protocol of ["chat", "responses", "anthropic"] as const) {
     const controller = new AbortController()
-    const client = connect({ ...settings, protocol, retries: 1, fetch: async () => new Response("") })
+    const client = connect("openai/fixture", { ...settings, protocol, retries: 1, fetch: async () => new Response("") })
     let retry: RetryEvent | undefined
     await assert.rejects(
-      client.complete({
+      client.generate({
         ...turn,
         signal: controller.signal,
         onRetry(e) {
@@ -180,7 +180,7 @@ test("all protocols classify premature EOF as transient and malformed frames as 
     )
     assert.equal(retry?.code, "stream_interrupted")
     let calls = 0
-    const bad = connect({
+    const bad = connect("openai/fixture", {
       ...settings,
       protocol,
       retries: 1,
@@ -189,7 +189,7 @@ test("all protocols classify premature EOF as transient and malformed frames as 
         return new Response("data: [bad]\n\n")
       },
     })
-    await assert.rejects(bad.complete(turn), { name: "ProviderError" })
+    await assert.rejects(bad.generate(turn), { name: "ProviderError" })
     assert.equal(calls, 1)
   }
 })
@@ -197,7 +197,7 @@ test("all protocols classify premature EOF as transient and malformed frames as 
 test("cancelling a paused iterator hides any buffered tool result", async () => {
   const stop = new AbortController()
   const read = Promise.withResolvers<void>()
-  const ai = connect({
+  const ai = connect("openai/fixture", {
     ...settings,
     fetch: async () =>
       stream(delta, {
@@ -208,7 +208,7 @@ test("cancelling a paused iterator hides any buffered tool result", async () => 
         },
       }),
   })
-  const events = ai.stream({ ...turn, signal: stop.signal, onDiagnostics: () => read.resolve() })
+  const events = ai.stream({ ...turn, signal: stop.signal, onStats: () => read.resolve() })
   assert.equal((await events.next()).value?.type, "text")
   await read.promise
   stop.abort()
@@ -220,14 +220,14 @@ test("a late response from a transport ignoring cancellation releases the unread
   const sent = Promise.withResolvers<void>()
   const stop = new AbortController()
   let cancelled = false
-  const ai = connect({
+  const ai = connect("openai/fixture", {
     ...settings,
     fetch() {
       sent.resolve()
       return headers.promise
     },
   })
-  const result = ai.complete({ ...turn, signal: stop.signal })
+  const result = ai.generate({ ...turn, signal: stop.signal })
   await sent.promise
   stop.abort()
   await assert.rejects(result, { name: "AbortError" })
@@ -245,9 +245,8 @@ test("a late response from a transport ignoring cancellation releases the unread
 })
 
 test("Messages streams initial block text before subsequent deltas", async () => {
-  const ai = connect({
+  const ai = connect("anthropic/fixture", {
     ...settings,
-    provider: "anthropic",
     fetch: async () =>
       stream(
         { type: "content_block_start", index: 0, content_block: { type: "text", text: "Hello" } },
@@ -257,8 +256,7 @@ test("Messages streams initial block text before subsequent deltas", async () =>
         { type: "message_stop" },
       ),
   })
-  let text = ""
-  const reply = await ai.complete({ ...turn, onText: (s) => (text += s) })
+  const { text, reply } = await read(ai, turn)
   assert.equal(text, "Hello world")
-  assert.equal(reply.message.text, text)
+  assert.equal(reply.text, text)
 })

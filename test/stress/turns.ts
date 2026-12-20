@@ -16,14 +16,10 @@ const server = await listen((req, res) => {
   res.setHeader("content-type", "text/event-stream")
   res.end(body)
 })
-const ai = connect({
-  provider: "custom",
-  baseURL: server.baseURL,
-  model: "fixture",
-  apiKey: "",
-  timeout: 5000,
-  firstByteTimeout: 2000,
-  idleTimeout: 2000,
+const ai = connect("custom/fixture", {
+  url: server.url,
+  key: "",
+  timeout: { total: 5000, first: 2000, idle: 2000 },
 })
 
 async function run(n: number) {
@@ -31,8 +27,8 @@ async function run(n: number) {
   for (let i = 0; i < n; i++) {
     if (i % 100 === 0) messages = []
     messages.push({ role: "user", text: "turn " + i })
-    const result = await ai.complete({ messages })
-    assert.equal(result.message.text, "hello world")
+    const result = await ai.generate({ messages })
+    assert.equal(result.text, "hello world")
     messages.push(result.message)
   }
 }

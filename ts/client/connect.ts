@@ -4,54 +4,72 @@ import { responsesProvider } from "../protocols/responses.ts"
 import { goKey } from "../providers/opencode.ts"
 import { destination, endpoints, needsKey, type ProviderName } from "../providers/endpoints.ts"
 import { deadline, duration } from "../transport/deadline.ts"
-import { AnswerError, type Endpoint, type Protocol, type Provider, type Response, type Turn } from "../turn.ts"
+import {
+  AnswerError,
+  type Endpoint,
+  type Protocol,
+  type Provider,
+  type Reply,
+  type Request,
+  type Turn,
+} from "../turn.ts"
 import { parseUnique } from "./parse.ts"
 import { probe, type ProbeOptions } from "./probe.ts"
 import { withRetries } from "./retry.ts"
 import { streamTurn } from "./stream.ts"
 
-/** Bind a model and an explicit credential. Custom providers need a trusted base URL. */
-export type Connection = {
-  provider: ProviderName
-  model: string
-  apiKey: Endpoint["key"]
-  baseURL?: string
+/** How to reach a provider. `key` is explicit, and a custom provider also needs a trusted `url`. */
+export type Options = {
+  /** Use "" only for your own server without authentication. */
+  key: Endpoint["key"]
+  url?: string
   protocol?: Protocol
+  /** Names your application's tools on a ChatGPT plan. Responses only. */
   namespace?: string
   limits?: Endpoint["limits"]
   fetch?: Endpoint["fetch"]
-  userAgent?: string
+  app?: string
+  /** Extra attempts after a transient failure. Defaults to none. */
   retries?: number
-  timeout?: number
-  firstByteTimeout?: number
-  idleTimeout?: number
+  /** Milliseconds for the whole turn with its retries, or separate limits for each phase. */
+  timeout?: number | { total?: number; first?: number; idle?: number }
 }
 
-/** Construct a stateless client. Pass the messages to include on every turn. */
-export function connect(settings: Connection) {
-  const { provider, model, apiKey, namespace } = settings
-  if (!model.trim()) throw new Error("A model is required")
+export type Client = ReturnType<typeof connect>
+
+/**
+ * Construct a stateless client for one model, such as `connect("openai/gpt-5", { key })`.
+ * Everything after the first slash is the model ID. Pass the messages to include on every turn.
+ */
+export function connect(id: `${ProviderName}/${string}`, options: Options) {
+  const slash = id.indexOf("/")
+  const provider = id.slice(0, slash) as ProviderName
+  const model = id.slice(slash + 1)
+  // An unset variable in a template literal arrives as the text "undefined".
+  if (slash < 1 || !model.trim() || model === "undefined")
+    throw new Error(`Name a provider and model, such as "openai/gpt-5"`)
+  const { namespace, app, retries = 0 } = options
   if (provider === "chatgpt" && !namespace?.trim())
     throw new Error("ChatGPT requires the public Responses endpoint and an application namespace")
-  const { baseURL, protocol } = destination(provider, settings.baseURL, settings.protocol)
-  if (typeof apiKey !== "string" && typeof apiKey !== "function")
-    throw new TypeError(`Set apiKey for ${provider}. Use "" only for a server without authentication`)
-  const key = provider === "opencode-go" ? goKey(apiKey) : apiKey
-  if (typeof key === "string" && !key.trim() && needsKey(provider, baseURL))
-    throw new Error(`Set apiKey for ${provider}. Its public endpoint rejects anonymous requests`)
-  const { retries = 0, userAgent } = settings
-  const timeout = duration(settings.timeout)
+  const { baseURL: url, protocol } = destination(provider, options.url, options.protocol)
+  if (namespace && protocol !== "responses") throw new TypeError("Only Responses accepts a namespace")
+  if (typeof options.key !== "string" && typeof options.key !== "function")
+    throw new TypeError(`Set key for ${provider}. Use "" only for a server without authentication`)
+  const key = provider === "opencode-go" ? goKey(options.key) : options.key
+  if (typeof key === "string" && !key.trim() && needsKey(provider, url))
+    throw new Error(`Set key for ${provider}. Its public endpoint rejects anonymous requests`)
+  const timeout = typeof options.timeout === "object" ? options.timeout : { total: options.timeout }
+  const total = duration(timeout.total)
   if (!Number.isSafeInteger(retries) || retries < 0) throw new RangeError("Invalid retry count")
-  if (provider === "opencode-go" && !userAgent?.trim())
-    throw new Error("OpenCode Go requires your application's userAgent")
-  const endpoint = {
-    baseURL,
+  if (provider === "opencode-go" && !app?.trim())
+    throw new Error("OpenCode Go requires your application's name in app")
+  const endpoint: Endpoint = {
+    url,
     key,
-    fetch: settings.fetch,
-    limits: settings.limits,
-    userAgent,
-    firstByteTimeout: duration(settings.firstByteTimeout),
-    idleTimeout: duration(settings.idleTimeout),
+    app,
+    fetch: options.fetch,
+    limits: options.limits,
+    timeout: { first: duration(timeout.first), idle: duration(timeout.idle) },
   }
   const client: Provider =
     protocol === "anthropic"
@@ -59,60 +77,64 @@ export function connect(settings: Connection) {
       : protocol === "chat"
         ? chat(endpoint)
         : responsesProvider(endpoint, {
-            reasoning: baseURL === endpoints.openai,
+            reasoning: url === endpoints.openai,
             namespace,
             isolateNamedTool: provider === "llama.cpp",
           })
-  const runner = retries ? withRetries(client, undefined, { maxAttempts: retries + 1 }) : client
-  async function complete(input: Turn): Promise<Response> {
+  const runner = retries ? withRetries(client, undefined, { attempts: retries + 1 }) : client
+  async function run(input: Turn & Pick<Request, "onText">): Promise<Reply> {
     if (provider === "opencode-go" && !input.session?.trim())
       throw new Error("OpenCode Go requires a stable session ID per conversation")
     const request = { instructions: "", tools: [], ...input, model }
-    if (!timeout) return runner.complete(request)
+    if (!total) return runner.generate(request)
     const clock = deadline(input.signal)
-    clock.start(timeout)
+    clock.start(total)
     try {
-      return await runner.complete({ ...request, signal: clock.signal })
+      return await runner.generate({ ...request, signal: clock.signal })
     } finally {
       clock.clear()
     }
   }
 
   return {
-    complete,
-    probe: (options: ProbeOptions) => probe(complete, options),
-    stream: (input: Omit<Turn, "onText">) => streamTurn(complete, input),
-    /** Parse and validate one final JSON answer. The caller's parser must throw on invalid values. An AnswerError keeps the rejected reply. */
-    async structured<T>(
-      input: Omit<Turn, "schema" | "tools" | "toolChoice" | "strictSchema"> & {
+    /** Wait for one validated turn. */
+    generate: (input: Turn): Promise<Reply> => run(input),
+    /** Read text as it arrives, then the validated turn. */
+    stream: (input: Turn) => streamTurn(run, input),
+    probe: (options: ProbeOptions) => probe(run, options, namespace ? undefined : 256),
+    /**
+     * Ask for one JSON answer and validate it. The caller's parser must throw on invalid values.
+     * An AnswerError keeps the rejected reply.
+     */
+    async parse<T>(
+      input: Omit<Turn, "schema" | "tools" | "choice" | "strict"> & {
         schema: object
         mode?: "native" | "prompt"
         parse: (value: unknown) => T
       },
-    ) {
+    ): Promise<{ value: T; reply: Reply }> {
       const { schema, parse, mode = "native", ...rest } = input
-      const response = await complete(
+      const reply = await run(
         mode === "native"
-          ? { ...rest, tools: [], schema, strictSchema: true }
+          ? { ...rest, schema, strict: true }
           : {
               ...rest,
-              tools: [],
               instructions:
                 (rest.instructions ?? "") + "\nReturn only JSON matching " + JSON.stringify(schema),
             },
       )
-      if (response.outcome !== "text" || response.incomplete || response.message.calls.length)
-        throw new AnswerError("Expected a complete JSON answer, received " + response.outcome, response)
+      if (reply.outcome !== "text")
+        throw new AnswerError("Expected a complete JSON answer, received " + reply.outcome, reply)
       let value: unknown
       try {
-        value = parseUnique(response.message.text)
+        value = parseUnique(reply.text)
       } catch {
-        throw new AnswerError("Invalid JSON answer", response)
+        throw new AnswerError("Invalid JSON answer", reply)
       }
       try {
-        return { value: parse(value), response }
+        return { value: parse(value), reply }
       } catch (error) {
-        throw new AnswerError(error instanceof Error ? error.message : "Rejected answer", response, error)
+        throw new AnswerError(error instanceof Error ? error.message : "Rejected answer", reply, error)
       }
     },
   }

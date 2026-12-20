@@ -1,12 +1,12 @@
 {
   "request": {
     "model": "fixture",
-    "maxOutput": 128,
+    "max": 128,
     "messages": [{"role":"user","text":"Say hello, then look up item 7."}],
     "tools": [{
       "name":"lookup",
       "description":"Look up one item",
-      "parameters":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}
+      "schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}
     }]
   },
   "expected": {

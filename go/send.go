@@ -91,7 +91,7 @@ type counted struct {
 	ctx      context.Context
 	body     io.Reader
 	limits   Limits
-	stats    *Diagnostics
+	stats    *Stats
 	clock    *clock
 	idle     time.Duration
 	failed   bool
@@ -106,8 +106,8 @@ func (c *counted) Read(p []byte) (int, error) {
 	if n > 0 {
 		c.clock.start(c.idle, "idle")
 		c.received += n
-		c.stats.ResponseBytes += int64(n)
-		if c.stats.ResponseBytes > int64(c.limits.Response) {
+		c.stats.Received += int64(n)
+		if c.stats.Received > int64(c.limits.Response) {
 			return 0, exceeded("response")
 		}
 		if c.failed && c.received > c.limits.Error {
@@ -123,31 +123,33 @@ func (c *counted) Read(p []byte) (int, error) {
 // send performs one bounded HTTP exchange, including at most one renewal
 // after a 401. It replays nothing else.
 func send(ctx context.Context, endpoint Endpoint, path string, auth func(key string) map[string]string,
-	req Request, body any, decode func(*events, func(string)) (Response, error)) (reply Response, err error) {
+	req Request, body any, decode func(*events, func(string)) (Reply, error)) (reply Reply, err error) {
 	if err := ctx.Err(); err != nil {
-		return Response{}, err
+		return Reply{}, err
 	}
 	checkTools, err := toolPolicy(req)
 	if err != nil {
-		return Response{}, err
+		return Reply{}, err
 	}
-	if endpoint.FirstByteTimeout < 0 || endpoint.IdleTimeout < 0 {
-		return Response{}, errors.New("ai: timeouts must be positive")
+	if err := endpoint.Timeout.check(); err != nil {
+		return Reply{}, err
 	}
-	if req.MaxOutput < 0 {
-		return Response{}, errors.New("ai: max output must be positive")
+	if req.Max < 0 {
+		return Reply{}, errors.New("ai: Max must not be negative")
 	}
 	limits, err := endpoint.Limits.resolved()
 	if err != nil {
-		return Response{}, err
+		return Reply{}, err
 	}
-	target := strings.TrimRight(endpoint.BaseURL, "/") + path
+	target := strings.TrimRight(endpoint.URL, "/") + path
 	parsed, err := trustedURL(target, endpoint.Key == "" && endpoint.KeyFunc == nil)
 	if err != nil {
-		return Response{}, err
+		return Reply{}, err
 	}
+	ctx, stop := endpoint.Timeout.bound(ctx)
+	defer stop()
 	var timer *clock
-	if endpoint.FirstByteTimeout > 0 || endpoint.IdleTimeout > 0 {
+	if endpoint.Timeout.First > 0 || endpoint.Timeout.Idle > 0 {
 		var cancel context.CancelCauseFunc
 		ctx, cancel = context.WithCancelCause(ctx)
 		defer cancel(nil)
@@ -161,24 +163,24 @@ func send(ctx context.Context, endpoint Endpoint, path string, auth func(key str
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
 	start := time.Now()
-	var stats Diagnostics
+	var stats Stats
 	outputTokens := int64(-1)
 	defer func() {
 		timer.clear()
 		stats.Elapsed = time.Since(start)
 		if outputTokens >= 0 && stats.Elapsed > 0 {
-			stats.TokensPerSecond = float64(outputTokens) / stats.Elapsed.Seconds()
+			stats.Speed = float64(outputTokens) / stats.Elapsed.Seconds()
 		}
-		if req.OnDiagnostics != nil {
-			req.OnDiagnostics(stats)
+		if req.OnStats != nil {
+			req.OnStats(stats)
 		}
 	}()
 	onText := func(delta string) {
 		if delta == "" || ctx.Err() != nil {
 			return
 		}
-		if stats.FirstText == 0 {
-			stats.FirstText = max(time.Since(start), 1)
+		if stats.First == 0 {
+			stats.First = max(time.Since(start), 1)
 		}
 		if req.OnText != nil {
 			req.OnText(delta)
@@ -186,28 +188,28 @@ func send(ctx context.Context, endpoint Endpoint, path string, auth func(key str
 	}
 	payload, err := encode(body)
 	if err != nil {
-		return Response{}, err
+		return Reply{}, err
 	}
 	if len(payload) > limits.Request {
-		return Response{}, exceeded("request")
+		return Reply{}, exceeded("request")
 	}
 	for attempt := 0; ; attempt++ {
 		if err := cause(ctx); err != nil {
-			return Response{}, err
+			return Reply{}, err
 		}
 		key := endpoint.Key
 		if endpoint.KeyFunc != nil {
 			if key, err = supply(ctx, endpoint.KeyFunc, attempt > 0); err != nil {
-				return Response{}, err
+				return Reply{}, err
 			}
 		}
 		request, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(payload))
 		if err != nil {
-			return Response{}, err
+			return Reply{}, err
 		}
 		request.Header.Set("Content-Type", "application/json")
 		request.Header.Set("Accept", "text/event-stream")
-		request.Header.Set("User-Agent", first(endpoint.UserAgent, "arocomputer-ai"))
+		request.Header.Set("User-Agent", first(endpoint.App, "arocomputer-ai"))
 		if key != "" {
 			for name, value := range auth(key) {
 				request.Header.Set(name, value)
@@ -216,45 +218,45 @@ func send(ctx context.Context, endpoint Endpoint, path string, auth func(key str
 		if req.Session != "" {
 			request.Header.Set("X-Opencode-Session", req.Session)
 		}
-		timer.start(endpoint.FirstByteTimeout, "first_byte")
+		timer.start(endpoint.Timeout.First, "first_byte")
 		stats.Requests++
-		stats.RequestBytes += int64(len(payload))
+		stats.Sent += int64(len(payload))
 		res, err := client.Do(request)
 		if err != nil {
 			if stopped := cause(ctx); stopped != nil {
-				return Response{}, stopped
+				return Reply{}, stopped
 			}
-			return Response{}, &Error{Message: "cannot reach " + parsed.Host, Detail: err.Error()}
+			return Reply{}, &Error{Message: "cannot reach " + parsed.Host, Detail: err.Error()}
 		}
 		stats.RequestID = first(res.Header.Get("X-Request-Id"), res.Header.Get("Request-Id"))
 		ok := res.StatusCode >= 200 && res.StatusCode <= 299
-		stream := &counted{ctx: ctx, body: res.Body, limits: limits, stats: &stats, clock: timer, idle: endpoint.IdleTimeout, failed: !ok}
+		stream := &counted{ctx: ctx, body: res.Body, limits: limits, stats: &stats, clock: timer, idle: endpoint.Timeout.Idle, failed: !ok}
 		if !ok {
 			text, err := io.ReadAll(stream)
 			res.Body.Close()
 			if err != nil {
-				return Response{}, err
+				return Reply{}, err
 			}
 			timer.clear()
 			if res.StatusCode == http.StatusUnauthorized && attempt == 0 && endpoint.KeyFunc != nil {
 				continue
 			}
-			return Response{}, decodeError(res.StatusCode, text, retryAfter(res.Header.Get("Retry-After")))
+			return Reply{}, decodeError(res.StatusCode, text, retryAfter(res.Header.Get("Retry-After")))
 		}
 		reply, err := decode(&events{ctx: ctx, body: stream, limit: limits.Event}, onText)
 		res.Body.Close()
 		if stopped := cause(ctx); stopped != nil {
-			return Response{}, stopped
+			return Reply{}, stopped
 		}
 		if err != nil {
-			return Response{}, err
+			return Reply{}, err
 		}
 		if checkTools != nil {
 			if err := checkTools(reply); err != nil {
-				return Response{}, err
+				return Reply{}, err
 			}
 		}
-		if reply.UsageKnown {
+		if reply.Usage != nil {
 			outputTokens = reply.Usage.Output
 		}
 		stats.Outcome = reply.Outcome
@@ -324,6 +326,6 @@ func decodeError(status int, body []byte, wait *time.Duration) *Error {
 		explanation = string(utf16.Decode(units[:min(len(units), 300)]))
 	}
 	e := failed("HTTP "+strconv.Itoa(status), status, id, explanation)
-	e.RetryAfter = wait
+	e.Wait = wait
 	return e
 }

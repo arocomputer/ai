@@ -26,17 +26,18 @@ func JSONTool[T any](tool Tool) TypedTool {
 	}}
 }
 
-// ParsedCall is a call whose arguments passed its tool's decoder.
+// ParsedCall is a call whose arguments passed its tool's decoder. Pass its
+// Call to Answer to return the result.
 type ParsedCall struct {
-	ID, Name string
-	Args     any
+	Call
+	Args any
 }
 
-// ParseCalls decodes a whole batch before the caller acts on any of it. It
+// Decode decodes a whole batch before the caller acts on any of it. It
 // fails on an unknown tool, a repeated or blank call ID, a repeated JSON key
 // or arguments the tool's decoder rejects. Plain callers can skip this and
 // use Call.Arguments directly.
-func ParseCalls(calls []Call, tools []TypedTool) ([]ParsedCall, error) {
+func Decode(calls []Call, tools []TypedTool) ([]ParsedCall, error) {
 	byName := make(map[string]TypedTool, len(tools))
 	for _, tool := range tools {
 		if tool.Parse == nil {
@@ -66,7 +67,7 @@ func ParseCalls(calls []Call, tools []TypedTool) ([]ParsedCall, error) {
 		if err != nil {
 			return nil, err
 		}
-		parsed = append(parsed, ParsedCall{ID: call.ID, Name: call.Name, Args: args})
+		parsed = append(parsed, ParsedCall{Call: call, Args: args})
 	}
 	return parsed, nil
 }

@@ -20,7 +20,7 @@ func TestOpenCodeGoUsageReportsThreeWindowsOrFails(t *testing.T) {
 			return reply(200, body, nil), nil
 		})}
 	}
-	usage, err := OpenCodeGoUsage(t.Context(), GoAccount{APIKey: "test", HTTPClient: serve(body)})
+	usage, err := OpenCodeGoUsage(t.Context(), GoAccount{Key: "test", HTTPClient: serve(body)})
 	if err != nil || usage.Rolling != (GoMeter{"ok", 5, "2027-02-01T12:00:00Z"}) || usage.Monthly.Status != "rate-limited" || usage.Monthly.Percent != 100 {
 		t.Fatal(usage, err)
 	}
@@ -32,7 +32,7 @@ func TestOpenCodeGoUsageReportsThreeWindowsOrFails(t *testing.T) {
 		strings.Replace(body, `"2027-02-01T12:00:00Z"`, `"soon"`, 1),
 		`[]`,
 	} {
-		if _, err := OpenCodeGoUsage(t.Context(), GoAccount{APIKey: "test", HTTPClient: serve(bad)}); err == nil {
+		if _, err := OpenCodeGoUsage(t.Context(), GoAccount{Key: "test", HTTPClient: serve(bad)}); err == nil {
 			t.Error("accepted", bad)
 		}
 	}
@@ -54,7 +54,7 @@ func TestOpenCodeGoUsageRenewsOnceAndChecksTheKeyFirst(t *testing.T) {
 	if !errors.As(err, &failure) || failure.Status != 401 || strings.Join(seen, ",") != "Bearer original,Bearer changed" {
 		t.Fatal(seen, err)
 	}
-	for _, account := range []GoAccount{{APIKey: " "}, {APIKey: "two words"}, {KeyFunc: func(context.Context, bool) (string, error) { return "", nil }}} {
+	for _, account := range []GoAccount{{Key: " "}, {Key: "two words"}, {KeyFunc: func(context.Context, bool) (string, error) { return "", nil }}} {
 		account.HTTPClient = client
 		if _, err := OpenCodeGoUsage(t.Context(), account); err == nil || len(seen) != 2 {
 			t.Fatal("a malformed key reached the network", seen, err)

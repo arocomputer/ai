@@ -1,21 +1,20 @@
 # Troubleshoot a request
 
-Start with what happened when you called `complete`.
+Start with what happened when you called `generate`.
 
 - **It returned a reply.** Check `outcome` for [missing text](#the-reply-is-empty-or-stops-early) or [missing tool calls](#a-tool-call-is-missing).
 - **It threw an error.** Check for cancellation, then [inspect the status and error code](#the-provider-rejected-a-request).
-- **You used `structured`.** [Check the JSON and your parser](#the-json-parser-rejected-the-answer) separately.
+- **You used `parse`.** [Check the JSON and your parser](#the-json-parser-rejected-the-answer) separately.
 
 ## The reply is empty or stops early
 
-Check `turn.outcome` before reading `message.text`. A tool request can
+Check `reply.outcome` before reading `reply.text`. A tool request can
 contain only calls. Even a completed text reply can be empty. On
-`truncated`, check `stopReason` and the requested output budget. On
+`truncated`, check `stop` and the requested output budget. On
 `paused`, decide whether to continue the Messages exchange. For
 `refused`, show the user what happened.
 
-If the promise rejects after `onText` runs or the iterator throws after
-you display text, mark the reply as partial. You decide whether to start
+If the iterator throws after you display text, mark the reply as partial. You decide whether to start
 over. The [retry helper](limits.md#retry-a-transient-failure) stops retrying
 as soon as it delivers text.
 
@@ -64,16 +63,16 @@ These limits measure bytes independently of the model's context window.
 ## The JSON parser rejected the answer
 
 Check that the model supports the requested schema. Ask the model
-for plain JSON when using `structured`. Markdown fences and duplicate keys
+for plain JSON when using `parse`. Markdown fences and duplicate keys
 can cause Ai to reject an answer before your parser runs. Either way you get
-an `AnswerError`. Its `response` holds the rejected reply and the tokens it
+an `AnswerError`. Its `reply` holds the rejected reply and the tokens it
 used. If your parser threw, `cause` holds the original error. If the parser itself throws,
 test it with a known valid value and a value that violates your domain
 rules. The [port example](structured.md#test-a-failure-offline) exercises
 both paths offline.
 
-## Usage shows zero
+## Usage is missing
 
-Check `usageKnown`. If the provider omitted input or output counts, a
-displayed zero can mean missing data. Keep that distinction when
+`reply.usage` is absent when the provider omitted input or output counts.
+A zero is a count the provider reported. Keep that distinction when
 [estimating costs](catalog.md#estimate-a-turn).

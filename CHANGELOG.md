@@ -2,10 +2,18 @@
 
 ## go/Unreleased
 
-Claude effort levels and safer errors
+Short names, Claude effort levels and safer errors
+
+### New
+
+- `ai.User` and `ai.Answer` build the messages you send, and `reply.Text` and `reply.Calls` read the ones you get back.
 
 ### Improved
 
+- **Breaking:** names are shorter, and you connect with `ai.Connect("openai/gpt-5", ai.Options{Key: key})`. [Update your code](docs/migrate.md). Saved messages still work.
+- `client.Parse` replaces `ai.Structured`. Ai now needs Go 1.27.
+- `reply.Usage` is nil when the provider didn't report it.
+- `Connect` rejects a `Namespace` outside Responses, and ChatGPT plans reject `Max`. Ai used to ignore both.
 - Error messages no longer quote the provider. Its explanation, which can repeat your prompt, moved to `Detail`.
 - `Connect` names the valid providers when it doesn't recognize one, and asks for a key when a hosted provider has none.
 - Waits between retries vary, so clients that failed together don't all return together.
@@ -38,14 +46,19 @@ as the TypeScript client does.
 
 ## ts/Unreleased
 
-Claude effort levels and safer errors
+Short names, Claude effort levels and safer errors
 
 ### New
 
+- `user` and `answer` build the messages you send, and `reply.text` and `reply.calls` read the ones you get back.
 - A rejected structured answer throws an [`AnswerError`](docs/structured.md#choose-how-to-request-json) that keeps the reply and its token usage.
 
 ### Improved
 
+- **Breaking:** names are shorter, and you connect with `connect("openai/gpt-5", { key })`. [Update your code](docs/migrate.md). Saved messages still work.
+- `stream` is the one way to read live text from a client. `onText` remains on the protocol clients.
+- `reply.usage` is absent when the provider didn't report it.
+- `connect` rejects a `namespace` outside Responses, and ChatGPT plans reject `max`. Ai used to ignore both.
 - Error messages no longer quote the provider. Its explanation, which can repeat your prompt, moved to `detail`.
 - `connect` names the valid providers when it doesn't recognize one, and asks for a key when you forget it. A missing key used to fail on the first request.
 - Waits between retries vary, so clients that failed together don't all return together.

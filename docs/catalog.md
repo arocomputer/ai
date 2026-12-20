@@ -14,7 +14,7 @@ as `discover.mts` and run `node discover.mts` or `bun discover.mts`.
 ```ts
 import { discover } from "@arocomputer/ai"
 
-const server = await discover({ baseURL: "http://127.0.0.1:8080/v1", key: "" })
+const server = await discover({ url: "http://127.0.0.1:8080/v1", key: "" })
 for (const model of server.models) {
   console.log(model.id, model.context ?? "context unknown")
 }
@@ -130,14 +130,14 @@ Selecting a model never sends a request.
 
 ## Estimate a turn
 
-Pass `estimateCost` the completed response and the catalog entry for the
+Pass `estimateCost` the completed reply and the catalog entry for the
 model that served the request.
 
 ```ts
-import { estimateCost, type Model, type Response } from "@arocomputer/ai"
+import { estimateCost, type Model, type Reply } from "@arocomputer/ai"
 
-export function price(model: Model, turn: Response) {
-  const usd = estimateCost(model, turn)
+export function price(model: Model, reply: Reply) {
+  const usd = estimateCost(model, reply)
   return usd === undefined ? "Price unknown" : "$" + usd.toFixed(6)
 }
 ```
@@ -147,8 +147,8 @@ The estimate uses USD rates per million text tokens. For example,
 $10 per million add up to $0.003. Cache reads and writes are already part
 of total input. Ai applies their separate rates where needed.
 
-In the current source build, `costBreakdown(model, turn)` returns
-`input`, `output`, `cacheRead`, `cacheWrite` and `total` in USD. For context
+In the current source build, `costBreakdown(model, reply)` returns
+`input`, `output`, `cached`, `written` and `total` in USD. For context
 tiers, Ai uses the highest threshold strictly exceeded by total input
 tokens, including cached tokens. The legacy 200k threshold applies only
 when the catalog supplies no tiers.

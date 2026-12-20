@@ -49,18 +49,16 @@ func FuzzStream(f *testing.F) {
 			return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(bytes.NewReader(body))}, nil
 		})
 		var streamed bytes.Buffer
-		turn := c.Request
-		turn.OnText = func(delta string) { streamed.WriteString(delta) }
-		got, err := client.Complete(t.Context(), turn)
+		got, err := client.run(t.Context(), c.Request, func(delta string) { streamed.WriteString(delta) })
 		var failure *Error
 		switch {
 		case err != nil && !errors.As(err, &failure):
 			t.Fatalf("untyped error %T: %v", err, err)
 		case err != nil:
-		case protocol != ProtocolResponses && got.Message.Text != streamed.String():
-			t.Fatalf("final text %q differs from streamed %q", got.Message.Text, streamed.String())
-		case len(got.Message.Calls) > 0 != (got.Outcome == OutcomeTools):
-			t.Fatalf("outcome %s with %d calls", got.Outcome, len(got.Message.Calls))
+		case protocol != ProtocolResponses && got.Text != streamed.String():
+			t.Fatalf("final text %q differs from streamed %q", got.Text, streamed.String())
+		case len(got.Calls) > 0 != (got.Outcome == OutcomeTools):
+			t.Fatalf("outcome %s with %d calls", got.Outcome, len(got.Calls))
 		}
 	})
 }
@@ -77,7 +75,7 @@ func BenchmarkComplete(b *testing.B) {
 			})
 			b.ReportAllocs()
 			for b.Loop() {
-				if _, err := client.Complete(b.Context(), c.Request); err != nil {
+				if _, err := client.Generate(b.Context(), c.Request); err != nil {
 					b.Fatal(err)
 				}
 			}

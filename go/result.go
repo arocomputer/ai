@@ -14,7 +14,7 @@ type draft struct {
 	input      any
 	output     any
 	cached     any
-	cacheWrite any
+	written    any
 }
 
 type looseCall struct{ id, name, arguments any }
@@ -66,17 +66,17 @@ func count(v any) (n int64, known bool, err error) {
 
 // result normalizes a provider outcome. Incomplete results never carry
 // executable calls or native call replay.
-func result(d draft) (Response, error) {
+func result(d draft) (Reply, error) {
 	stop, ok := d.stop.(string)
 	model, okModel := d.model.(string)
 	if !ok || stop == "" || !absent(d.model) && !okModel {
-		return Response{}, invalid("invalid provider metadata")
+		return Reply{}, invalid("invalid provider metadata")
 	}
 	var calls []Call
 	if d.incomplete == "" {
 		var err error
 		if calls, err = validateCalls(d.calls); err != nil {
-			return Response{}, err
+			return Reply{}, err
 		}
 	}
 	outcome := OutcomeText
@@ -92,10 +92,10 @@ func result(d draft) (Response, error) {
 	}
 	var counts [4]int64
 	var known [4]bool
-	for i, v := range []any{d.input, d.output, d.cached, d.cacheWrite} {
+	for i, v := range []any{d.input, d.output, d.cached, d.written} {
 		var err error
 		if counts[i], known[i], err = count(v); err != nil {
-			return Response{}, err
+			return Reply{}, err
 		}
 	}
 	input, output, cached, writes := counts[0], counts[1], counts[2], counts[3]
@@ -103,19 +103,23 @@ func result(d draft) (Response, error) {
 		input += cached + writes
 	}
 	if input > maxSafe || known[0] && cached > input {
-		return Response{}, invalid("inconsistent token usage")
+		return Reply{}, invalid("inconsistent token usage")
 	}
 	message := Message{Role: "assistant", Text: d.text, Calls: calls}
 	if d.native != nil && (d.incomplete == "" || outcome == OutcomePaused && len(d.calls) == 0) {
 		message.Native = d.native
 	}
-	return Response{
-		Message:    message,
-		Outcome:    outcome,
-		StopReason: stop,
-		Incomplete: d.incomplete,
-		Model:      model,
-		UsageKnown: known[0] && known[1],
-		Usage:      Usage{Input: input, Output: output, Cached: cached, CacheWrite: writes},
+	var usage *Usage
+	if known[0] && known[1] {
+		usage = &Usage{Input: input, Output: output, Cached: cached, Written: writes}
+	}
+	return Reply{
+		Text:    d.text,
+		Calls:   calls,
+		Message: message,
+		Outcome: outcome,
+		Stop:    stop,
+		Model:   model,
+		Usage:   usage,
 	}, nil
 }
