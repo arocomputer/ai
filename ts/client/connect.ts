@@ -1,8 +1,7 @@
 import { anthropic } from "../protocols/anthropic.ts"
 import { chat } from "../protocols/chat.ts"
 import { responsesProvider } from "../protocols/responses.ts"
-import { goKey } from "../providers/opencode.ts"
-import { destination, endpoints, needsKey, type ProviderName } from "../providers/endpoints.ts"
+import { destination, endpoints, goKey, needsKey, type ProviderName } from "../providers/endpoints.ts"
 import { deadline, duration } from "../transport/deadline.ts"
 import {
   AnswerError,
@@ -15,7 +14,7 @@ import {
 } from "../turn.ts"
 import { parseUnique } from "./parse.ts"
 import { probe, type ProbeOptions } from "./probe.ts"
-import { withRetries } from "./retry.ts"
+import { retry } from "./retry.ts"
 import { streamTurn } from "./stream.ts"
 
 /** How to reach a provider. `key` is explicit, and a custom provider also needs a trusted `url`. */
@@ -81,7 +80,7 @@ export function connect(id: `${ProviderName}/${string}`, options: Options) {
             namespace,
             isolateNamedTool: provider === "llama.cpp",
           })
-  const runner = retries ? withRetries(client, undefined, { attempts: retries + 1 }) : client
+  const runner = retries ? retry(client, { attempts: retries + 1 }) : client
   async function run(input: Turn & Pick<Request, "onText">): Promise<Reply> {
     if (provider === "opencode-go" && !input.session?.trim())
       throw new Error("OpenCode Go requires a stable session ID per conversation")

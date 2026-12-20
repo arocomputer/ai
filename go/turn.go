@@ -10,6 +10,8 @@ import (
 	"errors"
 	"net/http"
 	"time"
+
+	"aro.computer/ai/internal/js"
 )
 
 // Protocol names a wire format. Replay native data only with its own protocol.
@@ -98,7 +100,7 @@ func (c Choice) MarshalJSON() ([]byte, error) {
 // UnmarshalJSON reads the form MarshalJSON writes. An empty name stays a
 // named choice, which a turn then rejects.
 func (c *Choice) UnmarshalJSON(data []byte) error {
-	switch value, _ := parseValue(data); v := value.(type) {
+	switch value, _ := js.Parse(data); v := value.(type) {
 	case nil:
 		*c = Choice{}
 	case string:
@@ -106,7 +108,7 @@ func (c *Choice) UnmarshalJSON(data []byte) error {
 			return errors.New("ai: invalid tool choice")
 		}
 		*c = Choice{Mode: v}
-	case obj:
+	case js.Object:
 		name, ok := v["name"].(string)
 		if !ok {
 			return errors.New("ai: invalid tool choice")
@@ -278,7 +280,7 @@ func toolPolicy(req Request) (func(Reply) error, error) {
 		return nil, errors.New("ai: required tool choice needs tools")
 	}
 	named := choice.Mode == "named"
-	if named && (blank(choice.Name) || !offered[choice.Name]) ||
+	if named && (js.Blank(choice.Name) || !offered[choice.Name]) ||
 		!named && (choice.Name != "" || choice.Mode != "required" && choice.Mode != "auto" && choice.Mode != "none") {
 		return nil, errors.New("ai: invalid tool choice or unknown tool")
 	}

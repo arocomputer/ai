@@ -1,16 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import {
-  tool,
-  decode,
-  find,
-  listModels,
-  loadCatalog,
-  costBreakdown,
-  estimateCost,
-  parseCatalog,
-  unsupported,
-} from "../ts/index.ts"
+import { tool, decode } from "../ts/index.ts"
+import { find, list, load, cost, parse, unsupported } from "../ts/models/index.ts"
 
 const entry = {
   id: "demo",
@@ -33,7 +24,7 @@ const snapshot = {
 }
 
 test("discovery filters text models by capabilities, input and combined context", async () => {
-  const catalog = await loadCatalog({
+  const catalog = await load({
     fetch: async (url, init) => {
       assert.equal(url, "https://models.dev/api.json")
       assert.equal(init.redirect, "error")
@@ -41,7 +32,7 @@ test("discovery filters text models by capabilities, input and combined context"
       return Response.json(snapshot)
     },
   })
-  const [model, ...others] = listModels(catalog, {
+  const [model, ...others] = list(catalog, {
     provider: "google",
     tools: true,
     reasoning: true,
@@ -52,11 +43,11 @@ test("discovery filters text models by capabilities, input and combined context"
   assert.deepEqual(others, [])
   assert.deepEqual(unsupported(model, { input: 7000, output: 1193 }), ["context limit 8192 below 8193"])
   assert.deepEqual(unsupported(model, { input: 7001 }), ["input limit 7000 below 7001"])
-  assert.equal(listModels(catalog, { structured: true }).length, 0)
+  assert.equal(list(catalog, { structured: true }).length, 0)
 })
 
 test("cost tiers follow the input threshold, even when out of order, without guessing missing prices", () => {
-  const model = find(parseCatalog(snapshot), "google/demo")
+  const model = find(parse(snapshot), "google/demo")
   model.cost = {
     input: 1,
     output: 2,
@@ -67,18 +58,18 @@ test("cost tiers follow the input threshold, even when out of order, without gue
     ],
   }
   const reply = (input: number, cached = 0) => ({ usage: { input, output: 2, cached } })
-  assert.equal(estimateCost(model, reply(10)), 14e-6)
-  assert.deepEqual(costBreakdown(model, reply(11, 2)), {
+  assert.equal(cost(model, reply(10))?.total, 14e-6)
+  assert.deepEqual(cost(model, reply(11, 2)), {
     input: 27e-6,
     output: 8e-6,
     cached: 2e-6,
     written: 0,
     total: 37e-6,
   })
-  assert.equal(estimateCost(model, reply(21)), 234e-6)
-  assert.equal(estimateCost(model, reply(21, 2)), undefined)
+  assert.equal(cost(model, reply(21))?.total, 234e-6)
+  assert.equal(cost(model, reply(21, 2))?.total, undefined)
   model.cost.tiers = [{ tier: { type: "unknown", size: 20 }, input: 1, output: 1 }]
-  assert.equal(estimateCost(model, reply(10)), undefined)
+  assert.equal(cost(model, reply(10))?.total, undefined)
 })
 
 test("typed tools reject ambiguous arguments, unknown tools and invalid values before returning a batch", () => {
@@ -105,7 +96,7 @@ test("typed tools reject ambiguous arguments, unknown tools and invalid values b
 })
 
 test("an output budget cannot exceed a smaller total context window", () => {
-  const model = find(parseCatalog(snapshot), "google/demo")
+  const model = find(parse(snapshot), "google/demo")
   assert.deepEqual(unsupported({ ...model, context: 2048 }, { output: 2049 }), [
     "context limit 2048 below 2049",
   ])
@@ -113,13 +104,13 @@ test("an output budget cannot exceed a smaller total context window", () => {
 })
 
 test("cached tokens count toward long-context pricing without being charged twice", () => {
-  const model = find(parseCatalog(snapshot), "google/demo")
+  const model = find(parse(snapshot), "google/demo")
   const rates = { input: 1, output: 2, cache_read: 0.5, cache_write: 3 }
   model.cost = { ...rates, context_over_200k: { ...rates, input: 2 } }
   const turn = { usage: { input: 200001, output: 5, cached: 10, written: 2 } }
-  assert.equal(estimateCost(model, turn), (199989 * 2 + 10 + 5 + 6) / 1e6)
-  assert.equal(estimateCost(model, { usage: undefined }), undefined)
-  assert.equal(estimateCost(model, { ...turn, usage: { ...turn.usage, input: 11 } }), undefined)
+  assert.equal(cost(model, turn)?.total, (199989 * 2 + 10 + 5 + 6) / 1e6)
+  assert.equal(cost(model, { usage: undefined })?.total, undefined)
+  assert.equal(cost(model, { ...turn, usage: { ...turn.usage, input: 11 } })?.total, undefined)
   model.cost = { ...rates, reasoning: 4 }
-  assert.equal(estimateCost(model, turn), undefined)
+  assert.equal(cost(model, turn)?.total, undefined)
 })

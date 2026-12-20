@@ -1,4 +1,4 @@
-package ai
+package models
 
 import (
 	"context"
@@ -10,6 +10,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"aro.computer/ai"
+	"aro.computer/ai/internal/fixture"
 )
 
 // plain round-trips a value through JSON, so it compares with fixture data.
@@ -34,7 +37,7 @@ type catalogFixture struct {
 		Rejected bool
 	}
 	List []struct {
-		Filter ModelFilter
+		Filter Filter
 		Models []string
 	}
 	Unsupported []struct {
@@ -44,7 +47,7 @@ type catalogFixture struct {
 	}
 	Cost []struct {
 		Model string
-		Usage *Usage
+		Usage *ai.Usage
 		Cost  *Cost
 	}
 	Budget []struct {
@@ -66,8 +69,8 @@ type catalogFixture struct {
 
 func TestPortableCatalog(t *testing.T) {
 	var f catalogFixture
-	load(t, "catalog", &f)
-	catalog, err := ParseCatalog(f.Catalog)
+	fixture.Load(t, "catalog", &f)
+	catalog, err := Parse(f.Catalog)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,17 +100,16 @@ func TestPortableCatalog(t *testing.T) {
 		}
 	}
 	for _, c := range f.Invalid {
-		if _, err := ParseCatalog(c.Catalog); err == nil {
+		if _, err := Parse(c.Catalog); err == nil {
 			t.Error("accepted a catalog with", c.Name)
 		}
 	}
 	close := func(a, b float64) bool { return math.Abs(a-b) <= 1e-12*math.Max(math.Abs(a), math.Abs(b)) }
 	for _, c := range f.Cost {
 		model, _ := catalog.Find(c.Model)
-		turn := Reply{Usage: c.Usage}
-		got, ok := model.CostBreakdown(turn)
-		total, okTotal := model.EstimateCost(turn)
-		if ok != (c.Cost != nil) || ok != okTotal || total != got.Total {
+		reply := ai.Reply{Usage: c.Usage}
+		got, ok := model.Cost(reply)
+		if ok != (c.Cost != nil) {
 			t.Errorf("cost %s %+v: %+v %v", c.Model, c.Usage, got, ok)
 		} else if want := c.Cost; ok && !(close(got.Input, want.Input) && close(got.Output, want.Output) &&
 			close(got.Cached, want.Cached) && close(got.Written, want.Written) && close(got.Total, want.Total)) {
@@ -121,11 +123,11 @@ func TestPortableCatalog(t *testing.T) {
 		}
 	}
 	for _, c := range f.Discover {
-		list, err := Discover(t.Context(), Endpoint{URL: "https://example.invalid/v1/", HTTPClient: &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		list, err := Discover(t.Context(), ai.Endpoint{URL: "https://example.invalid/v1/", HTTPClient: &http.Client{Transport: fixture.RoundTrip(func(r *http.Request) (*http.Response, error) {
 			if r.Method != http.MethodGet || r.URL.String() != "https://example.invalid/v1/models" || r.Header.Get("Authorization") != "" {
 				t.Error(r.Method, r.URL, r.Header)
 			}
-			return reply(200, c.Body, nil), nil
+			return fixture.Reply(200, c.Body, nil), nil
 		})}})
 		if c.Rejected {
 			if code(err) != "invalid_model_list" {
@@ -139,7 +141,7 @@ func TestPortableCatalog(t *testing.T) {
 
 func TestDiscoveryRefusesUnsafeDestinationsBeforeAKey(t *testing.T) {
 	for _, url := range []string{"http://example.invalid", "https://example.invalid/v1?x=1", "https://example.invalid/v1#x", "https://me@example.invalid", " https://example.invalid", ""} {
-		_, err := Discover(t.Context(), Endpoint{URL: url, KeyFunc: func(context.Context, bool) (string, error) {
+		_, err := Discover(t.Context(), ai.Endpoint{URL: url, KeyFunc: func(context.Context, bool) (string, error) {
 			t.Error("credential lookup for", url)
 			return "", nil
 		}})
@@ -151,7 +153,7 @@ func TestDiscoveryRefusesUnsafeDestinationsBeforeAKey(t *testing.T) {
 
 func TestDiscoveryRenewsOnceOnTheSameEndpoint(t *testing.T) {
 	var seen []string
-	_, err := Discover(t.Context(), Endpoint{
+	_, err := Discover(t.Context(), ai.Endpoint{
 		URL: "https://example.invalid/v1",
 		KeyFunc: func(_ context.Context, renew bool) (string, error) {
 			if renew {
@@ -159,33 +161,33 @@ func TestDiscoveryRenewsOnceOnTheSameEndpoint(t *testing.T) {
 			}
 			return "first", nil
 		},
-		HTTPClient: &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		HTTPClient: &http.Client{Transport: fixture.RoundTrip(func(r *http.Request) (*http.Response, error) {
 			seen = append(seen, r.Header.Get("Authorization"))
-			return reply(401, "private", nil), nil
+			return fixture.Reply(401, "private", nil), nil
 		})},
 	})
-	var failure *Error
+	var failure *ai.Error
 	if !errors.As(err, &failure) || failure.Status != 401 || strings.Contains(failure.Message, "private") || strings.Join(seen, ",") != "Bearer first,Bearer renewed" {
 		t.Fatal(seen, err)
 	}
 }
 
 func TestDiscoveryBoundsTheBodyAndItsDeadlines(t *testing.T) {
-	endpoint := Endpoint{URL: "https://example.invalid/v1", Limits: Limits{Response: 4}, HTTPClient: &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
-		return stalled(r, `{"data":`), nil
+	endpoint := ai.Endpoint{URL: "https://example.invalid/v1", Limits: ai.Limits{Response: 4}, HTTPClient: &http.Client{Transport: fixture.RoundTrip(func(r *http.Request) (*http.Response, error) {
+		return fixture.Stalled(r, `{"data":`), nil
 	})}}
 	if _, err := Discover(t.Context(), endpoint); code(err) != "response_limit" {
 		t.Fatal(err)
 	}
-	endpoint.Limits, endpoint.Timeout = Limits{Response: 64}, Timeout{Idle: 20 * time.Millisecond}
+	endpoint.Limits, endpoint.Timeout = ai.Limits{Response: 64}, ai.Timeout{Idle: 20 * time.Millisecond}
 	if _, err := Discover(t.Context(), endpoint); code(err) != "idle_timeout" {
 		t.Fatal(err)
 	}
-	endpoint.HTTPClient = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+	endpoint.HTTPClient = &http.Client{Transport: fixture.RoundTrip(func(r *http.Request) (*http.Response, error) {
 		<-r.Context().Done()
 		return nil, r.Context().Err()
 	})}
-	endpoint.Timeout = Timeout{First: 20 * time.Millisecond}
+	endpoint.Timeout = ai.Timeout{First: 20 * time.Millisecond}
 	if _, err := Discover(t.Context(), endpoint); code(err) != "first_byte_timeout" {
 		t.Fatal(err)
 	}
@@ -194,29 +196,46 @@ func TestDiscoveryBoundsTheBodyAndItsDeadlines(t *testing.T) {
 	if _, err := Discover(ctx, endpoint); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
-	endpoint.HTTPClient = &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) { return reply(200, "\xff", nil), nil })}
+	endpoint.HTTPClient = &http.Client{Transport: fixture.RoundTrip(func(*http.Request) (*http.Response, error) { return fixture.Reply(200, "\xff", nil), nil })}
 	if _, err := Discover(t.Context(), endpoint); code(err) != "invalid_json" {
 		t.Fatal(err)
 	}
 }
 
-func TestLoadCatalogFetchesOnlyThePublicSource(t *testing.T) {
+func TestAByteOrderMarkDoesNotHideAModelList(t *testing.T) {
+	list, err := Discover(t.Context(), ai.Endpoint{URL: "https://example.invalid/v1", HTTPClient: &http.Client{Transport: fixture.RoundTrip(func(*http.Request) (*http.Response, error) {
+		return fixture.Reply(200, "\uFEFF"+`{"data":[{"id":"a"}]}`, nil), nil
+	})}})
+	if err != nil || len(list.Models) != 1 {
+		t.Fatal(list, err)
+	}
+}
+
+func TestLoadFetchesOnlyThePublicSource(t *testing.T) {
 	var f catalogFixture
-	load(t, "catalog", &f)
+	fixture.Load(t, "catalog", &f)
 	status := 200
-	client := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
-		if r.URL.String() != CatalogSource || r.Header.Get("Authorization") != "" {
+	client := &http.Client{Transport: fixture.RoundTrip(func(r *http.Request) (*http.Response, error) {
+		if r.URL.String() != Source || r.Header.Get("Authorization") != "" {
 			t.Error(r.URL, r.Header)
 		}
-		return reply(status, string(f.Catalog), nil), nil
+		return fixture.Reply(status, string(f.Catalog), nil), nil
 	})}
-	catalog, err := LoadCatalog(t.Context(), client)
+	catalog, err := Load(t.Context(), client)
 	if _, missing := catalog.Find("openai/gpt-small"); err != nil || missing != nil {
 		t.Fatal(err, missing)
 	}
 	status = 503
-	var failure *Error
-	if _, err = LoadCatalog(t.Context(), client); !errors.As(err, &failure) || failure.Status != 503 || strings.Contains(failure.Message, "gpt") {
+	var failure *ai.Error
+	if _, err = Load(t.Context(), client); !errors.As(err, &failure) || failure.Status != 503 || strings.Contains(failure.Message, "gpt") {
 		t.Fatal(err)
 	}
+}
+
+func code(err error) string {
+	var failure *ai.Error
+	if errors.As(err, &failure) {
+		return failure.Code
+	}
+	return ""
 }

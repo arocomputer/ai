@@ -32,7 +32,7 @@ See [verification](bench/README.md) for commands and scope.
 
 | Task | Start here |
 | --- | --- |
-| Native Go client, one file per `ts/` module | `go/`, `go/chatgpt/` and `fixtures/` |
+| Native Go client, one file per `ts/` module | `go/`, its topic packages and `fixtures/` |
 | Public exports and shared types | `ts/index.ts`, `ts/turn.ts` |
 | Client setup, streaming, retries and typed tools | `ts/client/` |
 | models.dev discovery and cost estimates | `ts/models/catalog.ts`, `ts/models/cost.ts` |
@@ -48,8 +48,9 @@ See [verification](bench/README.md) for commands and scope.
 | Repository settings and releases | [Operations](.github/operations.md), [changelog](CHANGELOG.md) |
 
 Keep `ts/index.ts` for package exports. Internal modules import their dependencies
-directly. The separate `@arocomputer/ai/chatgpt` entry point maps to
-`ts/providers/chatgpt.ts`.
+directly. The topic entry points map to `ts/models/index.ts`,
+`ts/protocols/index.ts` and `openrouter.ts`, `opencode.ts` and `chatgpt.ts` in
+`ts/providers/`. Go has a package for each topic except protocols.
 
 ## Working rules
 
@@ -62,7 +63,7 @@ directly. The separate `@arocomputer/ai/chatgpt` entry point maps to
   only in folders, tags and labels (`go/`, `go/v0.2.0`, `go: client`, and
   `ts/`, `ts/v0.2.0`, `ts: client`). Each client has its own version and
   releases on its own.
-- Preserve both `@arocomputer/ai` and `@arocomputer/ai/chatgpt`. Keep wire
+- Preserve `@arocomputer/ai` and its topic entry points. Keep wire
   encoding and decoding together. Keep provider-specific data out of other
   protocols. A catalog entry never authorizes sending credentials.
 - Treat streamed text as provisional. Validate the entire call batch before

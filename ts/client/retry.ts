@@ -7,11 +7,7 @@ export type RetryPolicy = { budget: number; slow: number; attempts?: number }
 const defaultPolicy: RetryPolicy = { budget: 60_000, slow: 20_000 }
 
 /** Honor Retry-After within the time budget. Never replay text already delivered to a caller. */
-export function withRetries(
-  p: Provider,
-  onRetry?: (attempt: number, err: ProviderError) => void,
-  options: Partial<RetryPolicy> = {},
-): Provider {
+export function retry(p: Provider, options: Partial<RetryPolicy> = {}): Provider {
   const policy = { ...defaultPolicy, ...options }
   const attempts = policy.attempts ?? 4
   if (
@@ -55,7 +51,6 @@ export function withRetries(
           )
             throw err
           req.onRetry?.({ attempt, wait, status: err.status, code: err.code })
-          onRetry?.(attempt, err)
           await sleep(wait, req.signal)
           if (performance.now() - start > policy.budget) throw err
         }

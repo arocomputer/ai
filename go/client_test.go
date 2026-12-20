@@ -10,6 +10,9 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"aro.computer/ai/internal/fixture"
+	"aro.computer/ai/internal/js"
 )
 
 func textDelta(text string) string {
@@ -17,14 +20,14 @@ func textDelta(text string) string {
 }
 
 func chatAnswer(content, finish string) *http.Response {
-	chunk, _ := json.Marshal(obj{"choices": []obj{{"delta": obj{"content": content}, "finish_reason": finish}}})
-	return reply(200, "data: "+string(chunk)+"\n\n", nil)
+	chunk, _ := json.Marshal(js.Object{"choices": []js.Object{{"delta": js.Object{"content": content}, "finish_reason": finish}}})
+	return fixture.Reply(200, "data: "+string(chunk)+"\n\n", nil)
 }
 
 func TestStreamYieldsTextThenTheValidatedTurn(t *testing.T) {
 	client := connect(t, Options{}, func(*http.Request) (*http.Response, error) {
 		item := `data: {"type":"response.output_item.done","item":{"type":"message","content":[{"type":"output_text","text":"Preview port 4173"}]}}` + "\n\n"
-		return reply(200, textDelta("Preview ")+textDelta("port 4173")+item+completed, nil), nil
+		return fixture.Reply(200, textDelta("Preview ")+textDelta("port 4173")+item+completed, nil), nil
 	})
 	var text strings.Builder
 	var final *Reply
@@ -42,7 +45,7 @@ func TestStreamYieldsTextThenTheValidatedTurn(t *testing.T) {
 
 func TestStreamDeliversTextBeforeAFailure(t *testing.T) {
 	client := connect(t, Options{}, func(*http.Request) (*http.Response, error) {
-		return reply(200, textDelta("Hi"), nil), nil
+		return fixture.Reply(200, textDelta("Hi"), nil), nil
 	})
 	var text strings.Builder
 	var last error
@@ -59,7 +62,7 @@ func TestBreakingAStreamCancelsTheRequest(t *testing.T) {
 	cancelled := make(chan struct{})
 	client := connect(t, Options{}, func(r *http.Request) (*http.Response, error) {
 		go func() { <-r.Context().Done(); close(cancelled) }()
-		return stalled(r, textDelta("Hi")), nil
+		return fixture.Stalled(r, textDelta("Hi")), nil
 	})
 	for range client.Stream(t.Context(), hello) {
 		break
@@ -71,7 +74,7 @@ func TestCancelledStreamHidesTheBufferedResult(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	client := connect(t, Options{}, func(*http.Request) (*http.Response, error) {
-		return reply(200, textDelta("Hi")+completed, nil), nil
+		return fixture.Reply(200, textDelta("Hi")+completed, nil), nil
 	})
 	for event, err := range client.Stream(ctx, hello) {
 		cancel()
@@ -89,7 +92,7 @@ func TestPortableAnswers(t *testing.T) {
 		Name, Text string
 		Accepted   bool
 	}
-	load(t, "answers", &cases)
+	fixture.Load(t, "answers", &cases)
 	for _, f := range cases {
 		t.Run(f.Name, func(t *testing.T) {
 			client := scripted(t, ProtocolChat, func(*http.Request) (*http.Response, error) { return chatAnswer(f.Text, "stop"), nil })
@@ -109,7 +112,7 @@ func TestStructuredNeverDowngradesANativeSchema(t *testing.T) {
 	var body map[string]any
 	client := scripted(t, ProtocolAnthropic, func(r *http.Request) (*http.Response, error) {
 		body = sent(t, r)
-		return reply(200, `data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":"{\"port\":4173}"}}`+"\n\n"+
+		return fixture.Reply(200, `data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":"{\"port\":4173}"}}`+"\n\n"+
 			`data: {"type":"content_block_stop","index":0}`+"\n\n"+terminal["messages"], nil), nil
 	})
 	type preview struct{ Port int }
@@ -134,7 +137,7 @@ func TestStructuredNeverDowngradesANativeSchema(t *testing.T) {
 
 func TestStructuredRejectsARefusal(t *testing.T) {
 	client := scripted(t, ProtocolChat, func(*http.Request) (*http.Response, error) {
-		return reply(200, `data: {"choices":[{"delta":{"refusal":"declined"},"finish_reason":"stop"}]}`+"\n\n", nil), nil
+		return fixture.Reply(200, `data: {"choices":[{"delta":{"refusal":"declined"},"finish_reason":"stop"}]}`+"\n\n", nil), nil
 	})
 	_, response, err := client.Parse(t.Context(), hello, JSON[any]{Schema: json.RawMessage(`{}`), Parse: func([]byte) (any, error) {
 		t.Error("parsed a refusal")
@@ -178,7 +181,7 @@ var number = regexp.MustCompile(`\d+`)
 // local connects to an anonymous llama.cpp preset over Chat Completions.
 func local(t *testing.T, transport func(body map[string]any, messages []any) *http.Response) *Client {
 	t.Helper()
-	client, err := Connect("llama.cpp/fixture", Options{HTTPClient: &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+	client, err := Connect("llama.cpp/fixture", Options{HTTPClient: &http.Client{Transport: fixture.RoundTrip(func(r *http.Request) (*http.Response, error) {
 		body := sent(t, r)
 		return transport(body, body["messages"].([]any)), nil
 	})}})
@@ -194,7 +197,7 @@ func content(message any) string {
 }
 
 func portCall(revision, name string) *http.Response {
-	return reply(200, `data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"a","function":{"name":"`+name+`","arguments":"{\"revision\":`+revision+`}"}}]},"finish_reason":"tool_calls"}]}`+"\n\n", nil)
+	return fixture.Reply(200, `data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"a","function":{"name":"`+name+`","arguments":"{\"revision\":`+revision+`}"}}]},"finish_reason":"tool_calls"}]}`+"\n\n", nil)
 }
 
 func TestProbeRequiresExplicitWork(t *testing.T) {
@@ -268,7 +271,7 @@ func TestProbeReplaysTheToolOutputAndCorrectsArguments(t *testing.T) {
 }
 
 func TestProbeKeepsRequestErrorsApartAndPrivate(t *testing.T) {
-	client := local(t, func(map[string]any, []any) *http.Response { return reply(503, "private response", nil) })
+	client := local(t, func(map[string]any, []any) *http.Response { return fixture.Reply(503, "private response", nil) })
 	got, err := client.Probe(t.Context(), ProbeOptions{Tools: true})
 	if result := got[ProbeTools]; err != nil || result.Status != "error" || result.Reason != "request" || result.HTTPStatus != 503 || strings.Contains(fmt.Sprint(got), "private") {
 		t.Fatal(got, err)

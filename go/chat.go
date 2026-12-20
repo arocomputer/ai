@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf16"
+
+	"aro.computer/ai/internal/js"
 )
 
 type chatClient struct {
@@ -24,14 +26,14 @@ func Chat(endpoint Endpoint) Provider {
 func (c chatClient) Generate(ctx context.Context, req Request) (Reply, error) {
 	messages := []any{}
 	if req.Instructions != "" {
-		messages = append(messages, obj{"role": "system", "content": req.Instructions})
+		messages = append(messages, js.Object{"role": "system", "content": req.Instructions})
 	}
 	for _, m := range req.Messages {
 		switch m.Role {
 		case "user":
-			messages = append(messages, obj{"role": "user", "content": m.Text})
+			messages = append(messages, js.Object{"role": "user", "content": m.Text})
 		case "tool":
-			messages = append(messages, obj{"role": "tool", "tool_call_id": m.ID, "content": m.Output})
+			messages = append(messages, js.Object{"role": "tool", "tool_call_id": m.ID, "content": m.Output})
 		case "assistant":
 			signatures := map[string]string{}
 			if c.google && m.Native != nil && m.Native.Protocol == ProtocolChat {
@@ -42,16 +44,16 @@ func (c chatClient) Generate(ctx context.Context, req Request) (Reply, error) {
 					}
 				}
 			}
-			message := obj{"role": "assistant", "content": nil}
+			message := js.Object{"role": "assistant", "content": nil}
 			if m.Text != "" {
 				message["content"] = m.Text
 			}
 			if len(m.Calls) > 0 {
-				calls := make([]obj, len(m.Calls))
+				calls := make([]js.Object, len(m.Calls))
 				for i, call := range m.Calls {
-					calls[i] = obj{"id": call.ID, "type": "function", "function": obj{"name": call.Name, "arguments": call.Arguments}}
+					calls[i] = js.Object{"id": call.ID, "type": "function", "function": js.Object{"name": call.Name, "arguments": call.Arguments}}
 					if signature, ok := signatures[call.ID]; ok {
-						calls[i]["extra_content"] = obj{"google": obj{"thought_signature": signature}}
+						calls[i]["extra_content"] = js.Object{"google": js.Object{"thought_signature": signature}}
 					}
 				}
 				message["tool_calls"] = calls
@@ -61,7 +63,7 @@ func (c chatClient) Generate(ctx context.Context, req Request) (Reply, error) {
 			return Reply{}, errors.New("ai: invalid message role")
 		}
 	}
-	body := obj{"model": req.Model, "messages": messages, "stream": true, "stream_options": obj{"include_usage": true}}
+	body := js.Object{"model": req.Model, "messages": messages, "stream": true, "stream_options": js.Object{"include_usage": true}}
 	if req.Effort != "" {
 		body["reasoning_effort"] = req.Effort
 	}
@@ -69,26 +71,26 @@ func (c chatClient) Generate(ctx context.Context, req Request) (Reply, error) {
 		body["max_tokens"] = req.Max
 	}
 	if len(req.Tools) > 0 {
-		tools := make([]obj, len(req.Tools))
+		tools := make([]js.Object, len(req.Tools))
 		for i, tool := range req.Tools {
 			f := function(tool, "parameters")
 			delete(f, "type")
-			tools[i] = obj{"type": "function", "function": f}
+			tools[i] = js.Object{"type": "function", "function": f}
 		}
 		body["tools"] = tools
 		if choice := req.Choice; choice.Name != "" {
-			body["tool_choice"] = obj{"type": "function", "function": obj{"name": choice.Name}}
+			body["tool_choice"] = js.Object{"type": "function", "function": js.Object{"name": choice.Name}}
 			body["parallel_tool_calls"] = false
 		} else if choice.Mode != "" {
 			body["tool_choice"] = choice.Mode
 		}
 	}
 	if req.Schema != nil {
-		schema := obj{"name": "answer", "schema": req.Schema}
+		schema := js.Object{"name": "answer", "schema": req.Schema}
 		if req.Strict {
 			schema["strict"] = true
 		}
-		body["response_format"] = obj{"type": "json_schema", "json_schema": schema}
+		body["response_format"] = js.Object{"type": "json_schema", "json_schema": schema}
 	}
 	return send(ctx, c.endpoint, "/chat/completions", bearer, req, body, func(stream *events, onText func(string)) (Reply, error) {
 		return decodeChat(stream, onText, c.google)
@@ -106,7 +108,7 @@ func decodeChat(stream *events, onText func(string), google bool) (Reply, error)
 	var signed []int64
 	var text strings.Builder
 	var finish any
-	var model, input, output, cached any = undef, undef, undef, undef
+	var model, input, output, cached any = js.Undefined, js.Undefined, js.Undefined, js.Undefined
 	refusal := false
 	for {
 		f, ok, err := stream.next()
@@ -117,20 +119,20 @@ func decodeChat(stream *events, onText func(string), google bool) (Reply, error)
 			break
 		}
 		data := f.data
-		if failure := at(data, "error"); truthy(failure) {
-			return Reply{}, streamError(at(failure, "message"), "the provider reported an error",
-				firstValue(at(failure, "code"), at(failure, "type")))
+		if failure := js.At(data, "error"); js.Truthy(failure) {
+			return Reply{}, streamError(js.At(failure, "message"), "the provider reported an error",
+				js.First(js.At(failure, "code"), js.At(failure, "type")))
 		}
-		model = firstValue(at(data, "model"), model)
-		if usage := at(data, "usage"); truthy(usage) {
-			input = firstValue(at(usage, "prompt_tokens"), input)
-			output = firstValue(at(usage, "completion_tokens"), output)
-			cached = firstValue(at(at(usage, "prompt_tokens_details"), "cached_tokens"), cached)
+		model = js.First(js.At(data, "model"), model)
+		if usage := js.At(data, "usage"); js.Truthy(usage) {
+			input = js.First(js.At(usage, "prompt_tokens"), input)
+			output = js.First(js.At(usage, "completion_tokens"), output)
+			cached = js.First(js.At(js.At(usage, "prompt_tokens_details"), "cached_tokens"), cached)
 		}
 		// A string indexes like a list of characters, as in the TypeScript client.
 		var choice any
 		count := 0
-		switch choices := at(data, "choices").(type) {
+		switch choices := js.At(data, "choices").(type) {
 		case []any:
 			if count = len(choices); count > 0 {
 				choice = choices[0]
@@ -140,21 +142,21 @@ func decodeChat(stream *events, onText func(string), google bool) (Reply, error)
 				choice = choices
 			}
 		}
-		if !truthy(choice) {
+		if !js.Truthy(choice) {
 			continue
 		}
-		if index := at(choice, "index"); count != 1 || !absent(index) && !same(index, json.Number("0")) {
+		if index := js.At(choice, "index"); count != 1 || !js.Absent(index) && !js.Same(index, json.Number("0")) {
 			return Reply{}, invalid("unexpected Chat choice")
 		}
 		if finish != nil {
 			return Reply{}, invalid("choice after terminal event")
 		}
-		delta := at(choice, "delta")
-		refusal = refusal || truthy(at(delta, "refusal"))
-		if truthy(at(delta, "function_call")) {
+		delta := js.At(choice, "delta")
+		refusal = refusal || js.Truthy(js.At(delta, "refusal"))
+		if js.Truthy(js.At(delta, "function_call")) {
 			return Reply{}, invalid("legacy function call is unsupported")
 		}
-		if content := at(delta, "content"); !absent(content) {
+		if content := js.At(delta, "content"); !js.Absent(content) {
 			s, ok := content.(string)
 			if !ok {
 				return Reply{}, invalid("invalid Chat text delta")
@@ -162,20 +164,20 @@ func decodeChat(stream *events, onText func(string), google bool) (Reply, error)
 			text.WriteString(s)
 			onText(s)
 		}
-		fragments, listed := at(delta, "tool_calls").([]any)
-		if !absent(at(delta, "tool_calls")) && !listed {
+		fragments, listed := js.At(delta, "tool_calls").([]any)
+		if !js.Absent(js.At(delta, "tool_calls")) && !listed {
 			return Reply{}, invalid("invalid tool fragments")
 		}
 		for _, t := range fragments {
 			if _, list := t.([]any); !list {
-				if _, ok := t.(obj); !ok {
+				if _, ok := t.(js.Object); !ok {
 					return Reply{}, invalid("invalid tool fragment")
 				}
 			}
 			i := length
-			if index := at(t, "index"); !absent(index) {
+			if index := js.At(t, "index"); !js.Absent(index) {
 				var ok bool
-				if i, ok = safeInt(index); !ok {
+				if i, ok = js.Int(index); !ok {
 					i = -1
 				}
 			}
@@ -188,7 +190,7 @@ func decodeChat(stream *events, onText func(string), google bool) (Reply, error)
 				parts[i] = p
 				length = max(length, i+1)
 			}
-			if signature := at(at(at(t, "extra_content"), "google"), "thought_signature"); google && !absent(signature) {
+			if signature := js.At(js.At(js.At(t, "extra_content"), "google"), "thought_signature"); google && !js.Absent(signature) {
 				s, ok := signature.(string)
 				previous, seen := signatures[i]
 				if !ok || s == "" || seen && previous != s {
@@ -199,25 +201,25 @@ func decodeChat(stream *events, onText func(string), google bool) (Reply, error)
 				}
 				signatures[i] = s
 			}
-			if kind := at(t, "type"); truthy(kind) && kind != "function" {
+			if kind := js.At(t, "type"); js.Truthy(kind) && kind != "function" {
 				return Reply{}, invalid("unsupported tool call type")
 			}
-			if id := at(t, "id"); truthy(id) {
-				if truthy(p.id) && !same(id, p.id) {
+			if id := js.At(t, "id"); js.Truthy(id) {
+				if js.Truthy(p.id) && !js.Same(id, p.id) {
 					return Reply{}, invalid("conflicting tool call IDs")
 				}
 				p.id = id
 			}
-			name, arguments := at(at(t, "function"), "name"), at(at(t, "function"), "arguments")
+			name, arguments := js.At(js.At(t, "function"), "name"), js.At(js.At(t, "function"), "arguments")
 			nameText, okName := name.(string)
 			argumentsText, okArguments := arguments.(string)
-			if !absent(name) && !okName || !absent(arguments) && !okArguments {
+			if !js.Absent(name) && !okName || !js.Absent(arguments) && !okArguments {
 				return Reply{}, invalid("invalid tool fragment")
 			}
 			p.name += nameText
 			p.arguments += argumentsText
 		}
-		if reason := at(choice, "finish_reason"); truthy(reason) {
+		if reason := js.At(choice, "finish_reason"); js.Truthy(reason) {
 			finish = reason
 		}
 	}
@@ -245,7 +247,7 @@ func decodeChat(stream *events, onText func(string), google bool) (Reply, error)
 	if len(signed) > 0 {
 		native = &Native{Protocol: ProtocolChat}
 		for _, i := range signed {
-			raw, err := encode(obj{"id": calls[i].id, "signature": signatures[i]})
+			raw, err := js.Encode(js.Object{"id": calls[i].id, "signature": signatures[i]})
 			if err != nil {
 				return Reply{}, err
 			}

@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf16"
+
+	"aro.computer/ai/internal/js"
 )
 
 var defaultLimits = Limits{Request: 8 << 20, Response: 16 << 20, Event: 2 << 20, Error: 64 << 10}
@@ -186,7 +188,7 @@ func send(ctx context.Context, endpoint Endpoint, path string, auth func(key str
 			req.OnText(delta)
 		}
 	}
-	payload, err := encode(body)
+	payload, err := js.Encode(body)
 	if err != nil {
 		return Reply{}, err
 	}
@@ -306,23 +308,23 @@ func retryAfter(value string) *time.Duration {
 func decodeError(status int, body []byte, wait *time.Duration) *Error {
 	var id, explanation string
 	content := strings.TrimPrefix(strings.ToValidUTF8(string(body), "\uFFFD"), "\uFEFF")
-	if v, ok := parseValue([]byte(content)); ok && v != nil {
+	if v, ok := js.Parse([]byte(content)); ok && v != nil {
 		detail := v
-		if nested, ok := at(v, "error").(obj); ok {
+		if nested, ok := js.At(v, "error").(js.Object); ok {
 			detail = nested
 		}
-		if message, ok := at(detail, "message").(string); ok && message != "" {
+		if message, ok := js.At(detail, "message").(string); ok && message != "" {
 			explanation = message
-		} else if message, ok := at(v, "error").(string); ok && message != "" {
+		} else if message, ok := js.At(v, "error").(string); ok && message != "" {
 			explanation = message
-		} else if message, ok := at(v, "detail").(string); ok {
+		} else if message, ok := js.At(v, "detail").(string); ok {
 			explanation = message
 		}
-		if code := firstValue(at(detail, "code"), at(detail, "type")); code != undef {
-			id = text(code)
+		if code := js.First(js.At(detail, "code"), js.At(detail, "type")); code != js.Undefined {
+			id = js.Text(code)
 		}
 	} else {
-		units := utf16.Encode([]rune(trim(content)))
+		units := utf16.Encode([]rune(js.Trim(content)))
 		explanation = string(utf16.Decode(units[:min(len(units), 300)]))
 	}
 	e := failed("HTTP "+strconv.Itoa(status), status, id, explanation)

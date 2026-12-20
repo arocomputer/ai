@@ -1,7 +1,8 @@
 // Check cancellation at credential, transport, stream and retry boundaries.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { connect, responses, withRetries, ProviderError, type Stats } from "../ts/index.ts"
+import { connect, ProviderError, type Stats } from "../ts/index.ts"
+import { responses, retry } from "../ts/protocols/index.ts"
 import { stream } from "./stream.ts"
 
 const input = {
@@ -78,7 +79,7 @@ for (const kind of ["event", "response", "error"] as const) {
   test(kind + " overflow closes the body and skips transient retries", async () => {
     let cancelled = false,
       attempts = 0
-    const client = withRetries(
+    const client = retry(
       responses({
         ...endpoint,
         limits: { [kind]: 8 },
@@ -144,22 +145,22 @@ test("request ID, reported model, timing, bytes and explicit zero usage survive 
 test("abort during retry backoff cannot start another attempt", async () => {
   const stop = new AbortController()
   let calls = 0
-  const client = withRetries(
+  const client = retry(
     {
       async generate() {
         calls++
         throw new ProviderError("busy", { status: 503 })
       },
     },
-    () => setTimeout(() => stop.abort(), 0),
   )
-  await assert.rejects(client.generate({ ...input, signal: stop.signal }), { name: "AbortError" })
+  const onRetry = () => void setTimeout(() => stop.abort(), 0)
+  await assert.rejects(client.generate({ ...input, signal: stop.signal, onRetry }), { name: "AbortError" })
   assert.equal(calls, 1)
 })
 
 test("zero Retry-After cannot cause an unlimited retry loop", async () => {
   let count = 0
-  const client = withRetries(
+  const client = retry(
     responses({
       ...endpoint,
       fetch: async () => {
@@ -243,7 +244,7 @@ test("cancelling one wait for a shared renewal leaves the other turn intact", as
 
 test("a failed renewal never sends a second request with the rejected key", async () => {
   let sends = 0
-  const client = withRetries(
+  const client = retry(
     responses({
       ...endpoint,
       key: async (refresh) => {

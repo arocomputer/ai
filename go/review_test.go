@@ -11,6 +11,8 @@ import (
 	"testing"
 	"testing/iotest"
 	"time"
+
+	"aro.computer/ai/internal/fixture"
 )
 
 func TestLoopbackHostsMustBeSpelledAsTheProxyBypassExpects(t *testing.T) {
@@ -31,7 +33,7 @@ func TestNativeReplayHoldsTheItemsThatWereValidated(t *testing.T) {
 		return `{"type":"function_call","id":"fc_1","call_id":"c1","name":"` + name + `","arguments":"{}","status":"completed"}`
 	}
 	body := `data: {"type":"response.completed","response":{"status":"completed","output":[` + call("lookup") + `],"Output":[` + call("other") + `]}}` + "\n\n"
-	client := scripted(t, ProtocolResponses, func(*http.Request) (*http.Response, error) { return reply(200, body, nil), nil })
+	client := scripted(t, ProtocolResponses, func(*http.Request) (*http.Response, error) { return fixture.Reply(200, body, nil), nil })
 	got, err := client.Generate(t.Context(), Turn{Messages: []Message{{Role: "user", Text: "hi"}}})
 	if err != nil || len(got.Calls) != 1 || got.Calls[0].Name != "lookup" ||
 		len(got.Message.Native.Items) != 1 || !strings.Contains(string(got.Message.Native.Items[0]), `"lookup"`) {
@@ -80,7 +82,7 @@ func TestARepliedChoiceIsEnforced(t *testing.T) {
 		"a batch beyond the named tool": {Named("lookup"), called("lookup", "finish")},
 		"a tool that was never offered": {Auto, called("delete")},
 	} {
-		client := scripted(t, ProtocolChat, func(*http.Request) (*http.Response, error) { return reply(200, c.body, nil), nil })
+		client := scripted(t, ProtocolChat, func(*http.Request) (*http.Response, error) { return fixture.Reply(200, c.body, nil), nil })
 		got, err := client.Generate(t.Context(), Turn{Messages: []Message{{Role: "user", Text: "hi"}}, Tools: tools, Choice: c.choice})
 		if code(err) != "invalid_turn" || len(got.Calls) != 0 {
 			t.Errorf("%s: %+v %v", name, got.Message, err)
@@ -115,7 +117,7 @@ func TestChatCountsAnImpliedToolIndexAgainstTheLimit(t *testing.T) {
 	var body strings.Builder
 	body.WriteString(`data: {"choices":[{"delta":{"tool_calls":[{"index":4095,"id":"a","function":{"name":"lookup","arguments":"{}"}}]}}]}` + "\n\n")
 	body.WriteString(`data: {"choices":[{"delta":{"tool_calls":[{"id":"b","function":{"name":"lookup","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}` + "\n\ndata: [DONE]\n\n")
-	client := scripted(t, ProtocolChat, func(*http.Request) (*http.Response, error) { return reply(200, body.String(), nil), nil })
+	client := scripted(t, ProtocolChat, func(*http.Request) (*http.Response, error) { return fixture.Reply(200, body.String(), nil), nil })
 	_, err := client.Generate(t.Context(), Turn{Messages: []Message{{Role: "user", Text: "hi"}}})
 	var failure *Error
 	if !errors.As(err, &failure) || failure.Message != "invalid tool index" {
@@ -144,16 +146,10 @@ func TestALongEventReadByteByByteIsCheckedOnce(t *testing.T) {
 	}
 }
 
-func TestAByteOrderMarkDoesNotHideAnErrorCodeOrAModelList(t *testing.T) {
+func TestAByteOrderMarkDoesNotHideAnErrorCode(t *testing.T) {
 	failure := decodeError(429, []byte("\uFEFF"+`{"error":{"code":"insufficient_quota","message":"Quota exhausted"}}`), nil)
 	if failure.Code != "insufficient_quota" || transient(failure) {
 		t.Fatalf("%+v", failure)
-	}
-	list, err := Discover(t.Context(), Endpoint{URL: "https://example.invalid/v1", HTTPClient: &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) {
-		return reply(200, "\uFEFF"+`{"data":[{"id":"a"}]}`, nil), nil
-	})}})
-	if err != nil || len(list.Models) != 1 {
-		t.Fatal(list, err)
 	}
 }
 
@@ -173,7 +169,7 @@ func TestGuardsForAMissingDecoderAndAMissingSchema(t *testing.T) {
 	requests := 0
 	client := scripted(t, ProtocolChat, func(*http.Request) (*http.Response, error) {
 		requests++
-		return reply(200, "", nil), nil
+		return fixture.Reply(200, "", nil), nil
 	})
 	for _, schema := range []string{"", "null", "[]", `"object"`} {
 		for _, prompt := range []bool{false, true} {
@@ -182,22 +178,5 @@ func TestGuardsForAMissingDecoderAndAMissingSchema(t *testing.T) {
 				t.Fatal("sent an unconstrained request for schema", schema)
 			}
 		}
-	}
-}
-
-func TestOpenCodeGoAcceptsAnyWholeNumberSpelling(t *testing.T) {
-	meter := `{"status":"ok","percent":5e0,"resetsAt":"2027-02-01T12:00:00Z"}`
-	client := &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) {
-		return reply(200, `{"usage":{"rolling":`+meter+`,"weekly":`+meter+`,"monthly":`+meter+`}}`, nil), nil
-	})}
-	if usage, err := OpenCodeGoUsage(t.Context(), GoAccount{Key: "test", HTTPClient: client}); err != nil || usage.Weekly.Percent != 5 {
-		t.Fatal(usage, err)
-	}
-}
-
-func TestOpenRouterKeepsAnEscapedCallbackPath(t *testing.T) {
-	signIn, err := BeginOpenRouter(OpenRouterOptions{CallbackURL: "https://example.invalid/auth%20done"})
-	if err != nil || !strings.Contains(signIn.URL, "callback_url=https%3A%2F%2Fexample.invalid%2Fauth%2520done&") {
-		t.Fatal(signIn, err)
 	}
 }

@@ -60,7 +60,7 @@ turn to see the failed attempt number, HTTP status, error code and planned
 
 For control over the retry budget and slow-attempt threshold, wrap a
 lower-level provider such as `chat`, `responses` or `anthropic` with
-`withRetries`.
+`retry`.
 
 To try this with a [local server](providers.md#local-servers), save the
 example as `retry.mts`, set `MODEL` and adjust the URL and key for your
@@ -68,10 +68,11 @@ server. Run `bun retry.mts` or `node retry.mts`. The reply goes to standard
 output and each attempt's timing goes to standard error.
 
 ```ts
-import { chat, user, withRetries } from "@arocomputer/ai"
+import { user } from "@arocomputer/ai"
+import { chat, retry } from "@arocomputer/ai/protocols"
 
 const local = chat({ url: "http://127.0.0.1:11434/v1", key: "" })
-const client = withRetries(local, undefined, {
+const client = retry(local, {
   attempts: 2,
   budget: 10_000,
   slow: 3_000,
@@ -93,7 +94,7 @@ took more than three seconds or if the wait would push total elapsed time
 past ten seconds. The 12-second abort signal can also stop a request
 already in progress.
 
-By default, `withRetries` allows four attempts, a 60-second retry budget and a
+By default, `retry` allows four attempts, a 60-second retry budget and a
 20-second threshold for a slow attempt. If the provider sends a valid
 `Retry-After` delay or date, Ai waits that long or stops if the wait
 exceeds the remaining budget. Use whole seconds or an HTTP date.

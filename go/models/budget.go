@@ -1,6 +1,10 @@
-package ai
+package models
 
-import "errors"
+import (
+	"errors"
+
+	"aro.computer/ai/internal/js"
+)
 
 // TokenLimits holds the token limits a catalog or a server reports. A nil
 // field is unknown, which is different from zero.
@@ -46,7 +50,7 @@ func smaller(a, b *int64) *int64 {
 // or a missing input count leave the affected headroom nil instead of guessing.
 func (limits TokenLimits) Budget(need TokenNeed) (TokenBudget, error) {
 	for _, n := range []*int64{limits.Context, limits.Input, limits.Output, need.Input, &need.Output, &need.Reserve} {
-		if n != nil && (*n < 0 || *n > maxSafe) {
+		if n != nil && (*n < 0 || *n > js.MaxSafe) {
 			return TokenBudget{}, errors.New("ai: invalid token count or limit")
 		}
 	}

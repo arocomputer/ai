@@ -27,8 +27,8 @@ function ratesFor(price: Prices, input: number): Rates | undefined {
   return rates
 }
 
-/** Estimate the text-token components in USD. Unknown usage or rates have no estimate. */
-export function costBreakdown(model: Model, reply: Pick<Reply, "usage">) {
+/** Estimate the text-token components and their total in USD. Unknown usage or rates have no estimate. */
+export function cost(model: Model, reply: Pick<Reply, "usage">) {
   if (!reply.usage || !model.cost) return
   const { input, output, cached, written = 0 } = reply.usage
   if (![input, output, cached, written].every((n) => Number.isSafeInteger(n) && n >= 0)) return
@@ -51,8 +51,4 @@ export function costBreakdown(model: Model, reply: Pick<Reply, "usage">) {
     written: costs[3] / 1e6,
     total: total / 1e6,
   }
-}
-
-export function estimateCost(model: Model, reply: Pick<Reply, "usage">): number | undefined {
-  return costBreakdown(model, reply)?.total
 }

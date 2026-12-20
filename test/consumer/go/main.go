@@ -15,6 +15,9 @@ import (
 	"aro.computer/ai"
 	"aro.computer/ai/chatgpt"
 	"aro.computer/ai/credentials"
+	"aro.computer/ai/models"
+	"aro.computer/ai/opencode"
+	"aro.computer/ai/openrouter"
 )
 
 // scripted answers every request with one synthetic Chat Completions stream.
@@ -58,5 +61,6 @@ func main() {
 	}
 	// The other public packages must import from outside the module too.
 	_, _ = chatgpt.UsagePage, credentials.ErrRejected
+	_, _, _ = models.Source, opencode.Usage, openrouter.Begin
 	fmt.Println(reply.Outcome, calls[0].Name, calls[0].Args.(lookup).Service, reply.Usage.Input)
 }

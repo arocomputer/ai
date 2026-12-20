@@ -1,4 +1,4 @@
-import type { Protocol } from "../turn.ts"
+import type { Key, Protocol } from "../turn.ts"
 
 export const endpoints = {
   openai: "https://api.openai.com/v1",
@@ -28,6 +28,16 @@ export function needsKey(provider: ProviderName, baseURL: string) {
   if (provider === "openai" || provider === "anthropic")
     return baseURL.replace(/\/+$/, "") === endpoints[provider]
   return provider !== "custom" && provider !== "llama.cpp" && provider !== "ollama"
+}
+
+/** Reject missing or malformed credentials before sending the user's prompt. */
+export function goKey(key: Key): Key {
+  function validate(value: string) {
+    if (typeof value !== "string" || !value.trim()) throw new Error("Missing OpenCode Go key")
+    if (/[^!-~]/.test(value)) throw new Error("Invalid OpenCode Go key")
+    return value
+  }
+  return typeof key === "function" ? async (renew) => validate(await key(renew)) : validate(key)
 }
 
 export function destination(provider: ProviderName, url?: string, override?: Protocol) {

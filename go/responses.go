@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+
+	"aro.computer/ai/internal/js"
 )
 
 // ResponsesOptions adjusts the Responses request for a server.
@@ -42,9 +44,9 @@ func (c responsesClient) Generate(ctx context.Context, req Request) (Reply, erro
 	for _, m := range req.Messages {
 		switch m.Role {
 		case "user":
-			input = append(input, obj{"type": "message", "role": "user", "content": []obj{{"type": "input_text", "text": m.Text}}})
+			input = append(input, js.Object{"type": "message", "role": "user", "content": []js.Object{{"type": "input_text", "text": m.Text}}})
 		case "tool":
-			input = append(input, obj{"type": "function_call_output", "call_id": m.ID, "output": m.Output})
+			input = append(input, js.Object{"type": "function_call_output", "call_id": m.ID, "output": m.Output})
 		case "assistant":
 			if m.Native != nil && m.Native.Protocol == ProtocolResponses {
 				for _, item := range m.Native.Items {
@@ -53,10 +55,10 @@ func (c responsesClient) Generate(ctx context.Context, req Request) (Reply, erro
 				continue
 			}
 			if m.Text != "" {
-				input = append(input, obj{"type": "message", "role": "assistant", "content": []obj{{"type": "output_text", "text": m.Text}}})
+				input = append(input, js.Object{"type": "message", "role": "assistant", "content": []js.Object{{"type": "output_text", "text": m.Text}}})
 			}
 			for _, call := range m.Calls {
-				input = append(input, obj{"type": "function_call", "call_id": call.ID, "name": call.Name, "arguments": call.Arguments})
+				input = append(input, js.Object{"type": "function_call", "call_id": call.ID, "name": call.Name, "arguments": call.Arguments})
 			}
 		default:
 			return Reply{}, errors.New("ai: invalid message role")
@@ -65,7 +67,7 @@ func (c responsesClient) Generate(ctx context.Context, req Request) (Reply, erro
 	if input == nil {
 		input = []any{}
 	}
-	body := obj{"model": req.Model, "input": input, "stream": true, "store": false}
+	body := js.Object{"model": req.Model, "input": input, "stream": true, "store": false}
 	if req.Max > 0 {
 		body["max_output_tokens"] = req.Max
 	}
@@ -76,7 +78,7 @@ func (c responsesClient) Generate(ctx context.Context, req Request) (Reply, erro
 		body["include"] = []string{"reasoning.encrypted_content"}
 	}
 	if req.Effort != "" {
-		body["reasoning"] = obj{"effort": req.Effort}
+		body["reasoning"] = js.Object{"effort": req.Effort}
 	}
 	if len(req.Tools) > 0 {
 		choice := req.Choice
@@ -93,27 +95,27 @@ func (c responsesClient) Generate(ctx context.Context, req Request) (Reply, erro
 				}
 				body["tool_choice"] = "required"
 			} else {
-				body["tool_choice"] = obj{"type": "function", "name": choice.Name}
+				body["tool_choice"] = js.Object{"type": "function", "name": choice.Name}
 			}
 		} else if choice.Mode != "" {
 			body["tool_choice"] = choice.Mode
 		}
-		functions := make([]obj, 0, len(tools))
+		functions := make([]js.Object, 0, len(tools))
 		for _, tool := range tools {
 			functions = append(functions, function(tool, "parameters"))
 		}
 		if namespace != "" {
-			body["tools"] = []obj{{"type": "namespace", "name": namespace, "description": "Application tools.", "tools": functions}}
+			body["tools"] = []js.Object{{"type": "namespace", "name": namespace, "description": "Application tools.", "tools": functions}}
 		} else {
 			body["tools"] = functions
 		}
 	}
 	if req.Schema != nil {
-		format := obj{"type": "json_schema", "name": "answer", "schema": req.Schema}
+		format := js.Object{"type": "json_schema", "name": "answer", "schema": req.Schema}
 		if req.Strict {
 			format["strict"] = true
 		}
-		body["text"] = obj{"format": format}
+		body["text"] = js.Object{"format": format}
 	}
 	return send(ctx, c.endpoint, "/responses", bearer, req, body, func(stream *events, onText func(string)) (Reply, error) {
 		return decodeResponses(stream, onText, namespace)
@@ -121,8 +123,8 @@ func (c responsesClient) Generate(ctx context.Context, req Request) (Reply, erro
 }
 
 // function encodes a tool with its schema under the protocol's field name.
-func function(tool Tool, schema string) obj {
-	f := obj{"type": "function", "name": tool.Name, "description": tool.Description}
+func function(tool Tool, schema string) js.Object {
+	f := js.Object{"type": "function", "name": tool.Name, "description": tool.Description}
 	if tool.Schema != nil {
 		f[schema] = tool.Schema
 	}
@@ -136,15 +138,15 @@ type item struct {
 }
 
 func checkStatus(it any, partial bool) error {
-	status := at(it, "status")
-	if absent(status) || status == "completed" {
+	status := js.At(it, "status")
+	if js.Absent(status) || status == "completed" {
 		return nil
 	}
 	if status == "incomplete" {
 		if !partial {
 			return invalid("incomplete response item")
 		}
-	} else if kind := at(it, "type"); kind == "message" || kind == "function_call" {
+	} else if kind := js.At(it, "type"); kind == "message" || kind == "function_call" {
 		return invalid("unexpected item status")
 	}
 	return nil
@@ -171,7 +173,7 @@ func decodeResponses(stream *events, onText func(string), namespace string) (Rep
 		data := f.data
 		switch kind := f.kind(); kind {
 		case "response.output_text.delta":
-			delta, ok := at(data, "delta").(string)
+			delta, ok := js.At(data, "delta").(string)
 			if !ok {
 				return Reply{}, invalid("invalid response text delta")
 			}
@@ -180,16 +182,16 @@ func decodeResponses(stream *events, onText func(string), namespace string) (Rep
 		case "response.refusal.delta", "response.refusal.done":
 			refusal = true
 		case "response.output_item.added":
-			call := at(data, "item")
-			if at(call, "type") != "function_call" {
+			call := js.At(data, "item")
+			if js.At(call, "type") != "function_call" {
 				break
 			}
-			index, ok := safeInt(at(data, "output_index"))
+			index, ok := js.Int(js.At(data, "output_index"))
 			if !ok || index < 0 || pending[index] != nil || finished[index] {
 				return Reply{}, invalid("invalid tool announcement")
 			}
 			entry := &announced{item: call}
-			if args := at(call, "arguments"); args != undef {
+			if args := js.At(call, "arguments"); args != js.Undefined {
 				s, ok := args.(string)
 				if !ok {
 					return Reply{}, invalid("invalid initial tool arguments")
@@ -200,16 +202,16 @@ func decodeResponses(stream *events, onText func(string), namespace string) (Rep
 			}
 			pending[index] = entry
 		case "response.function_call_arguments.delta", "response.function_call_arguments.done":
-			index, ok := safeInt(at(data, "output_index"))
+			index, ok := js.Int(js.At(data, "output_index"))
 			call := pending[index]
 			if !ok || call == nil || call.done {
 				return Reply{}, invalid("unexpected tool arguments")
 			}
-			if id, itemID := at(call.item, "id"), at(data, "item_id"); truthy(id) && truthy(itemID) && !same(id, itemID) {
+			if id, itemID := js.At(call.item, "id"), js.At(data, "item_id"); js.Truthy(id) && js.Truthy(itemID) && !js.Same(id, itemID) {
 				return Reply{}, invalid("unexpected tool arguments")
 			}
 			if kind == "response.function_call_arguments.delta" {
-				delta, ok := at(data, "delta").(string)
+				delta, ok := js.At(data, "delta").(string)
 				if !ok {
 					return Reply{}, invalid("invalid tool delta")
 				}
@@ -218,7 +220,7 @@ func decodeResponses(stream *events, onText func(string), namespace string) (Rep
 				}
 				call.args = &delta
 			} else {
-				arguments, ok := at(data, "arguments").(string)
+				arguments, ok := js.At(data, "arguments").(string)
 				if !ok || call.args != nil && arguments != *call.args {
 					return Reply{}, invalid("conflicting tool arguments")
 				}
@@ -227,59 +229,59 @@ func decodeResponses(stream *events, onText func(string), namespace string) (Rep
 			}
 		case "response.output_item.done":
 			index, known := int64(-1), false
-			if v := at(data, "output_index"); v != undef {
+			if v := js.At(data, "output_index"); v != js.Undefined {
 				var ok bool
-				if index, ok = safeInt(v); !ok || index < 0 || finished[index] {
+				if index, ok = js.Int(v); !ok || index < 0 || finished[index] {
 					return Reply{}, invalid("invalid output index")
 				}
 				finished[index] = true
 				known = true
 			}
-			done := at(data, "item")
+			done := js.At(data, "item")
 			if call := pending[index]; known && call != nil {
-				conflict := at(done, "type") != "function_call" ||
-					call.args != nil && !same(*call.args, at(done, "arguments"))
+				conflict := js.At(done, "type") != "function_call" ||
+					call.args != nil && !js.Same(*call.args, js.At(done, "arguments"))
 				for _, key := range []string{"id", "call_id", "name", "namespace"} {
-					conflict = conflict || !same(at(call.item, key), at(done, key))
+					conflict = conflict || !js.Same(js.At(call.item, key), js.At(done, key))
 				}
 				if conflict {
 					return Reply{}, invalid("conflicting announced tool call")
 				}
 				delete(pending, index)
 			}
-			if _, ok := at(done, "type").(string); !ok {
+			if _, ok := js.At(done, "type").(string); !ok {
 				return Reply{}, invalid("invalid response item")
 			}
-			if at(done, "type") == "message" {
-				if parts, ok := at(done, "content").([]any); ok {
+			if js.At(done, "type") == "message" {
+				if parts, ok := js.At(done, "content").([]any); ok {
 					for _, part := range parts {
-						refusal = refusal || at(part, "type") == "refusal"
+						refusal = refusal || js.At(part, "type") == "refusal"
 					}
 				}
 			}
-			streamed = append(streamed, item{done, member(f.raw, "item")})
+			streamed = append(streamed, item{done, js.Member(f.raw, "item")})
 		case "response.completed", "response.incomplete":
-			r, ok := at(data, "response").(obj)
-			status := at(r, "status")
-			if !ok || status != undef && status != "completed" && status != "incomplete" {
+			r, ok := js.At(data, "response").(js.Object)
+			status := js.At(r, "status")
+			if !ok || status != js.Undefined && status != "completed" && status != "incomplete" {
 				return Reply{}, invalid("unexpected response status")
 			}
-			output, listed := at(r, "output").([]any)
-			if at(r, "output") != undef && !listed {
+			output, listed := js.At(r, "output").([]any)
+			if js.At(r, "output") != js.Undefined && !listed {
 				return Reply{}, invalid("invalid response output")
 			}
 			partial := kind == "response.incomplete" || status == "incomplete"
 			if !partial && len(pending) > 0 {
 				return Reply{}, invalid("unfinished tool call")
 			}
-			reason := at(at(r, "incomplete_details"), "reason")
-			if !absent(at(r, "error")) || !partial && !absent(reason) {
+			reason := js.At(js.At(r, "incomplete_details"), "reason")
+			if !js.Absent(js.At(r, "error")) || !partial && !js.Absent(reason) {
 				return Reply{}, invalid("conflicting response status")
 			}
 			final := streamed
 			if listed {
 				var raw []json.RawMessage
-				if json.Unmarshal(member(member(f.raw, "response"), "output"), &raw) != nil || len(raw) != len(output) {
+				if json.Unmarshal(js.Member(js.Member(f.raw, "response"), "output"), &raw) != nil || len(raw) != len(output) {
 					return Reply{}, invalid("invalid response output")
 				}
 				final = make([]item, len(output))
@@ -291,24 +293,24 @@ func decodeResponses(stream *events, onText func(string), namespace string) (Rep
 			var calls []looseCall
 			var text strings.Builder
 			for _, it := range final {
-				kind, ok := at(it.value, "type").(string)
+				kind, ok := js.At(it.value, "type").(string)
 				if !ok {
 					return Reply{}, invalid("invalid response item")
 				}
 				if err := checkStatus(it.value, partial); err != nil {
 					return Reply{}, err
 				}
-				if kind == "reasoning" && !truthy(at(it.value, "encrypted_content")) {
+				if kind == "reasoning" && !js.Truthy(js.At(it.value, "encrypted_content")) {
 					continue
 				}
 				kept = append(kept, it)
 				switch kind {
 				case "function_call":
-					name, ok := at(it.value, "name").(string)
+					name, ok := js.At(it.value, "name").(string)
 					if !ok {
 						return Reply{}, invalid("invalid tool name")
 					}
-					if space := at(it.value, "namespace"); truthy(space) && space != namespace {
+					if space := js.At(it.value, "namespace"); js.Truthy(space) && space != namespace {
 						return Reply{}, invalid("unexpected tool namespace")
 					}
 					if namespace != "" {
@@ -319,18 +321,18 @@ func decodeResponses(stream *events, onText func(string), namespace string) (Rep
 							}
 						}
 					}
-					calls = append(calls, looseCall{at(it.value, "call_id"), name, at(it.value, "arguments")})
+					calls = append(calls, looseCall{js.At(it.value, "call_id"), name, js.At(it.value, "arguments")})
 				case "message":
-					parts, ok := at(it.value, "content").([]any)
+					parts, ok := js.At(it.value, "content").([]any)
 					if !ok {
 						return Reply{}, invalid("invalid message")
 					}
 					for _, part := range parts {
-						switch at(part, "type") {
+						switch js.At(part, "type") {
 						case "refusal":
 							refusal = true
 						case "output_text":
-							s, ok := at(part, "text").(string)
+							s, ok := js.At(part, "text").(string)
 							if !ok {
 								return Reply{}, invalid("invalid output text")
 							}
@@ -345,19 +347,19 @@ func decodeResponses(stream *events, onText func(string), namespace string) (Rep
 					if err := checkStatus(it.value, partial); err != nil {
 						return Reply{}, err
 					}
-					if at(it.value, "type") == "function_call" {
+					if js.At(it.value, "type") == "function_call" {
 						proposed = append(proposed, it.value)
 					}
 				}
 				for _, it := range kept {
-					if at(it.value, "type") == "function_call" {
+					if js.At(it.value, "type") == "function_call" {
 						settled = append(settled, it.value)
 					}
 				}
 				conflict := len(proposed) != len(settled)
 				for i := 0; !conflict && i < len(proposed); i++ {
 					for _, key := range []string{"call_id", "name", "namespace", "arguments"} {
-						conflict = conflict || !same(at(proposed[i], key), at(settled[i], key))
+						conflict = conflict || !js.Same(js.At(proposed[i], key), js.At(settled[i], key))
 					}
 				}
 				if conflict {
@@ -382,7 +384,7 @@ func decodeResponses(stream *events, onText func(string), namespace string) (Rep
 			if partial {
 				fallback = "incomplete"
 			}
-			usage := at(r, "usage")
+			usage := js.At(r, "usage")
 			native := &Native{Protocol: ProtocolResponses, Items: make([]json.RawMessage, len(kept))}
 			for i, it := range kept {
 				native.Items[i] = it.raw
@@ -390,20 +392,20 @@ func decodeResponses(stream *events, onText func(string), namespace string) (Rep
 			return result(draft{
 				text:       text.String(),
 				calls:      calls,
-				model:      at(r, "model"),
-				stop:       firstValue(reason, status, fallback),
+				model:      js.At(r, "model"),
+				stop:       js.First(reason, status, fallback),
 				incomplete: incomplete,
 				native:     native,
-				input:      at(usage, "input_tokens"),
-				output:     at(usage, "output_tokens"),
-				cached:     at(at(usage, "input_tokens_details"), "cached_tokens"),
+				input:      js.At(usage, "input_tokens"),
+				output:     js.At(usage, "output_tokens"),
+				cached:     js.At(js.At(usage, "input_tokens_details"), "cached_tokens"),
 			})
 		case "response.failed":
-			failure := at(at(data, "response"), "error")
-			return Reply{}, streamError(at(failure, "message"), "the response failed", at(failure, "code"))
+			failure := js.At(js.At(data, "response"), "error")
+			return Reply{}, streamError(js.At(failure, "message"), "the response failed", js.At(failure, "code"))
 		case "error":
-			return Reply{}, streamError(firstTruthy(at(data, "message"), at(at(data, "error"), "message")),
-				"the provider reported an error", firstValue(at(data, "code"), at(at(data, "error"), "code")))
+			return Reply{}, streamError(firstTruthy(js.At(data, "message"), js.At(js.At(data, "error"), "message")),
+				"the provider reported an error", js.First(js.At(data, "code"), js.At(js.At(data, "error"), "code")))
 		}
 	}
 }
@@ -411,20 +413,20 @@ func decodeResponses(stream *events, onText func(string), namespace string) (Rep
 // streamError reports a failure the provider sent inside an HTTP 200 stream.
 func streamError(message any, summary string, code any) *Error {
 	var id, detail string
-	if truthy(message) {
-		detail = text(message)
+	if js.Truthy(message) {
+		detail = js.Text(message)
 	}
-	if !absent(code) {
-		id = text(code)
+	if !js.Absent(code) {
+		id = js.Text(code)
 	}
 	return failed(summary, 200, id, detail)
 }
 
 func firstTruthy(values ...any) any {
 	for _, v := range values {
-		if truthy(v) {
+		if js.Truthy(v) {
 			return v
 		}
 	}
-	return undef
+	return js.Undefined
 }

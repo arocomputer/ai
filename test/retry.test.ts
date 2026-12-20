@@ -1,17 +1,17 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { overflowed, ProviderError, withRetries } from "../ts/index.ts"
+import { overflowed, ProviderError } from "../ts/index.ts"
+import { retry } from "../ts/protocols/index.ts"
 
 test("an interruption after visible text cannot duplicate a streamed prefix", async () => {
   const output: string[] = []
-  const client = withRetries(
+  const client = retry(
     {
       async generate(req) {
         req.onText?.("once")
         throw new ProviderError("connection lost", { status: 503, wait: 0 })
       },
     },
-    () => assert.fail("unexpected replay"),
   )
   const turn = client.generate({
     model: "fixture",
@@ -19,6 +19,7 @@ test("an interruption after visible text cannot duplicate a streamed prefix", as
     messages: [],
     tools: [],
     onText: (s) => output.push(s),
+    onRetry: () => assert.fail("unexpected replay"),
   })
   await assert.rejects(turn, /connection lost/)
   assert.deepEqual(output, ["once"])
@@ -42,7 +43,7 @@ test("context overflow excludes unrelated field limits", () => {
 
 test("quota exhaustion does not replay a request like a temporary rate limit", async () => {
   let attempts = 0
-  const provider = withRetries({
+  const provider = retry({
     async generate() {
       attempts++
       throw new ProviderError("quota exhausted", { status: 429, code: "insufficient_quota", wait: 0 })

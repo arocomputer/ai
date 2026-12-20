@@ -3,20 +3,21 @@ package ai
 import (
 	"context"
 	"errors"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"aro.computer/ai/internal/fixture"
 )
 
 const completed = `data: {"type":"response.completed","response":{"status":"completed","usage":{"input_tokens":0,"output_tokens":0}}}` + "\n\n"
 
 var hello = Turn{Messages: []Message{{Role: "user", Text: "Hello"}}}
 
-func connect(t *testing.T, options Options, transport roundTrip) *Client {
+func connect(t *testing.T, options Options, transport fixture.RoundTrip) *Client {
 	t.Helper()
 	options.Protocol = ProtocolResponses
 	if options.URL == "" {
@@ -40,17 +41,6 @@ func code(err error) string {
 	return ""
 }
 
-// stalled is a body that delivers a prefix and then blocks until the request ends.
-func stalled(r *http.Request, prefix string) *http.Response {
-	reader, writer := io.Pipe()
-	go func() {
-		io.WriteString(writer, prefix)
-		<-r.Context().Done()
-		writer.CloseWithError(r.Context().Err())
-	}()
-	return &http.Response{StatusCode: 200, Header: http.Header{}, Body: reader}
-}
-
 func TestRejectedKeyIsRenewedOnce(t *testing.T) {
 	var keys, renewals []string
 	client := connect(t, Options{KeyFunc: func(_ context.Context, renew bool) (string, error) {
@@ -62,9 +52,9 @@ func TestRejectedKeyIsRenewedOnce(t *testing.T) {
 	}}, func(r *http.Request) (*http.Response, error) {
 		keys = append(keys, r.Header.Get("Authorization"))
 		if len(keys) == 1 {
-			return reply(401, "", nil), nil
+			return fixture.Reply(401, "", nil), nil
 		}
-		return reply(200, completed, map[string]string{"x-request-id": "req-2"}), nil
+		return fixture.Reply(200, completed, map[string]string{"x-request-id": "req-2"}), nil
 	})
 	var stats Stats
 	turn := hello
@@ -82,7 +72,7 @@ func TestRejectedKeyIsRenewedOnce(t *testing.T) {
 
 func TestSecondRejectionAndFailedRenewalStop(t *testing.T) {
 	requests := 0
-	transport := func(*http.Request) (*http.Response, error) { requests++; return reply(401, "", nil), nil }
+	transport := func(*http.Request) (*http.Response, error) { requests++; return fixture.Reply(401, "", nil), nil }
 	client := connect(t, Options{KeyFunc: func(context.Context, bool) (string, error) { return "k", nil }}, transport)
 	var failure *Error
 	if _, err := client.Generate(t.Context(), hello); !errors.As(err, &failure) || failure.Status != 401 || requests != 2 {
@@ -115,7 +105,7 @@ func TestByteLimitsStopWithoutRetrying(t *testing.T) {
 			requests := 0
 			client := connect(t, Options{Limits: c.limits, Retries: 2}, func(*http.Request) (*http.Response, error) {
 				requests++
-				return reply(c.status, c.body, nil), nil
+				return fixture.Reply(c.status, c.body, nil), nil
 			})
 			if _, err := client.Generate(t.Context(), hello); code(err) != name+"_limit" || requests != 1 {
 				t.Fatal(requests, err)
@@ -124,7 +114,7 @@ func TestByteLimitsStopWithoutRetrying(t *testing.T) {
 	}
 	// CRLF bytes count toward the event limit, and a request over budget never asks for a key.
 	client := connect(t, Options{Limits: Limits{Event: 8}}, func(*http.Request) (*http.Response, error) {
-		return reply(200, ": 12345\r\n\r\n"+completed, nil), nil
+		return fixture.Reply(200, ": 12345\r\n\r\n"+completed, nil), nil
 	})
 	if _, err := client.Generate(t.Context(), hello); code(err) != "event_limit" {
 		t.Fatal(err)
@@ -149,13 +139,13 @@ func TestDeadlines(t *testing.T) {
 	}
 	// Headers alone don't satisfy the first-byte deadline. Data starts the idle one.
 	client = connect(t, Options{Timeout: Timeout{First: 20 * time.Millisecond}}, func(r *http.Request) (*http.Response, error) {
-		return stalled(r, ""), nil
+		return fixture.Stalled(r, ""), nil
 	})
 	if _, err := client.Generate(t.Context(), hello); code(err) != "first_byte_timeout" {
 		t.Fatal(err)
 	}
 	client = connect(t, Options{Timeout: Timeout{First: time.Minute, Idle: 20 * time.Millisecond}}, func(r *http.Request) (*http.Response, error) {
-		return stalled(r, ": ping\n\n"), nil
+		return fixture.Stalled(r, ": ping\n\n"), nil
 	})
 	if _, err := client.Generate(t.Context(), hello); code(err) != "idle_timeout" {
 		t.Fatal(err)
@@ -169,7 +159,7 @@ func TestDeadlines(t *testing.T) {
 func TestCancellationStopsAPendingReadAndKeyLookup(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	client := connect(t, Options{}, func(r *http.Request) (*http.Response, error) {
-		return stalled(r, `data: {"type":"response.output_text.delta","delta":"Hi"}`+"\n\n"), nil
+		return fixture.Stalled(r, `data: {"type":"response.output_text.delta","delta":"Hi"}`+"\n\n"), nil
 	})
 	if _, err := client.run(ctx, hello, func(string) { cancel() }); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
@@ -205,7 +195,7 @@ func TestRetriesNeverReplayDeliveredText(t *testing.T) {
 	requests := 0
 	client := connect(t, Options{Retries: 3}, func(*http.Request) (*http.Response, error) {
 		requests++
-		return reply(200, `data: {"type":"response.output_text.delta","delta":"Hi"}`+"\n\n", nil), nil
+		return fixture.Reply(200, `data: {"type":"response.output_text.delta","delta":"Hi"}`+"\n\n", nil), nil
 	})
 	var text strings.Builder
 	if _, err := client.run(t.Context(), hello, func(delta string) { text.WriteString(delta) }); code(err) != "stream_interrupted" || requests != 1 || text.String() != "Hi" {
@@ -219,9 +209,9 @@ func TestRetryWaitsAreBounded(t *testing.T) {
 	client := connect(t, Options{Retries: 2}, func(*http.Request) (*http.Response, error) {
 		requests++
 		if requests < 3 {
-			return reply(503, "", map[string]string{"retry-after": "0"}), nil
+			return fixture.Reply(503, "", map[string]string{"retry-after": "0"}), nil
 		}
-		return reply(200, completed, nil), nil
+		return fixture.Reply(200, completed, nil), nil
 	})
 	turn := hello
 	turn.OnRetry = func(e RetryEvent) { waits = append(waits, e) }
@@ -234,8 +224,8 @@ func TestRetryWaitsAreBounded(t *testing.T) {
 		t.Fatal(requests, err)
 	}
 	// A wait longer than the budget fails at once instead of sleeping.
-	slow, err := WithRetries(Responses(Endpoint{URL: "https://example.invalid/v1", HTTPClient: &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) {
-		return reply(429, "", map[string]string{"retry-after": "3600"}), nil
+	slow, err := WithRetries(Responses(Endpoint{URL: "https://example.invalid/v1", HTTPClient: &http.Client{Transport: fixture.RoundTrip(func(*http.Request) (*http.Response, error) {
+		return fixture.Reply(429, "", map[string]string{"retry-after": "3600"}), nil
 	})}}, ResponsesOptions{}), RetryPolicy{})
 	if err != nil {
 		t.Fatal(err)

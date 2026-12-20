@@ -11,6 +11,7 @@ Short names, Claude effort levels and safer errors
 ### Improved
 
 - **Breaking:** names are shorter, and you connect with `ai.Connect("openai/gpt-5", ai.Options{Key: key})`. [Update your code](docs/migrate.md). Saved messages still work.
+- The catalog, OpenRouter sign-in and OpenCode Go usage have [their own packages](docs/migrate.md#import-by-topic): `models`, `openrouter` and `opencode`.
 - `client.Parse` replaces `ai.Structured`. Ai now needs Go 1.27.
 - `reply.Usage` is nil when the provider didn't report it.
 - `Connect` rejects a `Namespace` outside Responses, and ChatGPT plans reject `Max`. Ai used to ignore both.
@@ -56,6 +57,7 @@ Short names, Claude effort levels and safer errors
 ### Improved
 
 - **Breaking:** names are shorter, and you connect with `connect("openai/gpt-5", { key })`. [Update your code](docs/migrate.md). Saved messages still work.
+- The catalog, protocol clients, OpenRouter sign-in and OpenCode Go usage have [their own imports](docs/migrate.md#import-by-topic), such as `@arocomputer/ai/models`.
 - `stream` is the one way to read live text from a client. `onText` remains on the protocol clients.
 - `reply.usage` is absent when the provider didn't report it.
 - `connect` rejects a `namespace` outside Responses, and ChatGPT plans reject `max`. Ai used to ignore both.

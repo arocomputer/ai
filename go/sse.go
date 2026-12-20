@@ -5,12 +5,14 @@ import (
 	"io"
 	"strings"
 	"unicode/utf8"
+
+	"aro.computer/ai/internal/js"
 )
 
 // frame is one dispatched server-sent event whose data is a JSON object.
 type frame struct {
 	event string
-	data  obj
+	data  js.Object
 	raw   []byte
 }
 
@@ -115,8 +117,8 @@ func (e *events) next() (frame, bool, error) {
 				return frame{}, false, nil
 			}
 			raw := []byte(payload)
-			value, ok := parseValue(raw)
-			object, isObject := value.(obj)
+			value, ok := js.Parse(raw)
+			object, isObject := value.(js.Object)
 			if !ok || !isObject {
 				return frame{}, false, &Error{Message: "invalid event data", Status: 200}
 			}
@@ -141,8 +143,8 @@ func (e *events) next() (frame, bool, error) {
 
 // kind is the event's type field, falling back to the SSE event name.
 func (f frame) kind() string {
-	v := at(f.data, "type")
-	if absent(v) {
+	v := js.At(f.data, "type")
+	if js.Absent(v) {
 		return f.event
 	}
 	s, _ := v.(string)

@@ -7,14 +7,16 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"aro.computer/ai/internal/fixture"
 )
 
 // streams returns each protocol's portable turn as the bytes of an SSE body.
 func streams(t testing.TB) (contract, map[Protocol][]byte) {
 	var c contract
 	var cases []turnFixture
-	load(t, "contract", &c)
-	load(t, "turns", &cases)
+	fixture.Load(t, "contract", &c)
+	fixture.Load(t, "turns", &cases)
 	bodies := map[Protocol][]byte{}
 	for _, f := range cases {
 		var stream bytes.Buffer

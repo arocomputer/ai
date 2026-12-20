@@ -10,6 +10,10 @@
     "skipLibCheck": true,
     "paths": {
       "@arocomputer/ai": ["./ts/index.ts"],
+      "@arocomputer/ai/models": ["./ts/models/index.ts"],
+      "@arocomputer/ai/protocols": ["./ts/protocols/index.ts"],
+      "@arocomputer/ai/openrouter": ["./ts/providers/openrouter.ts"],
+      "@arocomputer/ai/opencode": ["./ts/providers/opencode.ts"],
       "@arocomputer/ai/chatgpt": ["./ts/providers/chatgpt.ts"]
     },
     "types": [

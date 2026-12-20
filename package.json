@@ -11,6 +11,10 @@
   "engines": { "node": ">=24" },
   "exports": {
     ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./models": { "types": "./dist/models/index.d.ts", "default": "./dist/models/index.js" },
+    "./protocols": { "types": "./dist/protocols/index.d.ts", "default": "./dist/protocols/index.js" },
+    "./openrouter": { "types": "./dist/providers/openrouter.d.ts", "default": "./dist/providers/openrouter.js" },
+    "./opencode": { "types": "./dist/providers/opencode.d.ts", "default": "./dist/providers/opencode.js" },
     "./chatgpt": { "types": "./dist/providers/chatgpt.d.ts", "default": "./dist/providers/chatgpt.js" }
   },
   "files": ["dist", "NOTICE"],

@@ -7,6 +7,8 @@ import (
 	"errors"
 	"slices"
 	"strings"
+
+	"aro.computer/ai/internal/js"
 )
 
 type anthropicClient struct{ endpoint Endpoint }
@@ -32,24 +34,24 @@ func (c anthropicClient) Generate(ctx context.Context, req Request) (Reply, erro
 	if err != nil {
 		return Reply{}, err
 	}
-	body := obj{"model": req.Model, "max_tokens": limit, "stream": true, "messages": messages}
-	output := obj{}
+	body := js.Object{"model": req.Model, "max_tokens": limit, "stream": true, "messages": messages}
+	output := js.Object{}
 	if req.Schema != nil && req.Strict {
-		output["format"] = obj{"type": "json_schema", "schema": req.Schema}
+		output["format"] = js.Object{"type": "json_schema", "schema": req.Schema}
 	}
 	if req.Effort != "" {
 		output["effort"] = req.Effort
 		// Opus 4.6 to 4.8 think only when asked. Later models always accept adaptive thinking.
-		body["thinking"] = obj{"type": "adaptive"}
+		body["thinking"] = js.Object{"type": "adaptive"}
 	}
 	if len(output) > 0 {
 		body["output_config"] = output
 	}
 	if system != "" {
-		body["system"] = []obj{{"type": "text", "text": system, "cache_control": obj{"type": "ephemeral"}}}
+		body["system"] = []js.Object{{"type": "text", "text": system, "cache_control": js.Object{"type": "ephemeral"}}}
 	}
 	if len(req.Tools) > 0 {
-		tools := make([]obj, len(req.Tools))
+		tools := make([]js.Object, len(req.Tools))
 		for i, tool := range req.Tools {
 			tools[i] = function(tool, "input_schema")
 			delete(tools[i], "type")
@@ -58,11 +60,11 @@ func (c anthropicClient) Generate(ctx context.Context, req Request) (Reply, erro
 		choice := req.Choice
 		switch {
 		case choice.Name != "":
-			body["tool_choice"] = obj{"type": "tool", "name": choice.Name, "disable_parallel_tool_use": true}
+			body["tool_choice"] = js.Object{"type": "tool", "name": choice.Name, "disable_parallel_tool_use": true}
 		case choice.Mode == "required":
-			body["tool_choice"] = obj{"type": "any"}
+			body["tool_choice"] = js.Object{"type": "any"}
 		case choice.Mode != "":
-			body["tool_choice"] = obj{"type": choice.Mode}
+			body["tool_choice"] = js.Object{"type": choice.Mode}
 		}
 	}
 	auth := func(key string) map[string]string {
@@ -72,31 +74,31 @@ func (c anthropicClient) Generate(ctx context.Context, req Request) (Reply, erro
 }
 
 // object parses tool arguments for replay. Anything but a JSON object becomes {}.
-func object(arguments string) obj {
-	value, _ := parseValue([]byte(arguments))
-	if o, ok := value.(obj); ok {
+func object(arguments string) js.Object {
+	value, _ := js.Parse([]byte(arguments))
+	if o, ok := value.(js.Object); ok {
 		return o
 	}
-	return obj{}
+	return js.Object{}
 }
 
 // anthropicMessages merges consecutive messages of one role into a turn and
 // marks the final block as the cache breakpoint.
-func anthropicMessages(messages []Message) ([]obj, error) {
-	turns := []obj{}
+func anthropicMessages(messages []Message) ([]js.Object, error) {
+	turns := []js.Object{}
 	add := func(role string, blocks ...any) {
 		if n := len(turns); n > 0 && turns[n-1]["role"] == role {
 			turns[n-1]["content"] = append(turns[n-1]["content"].([]any), blocks...)
 			return
 		}
-		turns = append(turns, obj{"role": role, "content": append([]any{}, blocks...)})
+		turns = append(turns, js.Object{"role": role, "content": append([]any{}, blocks...)})
 	}
 	for _, m := range messages {
 		switch {
 		case m.Role == "user":
-			add("user", obj{"type": "text", "text": m.Text})
+			add("user", js.Object{"type": "text", "text": m.Text})
 		case m.Role == "tool":
-			add("user", obj{"type": "tool_result", "tool_use_id": m.ID, "content": m.Output})
+			add("user", js.Object{"type": "tool_result", "tool_use_id": m.ID, "content": m.Output})
 		case m.Role != "assistant":
 			return nil, errors.New("ai: invalid message role")
 		case m.Native != nil && m.Native.Protocol == ProtocolAnthropic:
@@ -108,10 +110,10 @@ func anthropicMessages(messages []Message) ([]obj, error) {
 		default:
 			var blocks []any
 			if m.Text != "" {
-				blocks = append(blocks, obj{"type": "text", "text": m.Text})
+				blocks = append(blocks, js.Object{"type": "text", "text": m.Text})
 			}
 			for _, call := range m.Calls {
-				blocks = append(blocks, obj{"type": "tool_use", "id": call.ID, "name": call.Name, "input": object(call.Arguments)})
+				blocks = append(blocks, js.Object{"type": "tool_use", "id": call.ID, "name": call.Name, "input": object(call.Arguments)})
 			}
 			add("assistant", blocks...)
 		}
@@ -125,25 +127,25 @@ func anthropicMessages(messages []Message) ([]obj, error) {
 	}
 	last := content[len(content)-1]
 	if raw, ok := last.(json.RawMessage); ok {
-		last, _ = parseValue(raw)
+		last, _ = js.Parse(raw)
 	}
-	if block, ok := last.(obj); ok {
-		block["cache_control"] = obj{"type": "ephemeral"}
+	if block, ok := last.(js.Object); ok {
+		block["cache_control"] = js.Object{"type": "ephemeral"}
 		content[len(content)-1] = block
 	}
 	return turns, nil
 }
 
 func decodeAnthropic(stream *events, onText func(string)) (Reply, error) {
-	var blocks []obj
+	var blocks []js.Object
 	var fragments []string
 	var initial []any
 	open := map[int64]bool{}
-	var model any = undef
-	usage := obj{}
+	var model any = js.Undefined
+	usage := js.Object{}
 	var stop any
 	assign := func(source any) {
-		if fields, ok := source.(obj); ok {
+		if fields, ok := source.(js.Object); ok {
 			for key, value := range fields {
 				usage[key] = value
 			}
@@ -158,10 +160,10 @@ func decodeAnthropic(stream *events, onText func(string)) (Reply, error) {
 			return Reply{}, interrupted()
 		}
 		data := f.data
-		kind, _ := at(data, "type").(string)
+		kind, _ := js.At(data, "type").(string)
 		block := strings.HasPrefix(kind, "content_block_")
-		index, okIndex := safeInt(at(data, "index"))
-		if (at(data, "index") != undef || block) && (!okIndex || index < 0 || index > 4095) {
+		index, okIndex := js.Int(js.At(data, "index"))
+		if (js.At(data, "index") != js.Undefined || block) && (!okIndex || index < 0 || index > 4095) {
 			return Reply{}, &Error{Message: "invalid block index", Status: 200}
 		}
 		if stop != nil && block {
@@ -169,22 +171,22 @@ func decodeAnthropic(stream *events, onText func(string)) (Reply, error) {
 		}
 		switch kind {
 		case "message_start":
-			model = at(at(data, "message"), "model")
-			assign(at(at(data, "message"), "usage"))
+			model = js.At(js.At(data, "message"), "model")
+			assign(js.At(js.At(data, "message"), "usage"))
 		case "content_block_start":
-			started, _ := at(data, "content_block").(obj)
-			if kind, _ := at(started, "type").(string); index != int64(len(blocks)) || kind == "" {
+			started, _ := js.At(data, "content_block").(js.Object)
+			if kind, _ := js.At(started, "type").(string); index != int64(len(blocks)) || kind == "" {
 				return Reply{}, invalid("invalid block start")
 			}
 			if started["type"] == "text" {
-				s, ok := at(started, "text").(string)
+				s, ok := js.At(started, "text").(string)
 				if !ok {
 					return Reply{}, invalid("invalid initial text")
 				}
 				onText(s)
 			}
-			var input any = undef
-			if sent := member(member(f.raw, "content_block"), "input"); sent != nil {
+			var input any = js.Undefined
+			if sent := js.Member(js.Member(f.raw, "content_block"), "input"); sent != nil {
 				var compact bytes.Buffer
 				if json.Compact(&compact, sent) != nil {
 					return Reply{}, invalid("invalid block start")
@@ -199,10 +201,10 @@ func decodeAnthropic(stream *events, onText func(string)) (Reply, error) {
 			if !open[index] {
 				return Reply{}, invalid("delta outside of open block")
 			}
-			b, d := blocks[index], at(data, "delta")
-			switch at(d, "type") {
+			b, d := blocks[index], js.At(data, "delta")
+			switch js.At(d, "type") {
 			case "text_delta":
-				s, ok := at(d, "text").(string)
+				s, ok := js.At(d, "text").(string)
 				if b["type"] != "text" || !ok {
 					return Reply{}, invalid("invalid text delta")
 				}
@@ -210,20 +212,20 @@ func decodeAnthropic(stream *events, onText func(string)) (Reply, error) {
 				b["text"] = previous + s
 				onText(s)
 			case "input_json_delta":
-				s, ok := at(d, "partial_json").(string)
+				s, ok := js.At(d, "partial_json").(string)
 				if b["type"] != "tool_use" || !ok {
 					return Reply{}, invalid("invalid tool delta")
 				}
-				if input := at(b, "input"); input != undef {
-					if fields, ok := input.(obj); !ok || len(fields) > 0 {
+				if input := js.At(b, "input"); input != js.Undefined {
+					if fields, ok := input.(js.Object); !ok || len(fields) > 0 {
 						return Reply{}, invalid("conflicting initial and streamed tool input")
 					}
 				}
 				fragments[index] += s
 			case "thinking_delta", "signature_delta":
-				field := strings.TrimSuffix(at(d, "type").(string), "_delta")
+				field := strings.TrimSuffix(js.At(d, "type").(string), "_delta")
 				previous, _ := b[field].(string)
-				s, _ := at(d, field).(string)
+				s, _ := js.At(d, field).(string)
 				b[field] = previous + s
 			}
 		case "content_block_stop":
@@ -238,13 +240,13 @@ func decodeAnthropic(stream *events, onText func(string)) (Reply, error) {
 			if stop != nil {
 				return Reply{}, invalid("unexpected message after stop reason")
 			}
-			if reason := at(at(data, "delta"), "stop_reason"); truthy(reason) {
+			if reason := js.At(js.At(data, "delta"), "stop_reason"); js.Truthy(reason) {
 				stop = reason
 			}
-			assign(at(data, "usage"))
+			assign(js.At(data, "usage"))
 		case "error":
-			failure := at(data, "error")
-			return Reply{}, streamError(at(failure, "message"), "the provider reported an error", at(failure, "type"))
+			failure := js.At(data, "error")
+			return Reply{}, streamError(js.At(failure, "message"), "the provider reported an error", js.At(failure, "type"))
 		case "message_stop":
 			if len(open) > 0 {
 				return Reply{}, invalid("unfinished content block")
@@ -266,9 +268,9 @@ func decodeAnthropic(stream *events, onText func(string)) (Reply, error) {
 					if fragments[i] != "" {
 						arguments = fragments[i]
 					}
-					calls = append(calls, looseCall{at(b, "id"), at(b, "name"), arguments})
+					calls = append(calls, looseCall{js.At(b, "id"), js.At(b, "name"), arguments})
 				}
-				if native.Items[i], err = encode(b); err != nil {
+				if native.Items[i], err = js.Encode(b); err != nil {
 					return Reply{}, err
 				}
 			}
@@ -290,10 +292,10 @@ func decodeAnthropic(stream *events, onText func(string)) (Reply, error) {
 				model:      model,
 				incomplete: incomplete,
 				native:     native,
-				input:      at(usage, "input_tokens"),
-				output:     at(usage, "output_tokens"),
-				cached:     at(usage, "cache_read_input_tokens"),
-				written:    at(usage, "cache_creation_input_tokens"),
+				input:      js.At(usage, "input_tokens"),
+				output:     js.At(usage, "output_tokens"),
+				cached:     js.At(usage, "cache_read_input_tokens"),
+				written:    js.At(usage, "cache_creation_input_tokens"),
 			})
 		}
 	}

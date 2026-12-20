@@ -1,4 +1,6 @@
-package ai
+// Package models finds a model, checks what it supports, plans a token budget
+// and estimates what a turn costs.
+package models
 
 import (
 	"bytes"
@@ -10,14 +12,17 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"aro.computer/ai"
+	"aro.computer/ai/internal/js"
 )
 
-// CatalogSource is the public models.dev catalog that LoadCatalog fetches.
-const CatalogSource = "https://models.dev/api.json"
+// Source is the public models.dev catalog that Load fetches.
+const Source = "https://models.dev/api.json"
 
 // Catalog is a validated models.dev document: providers by ID, each with its
 // models by ID. It marshals back to the document it was parsed from, so a
-// snapshot can be stored and passed to ParseCatalog later. A catalog entry
+// snapshot can be stored and passed to Parse later. A catalog entry
 // never authorizes sending credentials.
 type Catalog struct {
 	raw       json.RawMessage
@@ -52,16 +57,16 @@ func (c Catalog) MarshalJSON() ([]byte, error) {
 
 // Model is one usable catalog route.
 type Model struct {
-	Provider string   `json:"provider"`
-	ID       string   `json:"id"`
-	Name     string   `json:"name"`
-	Protocol Protocol `json:"protocol"`
-	URL      string   `json:"url"`
+	Provider string      `json:"provider"`
+	ID       string      `json:"id"`
+	Name     string      `json:"name"`
+	Protocol ai.Protocol `json:"protocol"`
+	URL      string      `json:"url"`
 	// Env lists environment variables that may hold the provider's credential, in order.
 	Env []string `json:"env"`
 	TokenLimits
-	// Cost is the models.dev price object, verbatim. See CostBreakdown.
-	Cost json.RawMessage `json:"cost,omitempty"`
+	// Prices is the models.dev price object, verbatim. See Cost.
+	Prices json.RawMessage `json:"cost,omitempty"`
 	// Tools and Structured are nil when the catalog doesn't say.
 	Tools      *bool `json:"tools,omitempty"`
 	Structured *bool `json:"structured,omitempty"`
@@ -70,9 +75,9 @@ type Model struct {
 
 // fallbackURLs serve models.dev entries that only name the SDK.
 var fallbackURLs = map[string]string{
-	"@ai-sdk/google":     googleRoot,
-	"@ai-sdk/openai":     openAIRoot,
-	"@ai-sdk/anthropic":  anthropicRoot,
+	"@ai-sdk/google":     "https://generativelanguage.googleapis.com/v1beta/openai",
+	"@ai-sdk/openai":     "https://api.openai.com/v1",
+	"@ai-sdk/anthropic":  "https://api.anthropic.com/v1",
 	"@ai-sdk/xai":        "https://api.x.ai/v1",
 	"@ai-sdk/mistral":    "https://api.mistral.ai/v1",
 	"@ai-sdk/groq":       "https://api.groq.com/openai/v1",
@@ -84,18 +89,15 @@ var fallbackURLs = map[string]string{
 
 var unsupportedSDK = regexp.MustCompile(`^@ai-sdk/(google|google-vertex|azure|amazon-bedrock|gateway)$`)
 
-// LoadCatalog fetches the public catalog. Pass a stored snapshot to
-// ParseCatalog instead. A nil client uses the default one.
-func LoadCatalog(ctx context.Context, client *http.Client) (Catalog, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, CatalogSource, nil)
+// Load fetches the public catalog. Pass a stored snapshot to
+// Parse instead. A nil client uses the default one.
+func Load(ctx context.Context, client *http.Client) (Catalog, error) {
+	endpoint := ai.Endpoint{URL: strings.TrimSuffix(Source, "/api.json"), HTTPClient: client, Limits: ai.Limits{Response: 32 << 20}}
+	data, err := endpoint.Fetch(ctx, "/api.json", nil)
 	if err != nil {
 		return Catalog{}, err
 	}
-	data, err := readDocument(client, request, 32<<20)
-	if err != nil {
-		return Catalog{}, err
-	}
-	return ParseCatalog(data)
+	return Parse(data)
 }
 
 // keys returns an object's keys in document order.
@@ -120,7 +122,7 @@ func keys(raw json.RawMessage) []string {
 }
 
 func optionalString(v any) (string, bool) {
-	if v == undef {
+	if v == js.Undefined {
 		return "", true
 	}
 	s, ok := v.(string)
@@ -128,7 +130,7 @@ func optionalString(v any) (string, bool) {
 }
 
 func optionalBool(v any) (*bool, bool) {
-	if v == undef {
+	if v == js.Undefined {
 		return nil, true
 	}
 	b, ok := v.(bool)
@@ -148,20 +150,20 @@ func stringList(v any) ([]string, bool) {
 
 // amounts checks that each named field is absent or a non-negative number.
 func amounts(v any, integer bool, names ...string) bool {
-	if v == undef {
+	if v == js.Undefined {
 		return true
 	}
-	if _, ok := v.(obj); !ok {
+	if _, ok := v.(js.Object); !ok {
 		return false
 	}
 	for _, name := range names {
-		field := at(v, name)
-		if field == undef {
+		field := js.At(v, name)
+		if field == js.Undefined {
 			continue
 		}
 		number, ok := field.(json.Number)
 		f, err := number.Float64()
-		if _, whole := safeInt(field); !ok || err != nil || f < 0 || integer && !whole {
+		if _, whole := js.Int(field); !ok || err != nil || f < 0 || integer && !whole {
 			return false
 		}
 	}
@@ -169,57 +171,57 @@ func amounts(v any, integer bool, names ...string) bool {
 }
 
 func limit(v any, name string) *int64 {
-	if n, ok := safeInt(at(v, name)); ok {
+	if n, ok := js.Int(js.At(v, name)); ok {
 		return &n
 	}
 	return nil
 }
 
-// ParseCatalog validates a models.dev document from a caller-selected source.
-func ParseCatalog(data []byte) (Catalog, error) {
+// Parse validates a models.dev document from a caller-selected source.
+func Parse(data []byte) (Catalog, error) {
 	malformed := errors.New("ai: invalid model catalog")
-	value, _ := parseValue(data)
-	root, ok := value.(obj)
+	value, _ := js.Parse(data)
+	root, ok := value.(js.Object)
 	if !ok {
 		return Catalog{}, malformed
 	}
 	catalog := Catalog{raw: slices.Clone(data)}
 	for _, id := range keys(data) {
 		p := root[id]
-		npm, okNPM := optionalString(at(p, "npm"))
-		api, okAPI := optionalString(at(p, "api"))
-		_, okName := at(p, "name").(string)
-		models, okModels := at(p, "models").(obj)
-		entry := catalogProvider{id: id, npm: npm, api: api, hasAPI: at(p, "api") != undef, env: []string{}}
+		npm, okNPM := optionalString(js.At(p, "npm"))
+		api, okAPI := optionalString(js.At(p, "api"))
+		_, okName := js.At(p, "name").(string)
+		models, okModels := js.At(p, "models").(js.Object)
+		entry := catalogProvider{id: id, npm: npm, api: api, hasAPI: js.At(p, "api") != js.Undefined, env: []string{}}
 		okEnv := true
-		if env := at(p, "env"); env != undef {
+		if env := js.At(p, "env"); env != js.Undefined {
 			entry.env, okEnv = stringList(env)
 		}
-		if at(p, "id") != id || !okNPM || !okAPI || !okName || !okModels || !okEnv {
+		if js.At(p, "id") != id || !okNPM || !okAPI || !okName || !okModels || !okEnv {
 			return Catalog{}, errors.New("ai: invalid catalog provider")
 		}
-		for _, key := range keys(member(member(data, id), "models")) {
+		for _, key := range keys(js.Member(js.Member(data, id), "models")) {
 			m := models[key]
 			bad := errors.New("ai: invalid catalog model")
-			name, ok := at(m, "name").(string)
-			if !ok || at(m, "id") != key {
+			name, ok := js.At(m, "name").(string)
+			if !ok || js.At(m, "id") != key {
 				return Catalog{}, bad
 			}
 			model := catalogModel{id: key, name: name, textOutput: true}
 			var okTools, okStructured, okReasoning bool
 			var reasoning *bool
-			model.tools, okTools = optionalBool(at(m, "tool_call"))
-			model.structured, okStructured = optionalBool(at(m, "structured_output"))
-			reasoning, okReasoning = optionalBool(at(m, "reasoning"))
+			model.tools, okTools = optionalBool(js.At(m, "tool_call"))
+			model.structured, okStructured = optionalBool(js.At(m, "structured_output"))
+			reasoning, okReasoning = optionalBool(js.At(m, "reasoning"))
 			model.reasoning = reasoning != nil && *reasoning
 			if !okTools || !okStructured || !okReasoning {
 				return Catalog{}, bad
 			}
-			if modalities := at(m, "modalities"); modalities != undef {
-				if _, ok := modalities.(obj); !ok {
+			if modalities := js.At(m, "modalities"); modalities != js.Undefined {
+				if _, ok := modalities.(js.Object); !ok {
 					return Catalog{}, bad
 				}
-				if output := at(modalities, "output"); output != undef {
+				if output := js.At(modalities, "output"); output != js.Undefined {
 					kinds, ok := stringList(output)
 					if !ok {
 						return Catalog{}, bad
@@ -227,23 +229,23 @@ func ParseCatalog(data []byte) (Catalog, error) {
 					model.textOutput = slices.Contains(kinds, "text")
 				}
 			}
-			if route := at(m, "provider"); route != undef {
-				_, isObject := route.(obj)
+			if route := js.At(m, "provider"); route != js.Undefined {
+				_, isObject := route.(js.Object)
 				var okNPM, okAPI bool
-				model.npm, okNPM = optionalString(at(route, "npm"))
-				model.api, okAPI = optionalString(at(route, "api"))
-				model.hasNPM, model.hasAPI = at(route, "npm") != undef, at(route, "api") != undef
+				model.npm, okNPM = optionalString(js.At(route, "npm"))
+				model.api, okAPI = optionalString(js.At(route, "api"))
+				model.hasNPM, model.hasAPI = js.At(route, "npm") != js.Undefined, js.At(route, "api") != js.Undefined
 				if !isObject || !okNPM || !okAPI {
 					return Catalog{}, bad
 				}
 			}
-			if !amounts(at(m, "limit"), true, "context", "input", "output") ||
-				!amounts(at(m, "cost"), false, "input", "output", "cache_read", "cache_write", "reasoning") {
+			if !amounts(js.At(m, "limit"), true, "context", "input", "output") ||
+				!amounts(js.At(m, "cost"), false, "input", "output", "cache_read", "cache_write", "reasoning") {
 				return Catalog{}, bad
 			}
-			model.limits = TokenLimits{limit(at(m, "limit"), "context"), limit(at(m, "limit"), "input"), limit(at(m, "limit"), "output")}
-			if cost := at(m, "cost"); cost != undef {
-				if model.cost, _ = encode(cost); model.cost == nil {
+			model.limits = TokenLimits{limit(js.At(m, "limit"), "context"), limit(js.At(m, "limit"), "input"), limit(js.At(m, "limit"), "output")}
+			if cost := js.At(m, "cost"); cost != js.Undefined {
+				if model.cost, _ = js.Encode(cost); model.cost == nil {
 					return Catalog{}, bad
 				}
 			}
@@ -268,19 +270,19 @@ func (p catalogProvider) resolve(m catalogModel) (Model, bool) {
 	} else if p.hasAPI {
 		api = p.api
 	}
-	baseURL := strings.TrimRight(api, "/")
-	protocol := ProtocolChat
+	root := strings.TrimRight(api, "/")
+	protocol := ai.ProtocolChat
 	switch npm {
 	case "@ai-sdk/openai":
-		protocol = ProtocolResponses
+		protocol = ai.ProtocolResponses
 	case "@ai-sdk/anthropic":
-		protocol = ProtocolAnthropic
+		protocol = ai.ProtocolAnthropic
 	}
-	if !google && unsupportedSDK.MatchString(npm) || baseURL == "" {
+	if !google && unsupportedSDK.MatchString(npm) || root == "" {
 		return Model{}, false
 	}
-	return Model{Provider: p.id, ID: m.id, Name: m.name, Protocol: protocol, URL: baseURL, Env: p.env,
-		TokenLimits: m.limits, Cost: m.cost, Tools: m.tools, Structured: m.structured, Reasoning: m.reasoning}, true
+	return Model{Provider: p.id, ID: m.id, Name: m.name, Protocol: protocol, URL: root, Env: p.env,
+		TokenLimits: m.limits, Prices: m.cost, Tools: m.tools, Structured: m.structured, Reasoning: m.reasoning}, true
 }
 
 // Find resolves "provider/model", including nested model IDs.
@@ -312,16 +314,16 @@ type Requirements struct {
 	Context, Input, Output       int64
 }
 
-// ModelFilter narrows List to a provider, a protocol and requirements.
-type ModelFilter struct {
+// Filter narrows List to a provider, a protocol and requirements.
+type Filter struct {
 	Requirements
 	Provider string
-	Protocol Protocol
+	Protocol ai.Protocol
 }
 
 // List returns the usable text models that meet the filter, in catalog
 // order. It sends nothing and selects no credentials.
-func (c Catalog) List(filter ModelFilter) ([]Model, error) {
+func (c Catalog) List(filter Filter) ([]Model, error) {
 	matches := []Model{}
 	for _, p := range c.providers {
 		if filter.Provider != "" && p.id != filter.Provider {
@@ -361,8 +363,8 @@ func (m Model) Unsupported(needs Requirements) ([]string, error) {
 			reasons = append(reasons, feature.name+" unsupported")
 		}
 	}
-	if needs.Input < 0 || needs.Context < 0 || needs.Output < 0 || needs.Input > maxSafe || needs.Context > maxSafe ||
-		needs.Output > maxSafe || needs.Input+needs.Output > maxSafe {
+	if needs.Input < 0 || needs.Context < 0 || needs.Output < 0 || needs.Input > js.MaxSafe || needs.Context > js.MaxSafe ||
+		needs.Output > js.MaxSafe || needs.Input+needs.Output > js.MaxSafe {
 		return nil, errors.New("ai: invalid token requirement")
 	}
 	below := func(name string, limit, requested int64) string {

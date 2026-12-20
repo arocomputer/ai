@@ -1,10 +1,10 @@
 // Verify provider resolution against a minimal models.dev document.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { find, parseCatalog, estimateCost, unsupported } from "../ts/index.ts"
+import { find, parse, cost, unsupported } from "../ts/models/index.ts"
 
 test("nested model IDs can override both provider protocol and route", () => {
-  const catalog = parseCatalog({ host: {
+  const catalog = parse({ host: {
     id: "host", name: "Host", npm: "@ai-sdk/openai",
     models: { "owner/m": { id: "owner/m", name: "M", provider: { npm: "@ai-sdk/anthropic", api: "https://example.invalid/v1/" }, limit: { context: 4000 } } },
   } })
@@ -23,7 +23,7 @@ test("malformed optional metadata is rejected before selection", () => {
     { provider: { api: 1 } },
   ]) {
     assert.throws(
-      () => parseCatalog({ p: { id: "p", name: "P", models: { m: { id: "m", name: "M", ...extra } } } }),
+      () => parse({ p: { id: "p", name: "P", models: { m: { id: "m", name: "M", ...extra } } } }),
       /invalid catalog model/,
     )
   }
@@ -31,7 +31,7 @@ test("malformed optional metadata is rejected before selection", () => {
 
 test("flat pricing separates cache reads and writes and never treats unknown usage as free", () => {
   const model = find(
-    parseCatalog({
+    parse({
       p: {
         id: "p",
         name: "P",
@@ -50,11 +50,11 @@ test("flat pricing separates cache reads and writes and never treats unknown usa
     "p/m",
   )
   const turn = { usage: { input: 12, output: 2, cached: 2, written: 1 } }
-  assert.equal(estimateCost(model, turn), 31 / 1_000_000)
-  assert.equal(estimateCost(model, { usage: undefined }), undefined)
-  assert.equal(estimateCost({ ...model, cost: { input: 2, output: 4 } }, turn), undefined)
+  assert.equal(cost(model, turn)?.total, 31 / 1_000_000)
+  assert.equal(cost(model, { usage: undefined })?.total, undefined)
+  assert.equal(cost({ ...model, cost: { input: 2, output: 4 } }, turn)?.total, undefined)
   assert.equal(
-    estimateCost({ ...model, cost: { input: 0, output: 0, cache_read: 0, cache_write: 0 } }, turn),
+    cost({ ...model, cost: { input: 0, output: 0, cache_read: 0, cache_write: 0 } }, turn)?.total,
     0,
   )
   assert.deepEqual(unsupported(model, { tools: true, structured: true, context: 5000 }), [
