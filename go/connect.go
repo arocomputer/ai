@@ -109,7 +109,7 @@ func Connect(id string, options Options) (*Client, error) {
 	switch protocol {
 	case ProtocolResponses:
 		runner = Responses(endpoint, ResponsesOptions{
-			Reasoning:        hosted(root, openAIRoot),
+			Reasoning:        isOpenAI(root),
 			Namespace:        options.Namespace,
 			IsolateNamedTool: provider == "llama.cpp",
 		})

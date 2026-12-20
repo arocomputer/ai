@@ -16,7 +16,8 @@ type StreamEvent struct {
 // Stream sends one turn and yields text as it arrives, then a final event
 // carrying the Reply. Text the consumer hasn't read yet is coalesced. A
 // failure is the last element, with a non-nil error. Breaking out of the loop
-// cancels the request and waits for it to end, so no callback runs afterwards.
+// cancels the request and waits for it to end, so OnStats and OnRetry never run
+// afterwards. A KeyFunc that is slow to notice the cancellation still can.
 func (c *Client) Stream(ctx context.Context, turn Turn) iter.Seq2[StreamEvent, error] {
 	return func(yield func(StreamEvent, error) bool) {
 		ctx, cancel := context.WithCancel(ctx)

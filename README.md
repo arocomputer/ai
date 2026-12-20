@@ -71,8 +71,9 @@ Here's one possible reply.
 
 ## Get a typed answer
 
-Your app needs the port itself, not a sentence about it. Pass `parse` a Zod
-schema. Ai sends it to the model, checks the answer and gives it a type.
+Your app needs the port itself, not a sentence about it. Run `bun add zod` and
+pass `parse` a schema. Ai sends it to the model, checks the answer and gives it
+a type.
 
 ```ts
 import { connect, user } from "@arocomputer/ai"

@@ -40,6 +40,7 @@ Local failures use status zero. A provider can report an error inside
 an HTTP 200 stream. Error messages give the status and error code and are safe
 to log. The provider's own explanation is in `detail`. It can repeat the
 user's input, so keep it out of logs. `console.error(error)` leaves it out.
+An `AnswerError` carries the model's reply, so keep that out of logs too.
 
 ```ts
 import { overflowed, ProviderError } from "@arocomputer/ai"

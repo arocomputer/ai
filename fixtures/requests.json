@@ -432,6 +432,20 @@
     "body":{"model":"fixture","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"Look it up"}]}],"stream":true,"store":false,"include":["reasoning.encrypted_content"]}
   },
   {
+    "name":"openai without a key and without the version in its address",
+    "connect":"openai/fixture",
+    "options":{"key":"","baseURL":"https://api.openai.com"},
+    "turn":{"messages":[{"role":"user","text":"Look it up"}]},
+    "rejected":true
+  },
+  {
+    "name":"anthropic without a key at a fully qualified host",
+    "connect":"anthropic/fixture",
+    "options":{"key":"","baseURL":"https://api.anthropic.com./v1"},
+    "turn":{"messages":[{"role":"user","text":"Look it up"}]},
+    "rejected":true
+  },
+  {
     "name":"openai without a key at its default port",
     "connect":"openai/fixture",
     "options":{"key":"","baseURL":"https://api.openai.com:443/v1"},

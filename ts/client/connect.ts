@@ -1,7 +1,7 @@
 import { anthropic } from "../protocols/anthropic.ts"
 import { chat } from "../protocols/chat.ts"
 import { responses } from "../protocols/responses.ts"
-import { destination, goKey, hosted, needsKey, type ProviderName } from "../providers/endpoints.ts"
+import { destination, goKey, isOpenAI, needsKey, type ProviderName } from "../providers/endpoints.ts"
 import { deadline, duration } from "../transport/deadline.ts"
 import {
   AnswerError,
@@ -86,7 +86,7 @@ export function connect(id: `${ProviderName}/${string}`, options: Options) {
       : protocol === "chat"
         ? chat(endpoint)
         : responses(endpoint, {
-            reasoning: hosted("openai", baseURL),
+            reasoning: isOpenAI(baseURL),
             namespace,
             isolateNamedTool: provider === "llama.cpp",
           })
