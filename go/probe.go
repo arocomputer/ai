@@ -45,7 +45,7 @@ type ProbeResult struct {
 	HTTPStatus int
 	Turns      int
 	Elapsed    time.Duration
-	First      time.Duration // Zero when no text arrived.
+	FirstText  time.Duration // Zero when no text arrived.
 	// Input and Output count tokens across the check. UsageKnown is true when
 	// every turn reported them.
 	UsageKnown    bool
@@ -203,8 +203,8 @@ func (c *Client) Probe(ctx context.Context, options ProbeOptions) (map[ProbeChec
 				turn.MaxTokens = 256
 			}
 			reply, err := c.run(ctx, turn, func(delta string) {
-				if result.First == 0 {
-					result.First = max(time.Since(start), 1)
+				if result.FirstText == 0 {
+					result.FirstText = max(time.Since(start), 1)
 				}
 				if onText != nil {
 					onText(delta)

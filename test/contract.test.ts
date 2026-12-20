@@ -38,7 +38,7 @@ for (const { protocol, path, limit, events } of cases) {
     const { model, ...input }: Request = request
     let frames = events
     const client = connect(`custom/${model}`, {
-      url: "https://example.invalid/v1",
+      baseURL: "https://example.invalid/v1",
       protocol,
       key: "",
       fetch: async (url, init) => {
@@ -73,7 +73,7 @@ for (const fixture of boundaries) {
   test(fixture.protocol + " / " + fixture.name, async () => {
     const { model, ...input } = request
     const client = connect(`custom/${model}`, {
-      url: "https://example.invalid/v1",
+      baseURL: "https://example.invalid/v1",
       key: "",
       protocol: fixture.protocol,
       fetch: async () =>
@@ -117,7 +117,7 @@ for (const { protocol, prefix, field, suffix } of replays) {
     } else frames.unshift(...prefix)
     let sent: object[] = []
     const client = connect(`custom/${model}`, {
-      url: "https://example.invalid/v1",
+      baseURL: "https://example.invalid/v1",
       key: "",
       protocol,
       fetch: async (_, init) => {
@@ -193,7 +193,7 @@ const failures: ErrorCase[] = JSON.parse(
 for (const fixture of failures) {
   test("error / " + fixture.name, async () => {
     const settings = {
-      url: "https://example.invalid/v1",
+      baseURL: "https://example.invalid/v1",
       key: "k",
       protocol: fixture.protocol,
       fetch: async () =>
@@ -243,7 +243,7 @@ const answers: { name: string; text: string; accepted: boolean }[] = JSON.parse(
 for (const { name, text, accepted } of answers) {
   test("answer / " + name, async () => {
     const client = connect("custom/fixture", {
-      url: "https://example.invalid/v1",
+      baseURL: "https://example.invalid/v1",
       key: "",
       fetch: async () => stream({ choices: [{ delta: { content: text }, finish_reason: "stop" }] }),
     })
@@ -305,7 +305,7 @@ test("catalog / cost and token budget", () => {
 for (const { name, body, discovery, rejected } of models.discover) {
   test("discover / " + name, async () => {
     const list = discover({
-      url: "https://example.invalid/v1/",
+      baseURL: "https://example.invalid/v1/",
       key: "",
       fetch: async () => new Response(body),
     })

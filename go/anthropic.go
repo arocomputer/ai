@@ -193,6 +193,10 @@ func decodeAnthropic(stream *events, onText func(string)) (Reply, error) {
 				}
 				input = compact.String()
 			}
+			// Parsing the event kept only the last of any repeated argument.
+			if started["type"] == "tool_use" && parseUnique(f.raw) != nil {
+				return Reply{}, invalid("duplicate JSON key in tool input")
+			}
 			open[index] = true
 			blocks = append(blocks, started)
 			fragments = append(fragments, "")
@@ -295,7 +299,7 @@ func decodeAnthropic(stream *events, onText func(string)) (Reply, error) {
 				input:      js.At(usage, "input_tokens"),
 				output:     js.At(usage, "output_tokens"),
 				cached:     js.At(usage, "cache_read_input_tokens"),
-				written:    js.At(usage, "cache_creation_input_tokens"),
+				cacheWrite: js.At(usage, "cache_creation_input_tokens"),
 			})
 		}
 	}

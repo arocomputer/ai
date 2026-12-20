@@ -27,7 +27,8 @@ export type ProbeResult = {
   httpStatus?: number
   turns: number
   elapsed: number
-  first?: number
+  /** Milliseconds until the first text. */
+  firstText?: number
   /** Tokens across the check. Absent unless every turn reported them. */
   input?: number
   output?: number
@@ -159,7 +160,7 @@ export async function probe(generate: Generate, options: ProbeOptions, maxTokens
             session,
             maxTokens,
             onText(chunk) {
-              result.first ??= performance.now() - start
+              result.firstText ??= performance.now() - start
               turn.onText?.(chunk)
             },
           })

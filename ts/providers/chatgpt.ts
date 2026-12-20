@@ -3,6 +3,7 @@
 import { createHash, createPublicKey, randomBytes, verify } from "node:crypto"
 import { createServer, type Server } from "node:http"
 import type { AddressInfo } from "node:net"
+import { failure } from "../transport/sse.ts"
 import type { Endpoint } from "../turn.ts"
 
 /** Send requests through your own transport, for example to control proxies or test offline. */
@@ -35,6 +36,7 @@ export type Attempt = {
   callback: Promise<string>
   /** Finishes with the address the browser landed on, from the callback or pasted. */
   finish(address: string): Promise<Account>
+  /** Stops listening. Until then the listener keeps the process alive. */
   close(): void
 }
 
@@ -99,7 +101,7 @@ export async function begin(
       if (q.get("error") === "access_denied")
         throw new Error("the sign-in was declined, so this app can't use your ChatGPT plan")
       if (q.get("error"))
-        throw new Error(`the sign-in failed: ${q.get("error_description") ?? q.get("error")}`)
+        throw failure("the sign-in failed", 0, q.get("error"), q.get("error_description"))
       const code = q.get("code")
       if (!code)
         throw new CallbackError(
@@ -175,7 +177,7 @@ function listen(onCallback: (path: string) => boolean): Promise<Server> {
       server.listen(0, "127.0.0.1", () => ok(server))
     })
     server.listen(1455, "127.0.0.1", () => ok(server))
-  }).then((s) => (s.unref(), s))
+  })
 }
 
 type Tokens = {
@@ -197,11 +199,9 @@ async function token(transport: Transport, form: Record<string, string>): Promis
   })
   const body = await res.json().catch(() => ({}))
   if (!res.ok) {
-    const err = new Error(
-      `OpenAI refused the ${form.grant_type === "refresh_token" ? "renewal" : "sign-in"}: ${body.error_description ?? body.error ?? `HTTP ${res.status}`}`,
-    )
-    ;(err as Error & { code?: string }).code = body.error
-    throw err
+    const action = form.grant_type === "refresh_token" ? "renewal" : "sign-in"
+    const code = typeof body?.error === "string" ? body.error : ""
+    throw failure(`OpenAI refused the ${action}: HTTP ${res.status}`, res.status, code, body?.error_description)
   }
   return body
 }
@@ -286,6 +286,7 @@ export async function revoke(a: Account, transport: Transport = {}): Promise<boo
         }),
         signal: AbortSignal.timeout(15_000),
       })
+      void res.body?.cancel().catch(() => {})
       if (res.ok) revoked = true
       else if (res.status < 500) break
     } catch {}
@@ -305,7 +306,10 @@ export async function models(
     redirect: "error",
     signal: AbortSignal.timeout(30_000),
   })
-  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  if (!res.ok) {
+    void res.body?.cancel().catch(() => {})
+    throw new Error(`HTTP ${res.status}`)
+  }
   const body = await res.json()
   return (body.models ?? [])
     .filter((m: { visibility?: string }) => m.visibility === "list")

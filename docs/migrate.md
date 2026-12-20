@@ -1,8 +1,11 @@
 # Move to the short names
 
 Ai 0.1 used longer names. The new ones do the same work, and the old ones are
-gone, so the compiler points at each line to change. Conversations you saved
-with 0.1 still work, because messages keep their format.
+gone. Go's compiler finds every old name. TypeScript misses an old option in an
+object you build first and pass later, and Ai then ignores it. Search your code
+for the old names in the tables below, especially `apiKey`, `maxOutput`,
+`toolChoice` and `strictSchema`. Conversations you saved with 0.1 still work,
+because messages keep their format.
 
 ## Connect
 
@@ -31,18 +34,17 @@ Go 1.27.
 | `Diagnostics`, `onDiagnostics` | `Stats`, `onStats` | `Diagnostics`, `OnDiagnostics` | `Stats`, `OnStats` |
 | `ToolChoice`, `toolChoice` | `Choice`, `choice` | `ToolChoice` | `Choice` |
 | `apiKey` | `key` | `APIKey` | `Key` |
-| `baseURL` | `url` | `BaseURL` | `URL` |
 | `userAgent` | `app` | `UserAgent` | `App` |
 | `maxOutput` | `maxTokens` | `MaxOutput` | `MaxTokens` |
 | `strictSchema` | `strict` | `StrictSchema` | `Strict` |
 | `parameters` on a tool | `schema` | `Parameters` | `Schema` |
-| `firstByteTimeout`, `idleTimeout` | `timeout: { first, idle }` | `FirstByteTimeout`, `IdleTimeout` | `Timeout{First, Idle}` |
+| `firstByteTimeout`, `idleTimeout` | `timeout: { firstByte, idle }` | `FirstByteTimeout`, `IdleTimeout` | `Timeout{FirstByte, Idle}` |
 | `maxAttempts` | `attempts` | `MaxAttempts` | `Attempts` |
 | `inputTokens`, `outputTokens` in a probe | `input`, `output` | `InputTokens`, `OutputTokens` | `Input`, `Output` |
-| `cacheWrite`, `cacheRead` | `written`, `cached` | `CacheWrite`, `CacheRead` | `Written`, `Cached` |
+| `cacheRead` in a cost | `cached` | `CacheRead` | `Cached` |
 
 In the stats, `requestBytes`, `responseBytes`, `elapsedMs`, `firstTextMs` and
-`tokensPerSecond` are now `sent`, `received`, `elapsed`, `first` and `speed`.
+`tokensPerSecond` are now `sent`, `received`, `elapsed`, `firstText` and `speed`.
 Go follows the same pattern.
 
 ## Import by topic
@@ -93,7 +95,8 @@ Go's protocol clients stay in `aro.computer/ai`, where `ai.WithRetries` is now
   tool itself where you passed its `Tool` field.
 - **Your own errors.** `new ProviderError(message, { status, code, wait })`
   takes its details by name.
-- **ChatGPT plans.** They set their own output limit. `maxTokens` is
-  now an error there instead of being ignored.
+- **ChatGPT plans.** They set their own output limit. On a `chatgpt` connection
+  `maxTokens` is now an error instead of being ignored. If you call `responses`
+  yourself, leave it out on a plan, because `responses` now sends it.
 - **ChatGPT sign-in.** `testOrigin` is gone. In TypeScript, pass your own `fetch`.
   In Go, drop the last argument and use `chatgpt.WithHTTPClient`.

@@ -11,7 +11,7 @@ const server = await listen((req, res) => {
   res.setHeader("content-type", "text/event-stream")
   res.end(response)
 })
-const ai = connect("custom/fixture", { url: server.url, key: "" })
+const ai = connect("custom/fixture", { baseURL: server.url, key: "" })
 const prompt = "say hello"
 
 async function client() {

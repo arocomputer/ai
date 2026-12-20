@@ -13,7 +13,7 @@ import (
 )
 
 // Options says how to reach a provider. Only the custom, llama.cpp, openai and
-// anthropic providers accept another URL. Those and opencode-go accept another
+// anthropic providers accept another BaseURL. Those and opencode-go accept another
 // Protocol.
 type Options struct {
 	// Key is a fixed credential. Leave Key and KeyFunc empty only for
@@ -21,10 +21,10 @@ type Options struct {
 	Key string
 	// KeyFunc supplies a credential per request and renews it once after HTTP 401.
 	KeyFunc func(ctx context.Context, renew bool) (string, error)
-	// URL is the API root. A custom provider needs one you trust.
-	URL      string
+	// BaseURL is the API root. A custom provider needs one you trust.
+	BaseURL  string
 	Protocol Protocol
-	// Namespace wraps tools for ChatGPT plan access, which requires it.
+	// Namespace groups the tools under this name, which ChatGPT plans require.
 	Namespace  string
 	Limits     Limits
 	HTTPClient *http.Client
@@ -58,7 +58,7 @@ func Connect(id string, options Options) (*Client, error) {
 	if provider == "chatgpt" && js.Blank(options.Namespace) {
 		return nil, errors.New("ai: ChatGPT requires the public Responses endpoint and an application namespace")
 	}
-	root, protocol, err := destination(provider, options.URL, options.Protocol)
+	root, protocol, err := destination(provider, options.BaseURL, options.Protocol)
 	if err != nil {
 		return nil, err
 	}
@@ -81,15 +81,27 @@ func Connect(id string, options Options) (*Client, error) {
 			return nil, err
 		}
 	}
-	if options.KeyFunc == nil && js.Blank(options.Key) && needsKey(provider, root) {
-		return nil, errors.New("ai: set Key or KeyFunc for " + provider + ", whose public endpoint rejects anonymous requests")
+	if needsKey(provider, root) {
+		missing := errors.New("ai: set Key or KeyFunc for " + provider + ", whose public endpoint rejects anonymous requests")
+		if options.KeyFunc == nil && js.Blank(options.Key) {
+			return nil, missing
+		}
+		if supplied := options.KeyFunc; supplied != nil {
+			options.KeyFunc = func(ctx context.Context, renew bool) (string, error) {
+				key, err := supplied(ctx, renew)
+				if err == nil && js.Blank(key) {
+					err = missing
+				}
+				return key, err
+			}
+		}
 	}
 	endpoint := Endpoint{
-		URL:        root,
+		BaseURL:    root,
 		Key:        options.Key,
 		KeyFunc:    options.KeyFunc,
 		App:        options.App,
-		Timeout:    Timeout{First: options.Timeout.First, Idle: options.Timeout.Idle},
+		Timeout:    Timeout{FirstByte: options.Timeout.FirstByte, Idle: options.Timeout.Idle},
 		Limits:     options.Limits,
 		HTTPClient: options.HTTPClient,
 	}
@@ -111,7 +123,7 @@ func Connect(id string, options Options) (*Client, error) {
 			return nil, err
 		}
 	}
-	return &Client{provider: provider, model: model, plan: options.Namespace != "", timeout: options.Timeout, runner: runner}, nil
+	return &Client{provider: provider, model: model, plan: provider == "chatgpt", timeout: options.Timeout, runner: runner}, nil
 }
 
 // Generate sends one turn and waits for the validated reply. It executes no
@@ -123,6 +135,9 @@ func (c *Client) Generate(ctx context.Context, turn Turn) (Reply, error) {
 func (c *Client) run(ctx context.Context, turn Turn, onText func(string)) (Reply, error) {
 	if c.provider == "opencode-go" && js.Blank(turn.Session) {
 		return Reply{}, errors.New("ai: OpenCode Go requires a stable session ID per conversation")
+	}
+	if c.plan && turn.MaxTokens != 0 {
+		return Reply{}, errors.New("ai: ChatGPT plans set their own output limit, so leave out MaxTokens")
 	}
 	ctx, cancel := c.timeout.bound(ctx)
 	defer cancel()

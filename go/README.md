@@ -67,7 +67,7 @@ func main() {
 
 Set `Protocol` to `ai.ProtocolResponses`, `ai.ProtocolChat` or
 `ai.ProtocolAnthropic` for `custom`, `llama.cpp`, `openai`, `anthropic` and
-`opencode-go`. `custom`, `azure` and `amazon-bedrock` need a `URL`.
+`opencode-go`. `custom`, `azure` and `amazon-bedrock` need a `BaseURL`.
 `opencode-go` needs your application's name in `App` and a `Session` on every turn.
 
 Set `Key` or use `KeyFunc` to supply a token per request. After an HTTP
@@ -77,12 +77,12 @@ server without authentication. Hosted providers need one of them.
 Remote credentials need HTTPS. Plain HTTP works for `localhost` or a
 loopback address, or without a key. Most named providers accept only their
 public address. `custom`, `llama.cpp`, `openai` and `anthropic` send the key
-to the `URL` you set. Use only a server you trust with that key.
+to the `BaseURL` you set. Use only a server you trust with that key.
 Ai never follows redirects. `HTTPClient` replaces the default client.
 Its transport must honor request cancellation.
 
 There is no default timeout. Limit each turn with the context or
-`Timeout: ai.Timeout{Total: ..., First: ..., Idle: ...}`. `Retries` is off by default. Ai never
+`Timeout: ai.Timeout{Total: ..., FirstByte: ..., Idle: ...}`. `Retries` is off by default. Ai never
 retries a turn once it has delivered text.
 
 Requests have an 8 MiB encoded limit, responses 16 MiB, SSE events 2 MiB and

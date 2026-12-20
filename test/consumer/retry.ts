@@ -4,7 +4,7 @@ import { script } from "@arocomputer/ai/test"
 
 const model = script({ status: 503 }, "Ready")
 const provider = chat({
-  url: "https://example.invalid/v1",
+  baseURL: "https://example.invalid/v1",
   key: "",
   fetch: model,
 })

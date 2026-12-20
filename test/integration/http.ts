@@ -34,7 +34,7 @@ const server = await listen(async (req, res) => {
 })
 
 const ai = connect("custom/fixture", {
-  url: server.url,
+  baseURL: server.url,
   key: async (renew) => {
     if (renew) renewals++
     return ""

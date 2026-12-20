@@ -34,7 +34,7 @@ test("invalid output budgets fail before requesting credentials", async () => {
 })
 
 test("Chat Completions joins tool fragments and streams UTF-8 text", async () => {
-  const client = connect("custom/m", { url: "https://example.invalid", key: "", fetch: async () => stream(
+  const client = connect("custom/m", { baseURL: "https://example.invalid", key: "", fetch: async () => stream(
     { choices: [{ delta: { content: "🌍", tool_calls: [{ index: 0, id: "a", function: { name: "write", arguments: "{" } }] } }] },
     { choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: "}" } }] }, finish_reason: "tool_calls" }] },
   ),
@@ -67,7 +67,7 @@ test("a refused rotating key is renewed only once", async () => {
 })
 
 test("a plan credential cannot be directed at an API gateway", () => {
-  assert.throws(() => connect("chatgpt/m", { namespace: "demo", key: "test", url: "https://example.invalid" }), /public Responses/)
+  assert.throws(() => connect("chatgpt/m", { namespace: "demo", key: "test", baseURL: "https://example.invalid" }), /public Responses/)
 })
 
 test("Messages retains cache components when a later event repeats only the uncached count", async () => {
@@ -92,7 +92,7 @@ test("Messages retains cache components when a later event repeats only the unca
   })
   const r = await client.generate(input)
   assert.equal(r.model, "resolved")
-  assert.deepEqual(r.usage, { input: 13, output: 1, cached: 2, written: 3 })
+  assert.deepEqual(r.usage, { input: 13, output: 1, cached: 2, cacheWrite: 3 })
 })
 
 test("structured validates the final value and never silently downgrades native schemas", async () => {
@@ -150,7 +150,7 @@ test("structured rejects invalid JSON, duplicate keys and refusals before callin
     { refusal: "declined" },
   ]) {
     const client = connect("custom/m", {
-      url: "https://example.invalid/v1",
+      baseURL: "https://example.invalid/v1",
       key: "",
       fetch: async () => stream({ choices: [{ delta, finish_reason: "stop" }] }),
     })

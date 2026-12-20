@@ -19,7 +19,7 @@ for (const { protocol, events } of fixtures) {
   test(protocol + " translates tool choices and rejects disallowed results", async () => {
     const sent: unknown[] = []
     const ai = connect("custom/fixture", {
-      url: "https://example.invalid",
+      baseURL: "https://example.invalid",
       key: "",
       protocol,
       fetch: async (_, init) => {
@@ -57,7 +57,7 @@ test("llama.cpp Responses requires only the selected tool and rejects a differen
   let returned = "finish"
   const ai = connect("llama.cpp/fixture", {
     protocol: "responses",
-    url: "https://example.invalid/inference/v1/",
+    baseURL: "https://example.invalid/inference/v1/",
     key: "test",
     fetch: async (url, init) => {
       assert.equal(url, "https://example.invalid/inference/v1/responses")

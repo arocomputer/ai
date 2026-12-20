@@ -126,10 +126,10 @@ func (c *Choice) UnmarshalJSON(data []byte) error {
 
 // Usage counts tokens. Cached is the part of Input served from the provider's cache.
 type Usage struct {
-	Input   int64 `json:"input"`
-	Output  int64 `json:"output"`
-	Cached  int64 `json:"cached"`
-	Written int64 `json:"written,omitempty"`
+	Input      int64 `json:"input"`
+	Output     int64 `json:"output"`
+	Cached     int64 `json:"cached"`
+	CacheWrite int64 `json:"cacheWrite,omitempty"`
 }
 
 // Outcome classifies a completed turn.
@@ -155,7 +155,8 @@ type Stats struct {
 	Sent     int64
 	Received int64
 	Elapsed  time.Duration
-	First    time.Duration // Zero when no text arrived.
+	// FirstText is zero when no text arrived.
+	FirstText time.Duration
 	// Reported output tokens per second including connection time. Zero when unknown.
 	Speed     float64
 	RequestID string
@@ -222,14 +223,14 @@ func (r Reply) complete() bool { return r.Outcome == OutcomeText || r.Outcome ==
 type Timeout struct {
 	// Total covers the whole turn, including key lookup and retries.
 	Total time.Duration
-	// First covers the wait for each response to start.
-	First time.Duration
+	// FirstByte covers the wait for each response to start.
+	FirstByte time.Duration
 	// Idle covers each gap between received data.
 	Idle time.Duration
 }
 
 func (t Timeout) check() error {
-	if t.Total < 0 || t.First < 0 || t.Idle < 0 {
+	if t.Total < 0 || t.FirstByte < 0 || t.Idle < 0 {
 		return errors.New("ai: timeouts must not be negative")
 	}
 	return nil
@@ -250,7 +251,7 @@ type Provider interface {
 
 // Endpoint is a trusted API root and how to reach it.
 type Endpoint struct {
-	URL string
+	BaseURL string
 	// Key is a fixed credential. Leave Key and KeyFunc empty for anonymous access.
 	Key string
 	// KeyFunc supplies a credential per request. It receives renew=true once,

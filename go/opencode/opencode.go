@@ -42,7 +42,7 @@ type Account struct {
 // no deadline.
 func Usage(ctx context.Context, account Account) (Windows, error) {
 	endpoint := ai.Endpoint{
-		URL: "https://opencode.ai/inference/go/v1", HTTPClient: account.HTTPClient, Limits: ai.Limits{Response: 64 << 10},
+		BaseURL: "https://opencode.ai/inference/go/v1", HTTPClient: account.HTTPClient, Limits: ai.Limits{Response: 64 << 10},
 	}
 	if account.KeyFunc != nil {
 		endpoint.KeyFunc = gokey.Func(account.KeyFunc)

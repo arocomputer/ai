@@ -112,7 +112,7 @@ func TestPortableCatalog(t *testing.T) {
 		if ok != (c.Cost != nil) {
 			t.Errorf("cost %s %+v: %+v %v", c.Model, c.Usage, got, ok)
 		} else if want := c.Cost; ok && !(close(got.Input, want.Input) && close(got.Output, want.Output) &&
-			close(got.Cached, want.Cached) && close(got.Written, want.Written) && close(got.Total, want.Total)) {
+			close(got.Cached, want.Cached) && close(got.CacheWrite, want.CacheWrite) && close(got.Total, want.Total)) {
 			t.Errorf("cost %s %+v: %+v, want %+v", c.Model, c.Usage, got, *want)
 		}
 	}
@@ -123,7 +123,7 @@ func TestPortableCatalog(t *testing.T) {
 		}
 	}
 	for _, c := range f.Discover {
-		list, err := Discover(t.Context(), ai.Endpoint{URL: "https://example.invalid/v1/", HTTPClient: &http.Client{Transport: fixture.RoundTrip(func(r *http.Request) (*http.Response, error) {
+		list, err := Discover(t.Context(), ai.Endpoint{BaseURL: "https://example.invalid/v1/", HTTPClient: &http.Client{Transport: fixture.RoundTrip(func(r *http.Request) (*http.Response, error) {
 			if r.Method != http.MethodGet || r.URL.String() != "https://example.invalid/v1/models" || r.Header.Get("Authorization") != "" {
 				t.Error(r.Method, r.URL, r.Header)
 			}
@@ -141,7 +141,7 @@ func TestPortableCatalog(t *testing.T) {
 
 func TestDiscoveryRefusesUnsafeDestinationsBeforeAKey(t *testing.T) {
 	for _, url := range []string{"http://example.invalid", "https://example.invalid/v1?x=1", "https://example.invalid/v1#x", "https://me@example.invalid", " https://example.invalid", ""} {
-		_, err := Discover(t.Context(), ai.Endpoint{URL: url, KeyFunc: func(context.Context, bool) (string, error) {
+		_, err := Discover(t.Context(), ai.Endpoint{BaseURL: url, KeyFunc: func(context.Context, bool) (string, error) {
 			t.Error("credential lookup for", url)
 			return "", nil
 		}})
@@ -154,7 +154,7 @@ func TestDiscoveryRefusesUnsafeDestinationsBeforeAKey(t *testing.T) {
 func TestDiscoveryRenewsOnceOnTheSameEndpoint(t *testing.T) {
 	var seen []string
 	_, err := Discover(t.Context(), ai.Endpoint{
-		URL: "https://example.invalid/v1",
+		BaseURL: "https://example.invalid/v1",
 		KeyFunc: func(_ context.Context, renew bool) (string, error) {
 			if renew {
 				return "renewed", nil
@@ -173,7 +173,7 @@ func TestDiscoveryRenewsOnceOnTheSameEndpoint(t *testing.T) {
 }
 
 func TestDiscoveryBoundsTheBodyAndItsDeadlines(t *testing.T) {
-	endpoint := ai.Endpoint{URL: "https://example.invalid/v1", Limits: ai.Limits{Response: 4}, HTTPClient: &http.Client{Transport: fixture.RoundTrip(func(r *http.Request) (*http.Response, error) {
+	endpoint := ai.Endpoint{BaseURL: "https://example.invalid/v1", Limits: ai.Limits{Response: 4}, HTTPClient: &http.Client{Transport: fixture.RoundTrip(func(r *http.Request) (*http.Response, error) {
 		return fixture.Stalled(r, `{"data":`), nil
 	})}}
 	if _, err := Discover(t.Context(), endpoint); code(err) != "response_limit" {
@@ -187,7 +187,7 @@ func TestDiscoveryBoundsTheBodyAndItsDeadlines(t *testing.T) {
 		<-r.Context().Done()
 		return nil, r.Context().Err()
 	})}
-	endpoint.Timeout = ai.Timeout{First: 20 * time.Millisecond}
+	endpoint.Timeout = ai.Timeout{FirstByte: 20 * time.Millisecond}
 	if _, err := Discover(t.Context(), endpoint); code(err) != "first_byte_timeout" {
 		t.Fatal(err)
 	}
@@ -203,7 +203,7 @@ func TestDiscoveryBoundsTheBodyAndItsDeadlines(t *testing.T) {
 }
 
 func TestAByteOrderMarkDoesNotHideAModelList(t *testing.T) {
-	list, err := Discover(t.Context(), ai.Endpoint{URL: "https://example.invalid/v1", HTTPClient: &http.Client{Transport: fixture.RoundTrip(func(*http.Request) (*http.Response, error) {
+	list, err := Discover(t.Context(), ai.Endpoint{BaseURL: "https://example.invalid/v1", HTTPClient: &http.Client{Transport: fixture.RoundTrip(func(*http.Request) (*http.Response, error) {
 		return fixture.Reply(200, "\uFEFF"+`{"data":[{"id":"a"}]}`, nil), nil
 	})}})
 	if err != nil || len(list.Models) != 1 {

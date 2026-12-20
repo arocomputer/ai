@@ -16,7 +16,7 @@ You can reuse the client across conversations.
 | `ollama-cloud` | Chat Completions | [Ollama Cloud key](accounts.md#use-ollama-cloud) |
 | `azure` | Responses | Resource URL, deployment name and Azure API key |
 | `amazon-bedrock` | Chat Completions | Regional URL and Bedrock API key |
-| `custom` | Chat Completions | Trusted `url` and key, or `""` for a server that needs none |
+| `custom` | Chat Completions | Trusted `baseURL` and key, or `""` for a server that needs none |
 | `chatgpt` | Responses | Eligible plan token and an app-specific `namespace` |
 
 Presets other than OpenAI, Anthropic, ChatGPT and custom servers require
@@ -29,7 +29,7 @@ endpoint. Model features can differ from its native API.
 The [live example](first.md#stream-a-live-reply) uses OpenAI. To try it with
 Anthropic, set `MODEL` to a Claude model ID and `ANTHROPIC_API_KEY` to your
 Anthropic API key. In `preview.mts`, replace the import and OpenAI setup
-with the code below. Keep the `for await` line and everything after it.
+with the code below. Keep the `const stream` line and everything after it.
 
 ```ts
 import { connect, user } from "@arocomputer/ai"
@@ -86,7 +86,7 @@ console.log(reply.text)
 ```
 
 Run `bun local.mts` or `node local.mts`. If you changed the port, pass
-`url: "http://127.0.0.1:9000/v1"` with your port. If you enabled
+`baseURL: "http://127.0.0.1:9000/v1"` with your port. If you enabled
 authentication, pass the server key as `key`.
 
 For tool calls, choose a model and chat template that support them.
@@ -104,7 +104,7 @@ server on port 1234, replace the client setup with this code.
 import { connect } from "@arocomputer/ai"
 
 const ai = connect("custom/your-model-id", {
-  url: "http://127.0.0.1:1234/v1",
+  baseURL: "http://127.0.0.1:1234/v1",
   protocol: "chat",
   key: "",
 })
@@ -113,7 +113,7 @@ const ai = connect("custom/your-model-id", {
 Supply the API root including any prefix such as `/v1`. Ai appends the
 route once. If you see a 404, check which route your server exposes.
 
-| Protocol | Route added to `url` |
+| Protocol | Route added to `baseURL` |
 | --- | --- |
 | `chat` (default) | `/chat/completions` |
 | `responses` | `/responses` |
@@ -126,7 +126,7 @@ use a trusted HTTPS root and supply its own key.
 ## Azure and Bedrock
 
 For [Azure OpenAI](https://learn.microsoft.com/en-us/azure/ai-foundry/openai/api-version-lifecycle),
-set `url` to `https://RESOURCE.openai.azure.com/openai/v1` with your
+set `baseURL` to `https://RESOURCE.openai.azure.com/openai/v1` with your
 resource name. Use the deployment name as the model.
 
 For [Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-chat-completions.html),

@@ -145,7 +145,7 @@ test("the overall deadline bounds retry waits and credential lookup", async () =
 test("first byte covers pending headers and empty chunks, idle starts on data", async () => {
   const pending = connect("openai/fixture", {
     ...settings,
-    timeout: { first: 30 },
+    timeout: { firstByte: 30 },
     fetch: async () => new Promise<Response>(() => {}),
   })
   await assert.rejects(pending.generate(turn), { code: "first_byte_timeout" })
@@ -156,7 +156,7 @@ test("first byte covers pending headers and empty chunks, idle starts on data", 
     let cancelled = false
     const client = connect("openai/fixture", {
       ...settings,
-      timeout: { first: 40, idle: 30 },
+      timeout: { firstByte: 40, idle: 30 },
       fetch: async () =>
         new Response(
           new ReadableStream({
@@ -271,4 +271,19 @@ test("Messages streams initial block text before subsequent deltas", async () =>
   const { text, reply } = await read(ai, turn)
   assert.equal(text, "Hello world")
   assert.equal(reply.text, text)
+})
+
+test("closing a stream before reading it cancels the request", async () => {
+  let cancelled = false
+  const body = new ReadableStream({ cancel: () => void (cancelled = true) })
+  const client = connect("custom/m", {
+    baseURL: "https://example.invalid/v1",
+    key: "",
+    fetch: async () => new Response(body),
+  })
+  const stream = client.stream({ messages: [{ role: "user", text: "hello" }] })
+  await new Promise((ok) => setTimeout(ok))
+  assert.deepEqual(await stream.return(), { value: undefined, done: true })
+  await assert.rejects(stream.reply, { name: "AbortError" })
+  assert.equal(cancelled, true)
 })

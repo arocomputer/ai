@@ -1,5 +1,6 @@
 // Check authorization without a browser, real account or API request.
 import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
 import { test } from "node:test"
 import { begin, CallbackError, models, refresh, revoke } from "../ts/providers/chatgpt.ts"
 
@@ -37,4 +38,35 @@ test("account calls go through the caller's transport to OpenAI's fixed addresse
     "https://api.openai.com/v1/models",
     "https://auth.openai.com/api/accounts/oauth/revoke",
   ])
+})
+
+test("a refusal keeps OpenAI's explanation out of the message", async () => {
+  const fetch = async () =>
+    Response.json({ error: "invalid_grant", error_description: "Token for a@example.invalid" }, { status: 400 })
+  await assert.rejects(refresh({ client_id: "c", subject: "s", refresh_token: "r" }, { fetch }), {
+    message: "OpenAI refused the renewal: HTTP 400 (invalid_grant)",
+    status: 400,
+    code: "invalid_grant",
+    detail: "Token for a@example.invalid",
+  })
+})
+
+test("account calls release response bodies they don't read", async () => {
+  let cancelled = 0
+  const respond = (status: number) => ({
+    fetch: async () => new Response(new ReadableStream({ cancel: () => { cancelled++ } }), { status }),
+  })
+  await assert.rejects(models("a", respond(400)), /HTTP 400/)
+  assert.equal(await revoke({ client_id: "c", subject: "s", refresh_token: "r" }, respond(200)), true)
+  assert.equal(cancelled, 2)
+})
+
+test("a pending sign-in keeps a command-line app running until it closes", () => {
+  const source = new URL("../ts/providers/chatgpt.ts", import.meta.url).href
+  // The timer can't hold the process open itself, so it fires only if the listener does.
+  const code = `import(${JSON.stringify(source)}).then(async ({ begin }) => {
+    const attempt = await begin({ app: "Reader", hostId: "h" })
+    setTimeout(() => { console.log("waiting"); attempt.close() }, 50).unref()
+  })`
+  assert.equal(execFileSync(process.execPath, ["-e", code], { encoding: "utf8" }).trim(), "waiting")
 })

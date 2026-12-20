@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -20,8 +21,8 @@ var hello = Turn{Messages: []Message{{Role: "user", Text: "Hello"}}}
 func connect(t *testing.T, options Options, transport fixture.RoundTrip) *Client {
 	t.Helper()
 	options.Protocol = ProtocolResponses
-	if options.URL == "" {
-		options.URL = "https://example.invalid/v1"
+	if options.BaseURL == "" {
+		options.BaseURL = "https://example.invalid/v1"
 	}
 	if transport != nil {
 		options.HTTPClient = &http.Client{Transport: transport}
@@ -133,18 +134,18 @@ func TestDeadlines(t *testing.T) {
 		<-r.Context().Done()
 		return nil, r.Context().Err()
 	}
-	client := connect(t, Options{Timeout: Timeout{First: 20 * time.Millisecond}}, pending)
+	client := connect(t, Options{Timeout: Timeout{FirstByte: 20 * time.Millisecond}}, pending)
 	if _, err := client.Generate(t.Context(), hello); code(err) != "first_byte_timeout" {
 		t.Fatal(err)
 	}
 	// Headers alone don't satisfy the first-byte deadline. Data starts the idle one.
-	client = connect(t, Options{Timeout: Timeout{First: 20 * time.Millisecond}}, func(r *http.Request) (*http.Response, error) {
+	client = connect(t, Options{Timeout: Timeout{FirstByte: 20 * time.Millisecond}}, func(r *http.Request) (*http.Response, error) {
 		return fixture.Stalled(r, ""), nil
 	})
 	if _, err := client.Generate(t.Context(), hello); code(err) != "first_byte_timeout" {
 		t.Fatal(err)
 	}
-	client = connect(t, Options{Timeout: Timeout{First: time.Minute, Idle: 20 * time.Millisecond}}, func(r *http.Request) (*http.Response, error) {
+	client = connect(t, Options{Timeout: Timeout{FirstByte: time.Minute, Idle: 20 * time.Millisecond}}, func(r *http.Request) (*http.Response, error) {
 		return fixture.Stalled(r, ": ping\n\n"), nil
 	})
 	if _, err := client.Generate(t.Context(), hello); code(err) != "idle_timeout" {
@@ -184,7 +185,7 @@ func TestRedirectsAreNotFollowed(t *testing.T) {
 		http.Redirect(w, r, "/elsewhere", http.StatusTemporaryRedirect)
 	}))
 	defer server.Close()
-	client := connect(t, Options{URL: server.URL, Key: "k"}, nil)
+	client := connect(t, Options{BaseURL: server.URL, Key: "k"}, nil)
 	var failure *Error
 	if _, err := client.Generate(t.Context(), hello); !errors.As(err, &failure) || failure.Status != 307 || hits.Load() != 1 {
 		t.Fatal(hits.Load(), err)
@@ -224,7 +225,7 @@ func TestRetryWaitsAreBounded(t *testing.T) {
 		t.Fatal(requests, err)
 	}
 	// A wait longer than the budget fails at once instead of sleeping.
-	slow, err := Retry(Responses(Endpoint{URL: "https://example.invalid/v1", HTTPClient: &http.Client{Transport: fixture.RoundTrip(func(*http.Request) (*http.Response, error) {
+	slow, err := Retry(Responses(Endpoint{BaseURL: "https://example.invalid/v1", HTTPClient: &http.Client{Transport: fixture.RoundTrip(func(*http.Request) (*http.Response, error) {
 		return fixture.Reply(429, "", map[string]string{"retry-after": "3600"}), nil
 	})}}, ResponsesOptions{}), RetryPolicy{})
 	if err != nil {
@@ -232,6 +233,61 @@ func TestRetryWaitsAreBounded(t *testing.T) {
 	}
 	start := time.Now()
 	if _, err = slow.Generate(t.Context(), Request{Model: "fixture", Turn: hello}); err == nil || time.Since(start) > 5*time.Second {
+		t.Fatal(err)
+	}
+}
+
+// brokenBody returns its data and a failure from the same Read, as io.Reader allows.
+type brokenBody struct{ data string }
+
+func (b *brokenBody) Read(p []byte) (int, error) {
+	n := copy(p, b.data)
+	b.data = b.data[n:]
+	return n, io.ErrUnexpectedEOF
+}
+
+func (b *brokenBody) Close() error { return nil }
+
+func TestDataReadWithAFailureIsKept(t *testing.T) {
+	requests := 0
+	body := `data: {"type":"response.output_text.delta","delta":"Hi"}` + "\n\n"
+	client := connect(t, Options{Retries: 2}, func(*http.Request) (*http.Response, error) {
+		requests++
+		return &http.Response{StatusCode: 200, Body: &brokenBody{body}}, nil
+	})
+	var text strings.Builder
+	_, err := client.run(t.Context(), hello, func(delta string) { text.WriteString(delta) })
+	if code(err) != "stream_interrupted" || text.String() != "Hi" || requests != 1 {
+		t.Fatal(requests, text.String(), err)
+	}
+	body = completed
+	if _, err := client.Generate(t.Context(), hello); err != nil {
+		t.Fatal("a completed turn was lost:", err)
+	}
+}
+
+func TestFetchKeepsTheKeyOnItsHost(t *testing.T) {
+	endpoint := Endpoint{BaseURL: "https://api.example", Key: "k", HTTPClient: &http.Client{Transport: fixture.RoundTrip(func(r *http.Request) (*http.Response, error) {
+		t.Error("sent to", r.URL.Host)
+		return nil, errors.New("unreachable")
+	})}}
+	if _, err := endpoint.Fetch(t.Context(), ".attacker.example/models", nil); err == nil {
+		t.Fatal("accepted a path without a slash")
+	}
+}
+
+func TestHostedProviderNeedsASuppliedKey(t *testing.T) {
+	client, err := Connect("openai/m", Options{
+		KeyFunc: func(context.Context, bool) (string, error) { return " ", nil },
+		HTTPClient: &http.Client{Transport: fixture.RoundTrip(func(*http.Request) (*http.Response, error) {
+			t.Error("request sent")
+			return nil, errors.New("unreachable")
+		})},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.Generate(t.Context(), hello); err == nil || !strings.Contains(err.Error(), "set Key or KeyFunc") {
 		t.Fatal(err)
 	}
 }

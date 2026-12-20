@@ -13,7 +13,7 @@ export type DiscoveredModel = TokenLimits & {
 
 export type Discovery = {
   /** API root without trailing slashes. */
-  url: string
+  baseURL: string
   /** Identifies a server observation independently of catalog metadata. */
   source: "server"
   models: DiscoveredModel[]
@@ -68,15 +68,15 @@ function readModels(value: unknown, status: number): Pick<Discovery, "models" | 
 export async function discover(options: DiscoverOptions): Promise<Discovery> {
   if (!isObject(options)) throw new TypeError("Discovery options are required")
   const { key, app, fetch: transport = fetch } = options
-  if (typeof options.url !== "string" || !options.url.trim() || options.url !== options.url.trim())
-    throw new TypeError("A url is required without surrounding whitespace")
+  if (typeof options.baseURL !== "string" || !options.baseURL.trim() || options.baseURL !== options.baseURL.trim())
+    throw new TypeError("A baseURL is required without surrounding whitespace")
   if (typeof key !== "string" && typeof key !== "function")
     throw new TypeError("Use an explicit key or an empty string for anonymous access")
   if (typeof transport !== "function") throw new TypeError("fetch must be a function")
-  const root = options.url.replace(/\/+$/, "")
+  const root = options.baseURL.replace(/\/+$/, "")
   const url = root + "/models"
   const target = trustedURL(url, key)
-  const first = duration(options.timeout?.first)
+  const firstByte = duration(options.timeout?.firstByte)
   const idle = duration(options.timeout?.idle)
   if (options.limits !== undefined && !isObject(options.limits))
     throw new TypeError("byte limits must be an object")
@@ -84,7 +84,7 @@ export async function discover(options: DiscoverOptions): Promise<Discovery> {
     if (!Number.isSafeInteger(n) || n < 1) throw new RangeError("byte limits must be positive integers")
   const maxBytes = options.limits?.response ?? defaultBytes
   const parent = options.signal ?? AbortSignal.timeout(defaultTimeout)
-  const clock = first || idle ? deadline(parent) : undefined
+  const clock = firstByte || idle ? deadline(parent) : undefined
   const signal = clock?.signal ?? parent
   signal.throwIfAborted()
   try {
@@ -97,7 +97,7 @@ export async function discover(options: DiscoverOptions): Promise<Discovery> {
         "user-agent": app ?? "arocomputer-ai",
         ...(credential ? { authorization: "Bearer " + credential } : {}),
       }
-      clock?.start(first, "first_byte")
+      clock?.start(firstByte, "first_byte")
       let res: globalThis.Response
       try {
         res = await waitForResponse(
@@ -118,7 +118,7 @@ export async function discover(options: DiscoverOptions): Promise<Discovery> {
         clock?.start(idle, "idle"),
       )
       signal.throwIfAborted()
-      return { url: root, source: "server", ...readModels(value, res.status) }
+      return { baseURL: root, source: "server", ...readModels(value, res.status) }
     }
   } finally {
     clock?.clear()

@@ -13,13 +13,18 @@ import (
 	"unicode/utf8"
 )
 
-// Fetch reads one JSON document at path under the endpoint's URL. A nil body
+// Fetch reads one JSON document at path, such as "/models", under the
+// endpoint's BaseURL. A nil body
 // sends GET, and any other body is posted as JSON. It applies the endpoint's
 // key, response limit and timeouts, asks a KeyFunc to renew once on HTTP 401,
 // and refuses redirects. Without a deadline it stops after 30 seconds. Errors
 // never quote the response.
 func (e Endpoint) Fetch(ctx context.Context, path string, body []byte) ([]byte, error) {
-	target, err := trustedURL(strings.TrimRight(e.URL, "/")+path, e.Key == "" && e.KeyFunc == nil)
+	// Without the slash, path could extend the host name and send the key elsewhere.
+	if !strings.HasPrefix(path, "/") {
+		return nil, errors.New("ai: path must start with a slash")
+	}
+	target, err := trustedURL(strings.TrimRight(e.BaseURL, "/")+path, e.Key == "" && e.KeyFunc == nil)
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +75,7 @@ func (e Endpoint) Fetch(ctx context.Context, path string, body []byte) ([]byte, 
 		if key != "" {
 			request.Header.Set("Authorization", "Bearer "+key)
 		}
-		timer.start(e.Timeout.First, "first_byte")
+		timer.start(e.Timeout.FirstByte, "first_byte")
 		res, err := client.Do(request)
 		if err != nil {
 			if stopped := cause(ctx); stopped != nil {

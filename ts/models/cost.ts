@@ -30,11 +30,11 @@ function ratesFor(price: Prices, input: number): Rates | undefined {
 /** Estimate the text-token components and their total in USD. Unknown usage or rates have no estimate. */
 export function cost(model: Model, reply: Pick<Reply, "usage">) {
   if (!reply.usage || !model.cost) return
-  const { input, output, cached, written = 0 } = reply.usage
-  if (![input, output, cached, written].every((n) => Number.isSafeInteger(n) && n >= 0)) return
+  const { input, output, cached, cacheWrite = 0 } = reply.usage
+  if (![input, output, cached, cacheWrite].every((n) => Number.isSafeInteger(n) && n >= 0)) return
   const price = ratesFor(model.cost, input)
   if (!price) return
-  const amounts = [input - cached - written, output, cached, written]
+  const amounts = [input - cached - cacheWrite, output, cached, cacheWrite]
   const rates = [price.input, price.output, price.cache_read, price.cache_write]
   const costs: number[] = []
   for (const [i, n] of amounts.entries()) {
@@ -48,7 +48,7 @@ export function cost(model: Model, reply: Pick<Reply, "usage">) {
     input: costs[0] / 1e6,
     output: costs[1] / 1e6,
     cached: costs[2] / 1e6,
-    written: costs[3] / 1e6,
+    cacheWrite: costs[3] / 1e6,
     total: total / 1e6,
   }
 }

@@ -23,7 +23,7 @@ func main() {
 		Calls: []ai.Call{{Name: "port", Arguments: `{"service":"preview"}`}},
 		Usage: &ai.Usage{Input: 12, Output: 5},
 	})
-	client, err := ai.Connect("custom/fixture", ai.Options{URL: "https://example.invalid/v1", Key: "offline", HTTPClient: model.Client()})
+	client, err := ai.Connect("custom/fixture", ai.Options{BaseURL: "https://example.invalid/v1", Key: "offline", HTTPClient: model.Client()})
 	if err != nil {
 		log.Fatal(err)
 	}

@@ -45,5 +45,14 @@ export function stream(
       if (!settled) stop.abort()
     }
   }
-  return Object.assign(text(), { reply })
+  const loop = text()
+  const end = loop.return.bind(loop)
+  return Object.assign(loop, {
+    reply,
+    // A loop closed before its first read never reaches the finally block above.
+    return() {
+      if (!settled) stop.abort()
+      return end()
+    },
+  })
 }

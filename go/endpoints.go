@@ -47,7 +47,7 @@ func needsKey(provider, root string) bool {
 	case "custom", "llama.cpp", "ollama":
 		return false
 	case "openai", "anthropic":
-		return strings.TrimRight(root, "/") == presets[provider].root
+		return root == presets[provider].root
 	}
 	return true
 }
@@ -81,10 +81,10 @@ func destination(provider, url string, override Protocol) (string, Protocol, err
 		return root, protocol, nil
 	case "custom", "llama.cpp", "openai", "anthropic":
 		if url != "" {
-			root = url
+			root = strings.TrimRight(url, "/")
 		}
 		if root == "" {
-			return "", "", errors.New("ai: a custom provider requires a URL")
+			return "", "", errors.New("ai: a custom provider requires a BaseURL")
 		}
 		if override != "" {
 			protocol = override

@@ -110,7 +110,7 @@ func (a *Attempt) Finish(ctx context.Context, input string) (string, error) {
 	}
 	a.used = true
 	body, _ := json.Marshal(map[string]string{"code": code, "code_verifier": a.verifier, "code_challenge_method": "S256"})
-	endpoint := ai.Endpoint{URL: "https://openrouter.ai/api/v1", HTTPClient: a.client, Limits: ai.Limits{Response: 64 << 10}}
+	endpoint := ai.Endpoint{BaseURL: "https://openrouter.ai/api/v1", HTTPClient: a.client, Limits: ai.Limits{Response: 64 << 10}}
 	data, err := endpoint.Fetch(ctx, "/auth/keys", body)
 	if err != nil {
 		return "", err

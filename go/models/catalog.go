@@ -61,7 +61,7 @@ type Model struct {
 	ID       string      `json:"id"`
 	Name     string      `json:"name"`
 	Protocol ai.Protocol `json:"protocol"`
-	URL      string      `json:"url"`
+	BaseURL  string      `json:"baseURL"`
 	// Env lists environment variables that may hold the provider's credential, in order.
 	Env []string `json:"env"`
 	TokenLimits
@@ -92,7 +92,7 @@ var unsupportedSDK = regexp.MustCompile(`^@ai-sdk/(google|google-vertex|azure|am
 // Load fetches the public catalog. Pass a stored snapshot to
 // Parse instead. A nil client uses the default one.
 func Load(ctx context.Context, client *http.Client) (Catalog, error) {
-	endpoint := ai.Endpoint{URL: strings.TrimSuffix(Source, "/api.json"), HTTPClient: client, Limits: ai.Limits{Response: 32 << 20}}
+	endpoint := ai.Endpoint{BaseURL: strings.TrimSuffix(Source, "/api.json"), HTTPClient: client, Limits: ai.Limits{Response: 32 << 20}}
 	data, err := endpoint.Fetch(ctx, "/api.json", nil)
 	if err != nil {
 		return Catalog{}, err
@@ -281,7 +281,7 @@ func (p catalogProvider) resolve(m catalogModel) (Model, bool) {
 	if !google && unsupportedSDK.MatchString(npm) || root == "" {
 		return Model{}, false
 	}
-	return Model{Provider: p.id, ID: m.id, Name: m.name, Protocol: protocol, URL: root, Env: p.env,
+	return Model{Provider: p.id, ID: m.id, Name: m.name, Protocol: protocol, BaseURL: root, Env: p.env,
 		TokenLimits: m.limits, Prices: m.cost, Tools: m.tools, Structured: m.structured, Reasoning: m.reasoning}, true
 }
 

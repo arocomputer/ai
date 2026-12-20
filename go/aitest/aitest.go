@@ -22,7 +22,7 @@ type Reply struct {
 	// Calls may leave out Arguments, which default to {}, and ID, which
 	// defaults to call_1, call_2 and so on.
 	Calls []ai.Call
-	// Usage is nil for a reply that reports none. Written is ignored.
+	// Usage is nil for a reply that reports none. CacheWrite is ignored.
 	Usage *ai.Usage
 	// Outcome may be OutcomeRefused or OutcomeTruncated to end the reply early.
 	Outcome ai.Outcome

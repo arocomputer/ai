@@ -13,7 +13,7 @@ import (
 type ResponsesOptions struct {
 	// Reasoning asks for encrypted reasoning, which stateless turns replay.
 	Reasoning bool
-	// Namespace wraps the tools for ChatGPT plan access.
+	// Namespace groups the tools under this name, which ChatGPT plans require.
 	Namespace string
 	// IsolateNamedTool offers only the named tool and requires a call, for
 	// servers that reject the standard function selector.
@@ -37,9 +37,6 @@ func bearer(key string) map[string]string {
 
 func (c responsesClient) Generate(ctx context.Context, req Request) (Reply, error) {
 	namespace := c.options.Namespace
-	if namespace != "" && req.MaxTokens != 0 {
-		return Reply{}, errors.New("ai: ChatGPT plans set their own output limit, so leave out MaxTokens")
-	}
 	var input []any
 	for _, m := range req.Messages {
 		switch m.Role {

@@ -59,7 +59,7 @@ the server reported.
 
 Omitted checks have no result. Aborting the caller's signal stops the run
 and rejects the promise. A check reports its turn count and elapsed
-milliseconds. `first` measures time from the start of that check to
+milliseconds. `firstText` measures time from the start of that check to
 the first text delta. Tool-only replies may have none. Input and output
 counts are totals across the check when all turns reported usage.
 

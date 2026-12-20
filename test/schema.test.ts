@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { z } from "zod"
 import { AnswerError, connect, decode, tool, type Protocol } from "../ts/index.ts"
+import type { Schema } from "../ts/schema.ts"
 import { stream } from "./stream.ts"
 
 const messages = [{ role: "user" as const, text: "hello" }]
@@ -12,7 +13,7 @@ const call = (args: string) => ({ id: "one", name: "lookup", arguments: args })
 function scripted(text: string) {
   const sent: { body?: any } = {}
   const client = connect("custom/m", {
-    url: "https://example.invalid/v1",
+    baseURL: "https://example.invalid/v1",
     key: "",
     fetch: async (_, init) => {
       sent.body = JSON.parse(String(init.body))
@@ -159,4 +160,47 @@ test("instructions left undefined never reach the model as text", async () => {
   await assert.rejects(client.generate(turn), { status: 400 })
   assert.match(body, /The required schema/)
   assert.doesNotMatch(body, /undefined/)
+})
+
+test("parse drops tools left on a shared turn", async () => {
+  const { client, sent } = scripted('{"port":1}')
+  const shared = { messages, tools: [{ name: "lookup", description: "", schema: {} }], choice: "required" as const }
+  for (const mode of ["native", "prompt"] as const) {
+    const { value } = await client.parse({
+      ...shared,
+      mode,
+      schema: { type: "object" },
+      parse: async (answer) => (answer as { port: number }).port,
+    })
+    const port: number = value
+    assert.equal(port, 1)
+    assert.equal(sent.body.tools, undefined)
+    assert.equal(sent.body.tool_choice, undefined)
+  }
+})
+
+test("Claude gets the limits inside an intersection as descriptions, without closing its parts", async () => {
+  let body: any
+  const client = connect("anthropic/m", {
+    key: "k",
+    fetch: async (_, init) => {
+      body = JSON.parse(String(init.body))
+      return new Response("", { status: 400 })
+    },
+  })
+  const sent = async (schema: Schema) => {
+    await assert.rejects(client.parse({ messages, schema }), { status: 400 })
+    return body.output_config.format.schema
+  }
+  const { n } = (await sent(z.object({ n: z.intersection(z.number().min(1), z.number().max(5)) }))).properties
+  assert.deepEqual(n.allOf, [
+    { type: "number", description: "{minimum: 1}" },
+    { type: "number", description: "{maximum: 5}" },
+  ])
+  // Zod merges objects itself. Other libraries send each one.
+  const allOf = ["a", "b"].map((name) => ({ type: "object", properties: { [name]: { type: "string" } } }))
+  const schema = {
+    "~standard": { validate: (value: unknown) => ({ value }), jsonSchema: { input: () => ({ allOf }) } },
+  }
+  assert.deepEqual((await sent(schema)).allOf, allOf)
 })

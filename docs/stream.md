@@ -17,7 +17,7 @@ import { connect, user } from "@arocomputer/ai"
 
 const ai = connect(`openai/${process.env.MODEL}`, {
   key: process.env.OPENAI_API_KEY!,
-  timeout: { total: 30_000, first: 10_000, idle: 5_000 },
+  timeout: { total: 30_000, firstByte: 10_000, idle: 5_000 },
   retries: 1,
 })
 

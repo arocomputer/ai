@@ -63,7 +63,7 @@ test("cost tiers follow the input threshold, even when out of order, without gue
     input: 27e-6,
     output: 8e-6,
     cached: 2e-6,
-    written: 0,
+    cacheWrite: 0,
     total: 37e-6,
   })
   assert.equal(cost(model, reply(21))?.total, 234e-6)
@@ -107,7 +107,7 @@ test("cached tokens count toward long-context pricing without being charged twic
   const model = find(parse(snapshot), "google/demo")
   const rates = { input: 1, output: 2, cache_read: 0.5, cache_write: 3 }
   model.cost = { ...rates, context_over_200k: { ...rates, input: 2 } }
-  const turn = { usage: { input: 200001, output: 5, cached: 10, written: 2 } }
+  const turn = { usage: { input: 200001, output: 5, cached: 10, cacheWrite: 2 } }
   assert.equal(cost(model, turn)?.total, (199989 * 2 + 10 + 5 + 6) / 1e6)
   assert.equal(cost(model, { usage: undefined })?.total, undefined)
   assert.equal(cost(model, { ...turn, usage: { ...turn.usage, input: 11 } })?.total, undefined)
