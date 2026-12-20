@@ -84,7 +84,9 @@ topic except protocols, and calls its test package `aitest`.
 
 - Record user-visible changes in `CHANGELOG.md` under the client they reach,
   `## ts/Unreleased` or `## go/Unreleased`, using `### New`, `### Improved`
-  or `### Fixed`. A change to both clients gets a line in each. Leave out
+  or `### Fixed`. A release with a lot in it opens with `### Highlights`: up to
+  four new or improved things, each `**Short title.** One or two sentences.`,
+  and not repeated in the lists below. The site shows those and folds the rest. A change to both clients gets a line in each. Leave out
   empty headings. A section with notes needs a title line above its lists.
   Keep both Unreleased sections on top and the releases of both clients below
   them in one list, newest first, the higher version first on the same day.
