@@ -9,7 +9,7 @@ export async function listen(handle: RequestListener) {
   const address = server.address()
   if (!address || typeof address === "string") throw new Error("Missing TCP address")
   return {
-    baseURL: "http://127.0.0.1:" + address.port + "/v1",
+    url: "http://127.0.0.1:" + address.port + "/v1",
     async close() {
       const closed = once(server, "close")
       server.close()

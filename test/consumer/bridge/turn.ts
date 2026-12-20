@@ -7,13 +7,11 @@ const prompt = readFileSync(0, "utf8").trim()
 if (!prompt) throw new Error("Expected a prompt on stdin")
 const live = process.argv[2] === "--live"
 const model = live ? process.env.MODEL : "demo"
-const apiKey = live ? process.env.OPENAI_API_KEY : "offline"
-if (!model || !apiKey) throw new Error("Set MODEL and OPENAI_API_KEY")
+const key = live ? process.env.OPENAI_API_KEY : "offline"
+if (!model || !key) throw new Error("Set MODEL and OPENAI_API_KEY")
 
-const client = connect({
-  provider: "openai",
-  model,
-  apiKey,
+const client = connect(`openai/${model}`, {
+  key,
   fetch: live
     ? undefined
     : async (_, init) => {
@@ -26,13 +24,13 @@ const client = connect({
       },
 })
 try {
-  const reply = await client.complete({
+  const reply = await client.generate({
     messages: [{ role: "user", text: prompt }],
-    maxOutput: 256,
+    max: 256,
     signal: AbortSignal.timeout(30_000),
   })
-  if (reply.incomplete || reply.message.calls.length || !reply.message.text) throw new Error()
-  console.log(reply.message.text)
+  if (reply.outcome !== "text" || !reply.text) throw new Error()
+  console.log(reply.text)
 } catch {
   console.error("No complete text answer")
   process.exitCode = 1

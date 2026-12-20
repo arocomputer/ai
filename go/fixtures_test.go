@@ -54,8 +54,7 @@ func wire(events ...json.RawMessage) string {
 // scripted connects to a custom endpoint whose transport is the given function.
 func scripted(t testing.TB, protocol Protocol, transport roundTrip) *Client {
 	t.Helper()
-	client, err := Connect(Connection{
-		Provider: "custom", BaseURL: "https://example.invalid/v1", Model: "fixture", Protocol: protocol,
+	client, err := Connect("custom/fixture", Options{URL: "https://example.invalid/v1", Protocol: protocol,
 		HTTPClient: &http.Client{Transport: transport},
 	})
 	if err != nil {
@@ -97,22 +96,20 @@ func TestPortableTurns(t *testing.T) {
 		t.Run(string(f.Protocol), func(t *testing.T) {
 			frames := f.Events
 			client := scripted(t, f.Protocol, func(r *http.Request) (*http.Response, error) {
-				if body := sent(t, r); r.URL.Path != f.Path || body[f.Limit] != float64(c.Request.MaxOutput) {
+				if body := sent(t, r); r.URL.Path != f.Path || body[f.Limit] != float64(c.Request.Max) {
 					t.Error(r.URL.Path, body)
 				}
 				return reply(200, wire(frames...), nil), nil
 			})
-			turn := c.Request
 			var deltas strings.Builder
-			turn.OnText = func(delta string) { deltas.WriteString(delta) }
-			got, err := client.Complete(t.Context(), turn)
-			if err != nil || got.Incomplete != "" || deltas.String() != c.Expected.Text || got.Message.Text != c.Expected.Text ||
-				!reflect.DeepEqual(got.Message.Calls, c.Expected.Calls) || got.Usage != c.Expected.Usage {
+			got, err := client.run(t.Context(), c.Request, func(delta string) { deltas.WriteString(delta) })
+			if err != nil || got.Outcome != OutcomeTools || deltas.String() != c.Expected.Text || got.Text != c.Expected.Text ||
+				!reflect.DeepEqual(got.Calls, c.Expected.Calls) || !reflect.DeepEqual(got.Usage, &c.Expected.Usage) {
 				t.Fatal(got, err)
 			}
 			frames = f.Events[:len(f.Events)-1]
 			var failure *Error
-			if got, err = client.Complete(t.Context(), c.Request); !errors.As(err, &failure) || failure.Code != "stream_interrupted" || len(got.Message.Calls) > 0 {
+			if got, err = client.Generate(t.Context(), c.Request); !errors.As(err, &failure) || failure.Code != "stream_interrupted" || len(got.Calls) > 0 {
 				t.Fatal("premature call", got, err)
 			}
 		})
@@ -122,14 +119,13 @@ func TestPortableTurns(t *testing.T) {
 func TestPortableBoundaries(t *testing.T) {
 	var c contract
 	var cases []struct {
-		Name       string
-		Protocol   Protocol
-		Events     []json.RawMessage
-		Chunks     []string
-		Expected   string
-		NoReplay   bool
-		UsageKnown *bool
-		Usage      *Usage
+		Name     string
+		Protocol Protocol
+		Events   []json.RawMessage
+		Chunks   []string
+		Expected string
+		NoReplay bool
+		Usage    json.RawMessage // "null" when the reply must not report usage.
 	}
 	load(t, "contract", &c)
 	load(t, "boundaries", &cases)
@@ -137,14 +133,15 @@ func TestPortableBoundaries(t *testing.T) {
 		t.Run(string(f.Protocol)+"/"+f.Name, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
-			turn := c.Request
-			if f.Expected == "cancelled" {
-				turn.OnText = func(string) { cancel() }
+			onText := func(string) {
+				if f.Expected == "cancelled" {
+					cancel()
+				}
 			}
 			client := scripted(t, f.Protocol, func(*http.Request) (*http.Response, error) {
 				return reply(200, strings.Join(f.Chunks, "")+wire(f.Events...), nil), nil
 			})
-			got, err := client.Complete(ctx, turn)
+			got, err := client.run(ctx, c.Request, onText)
 			var failure *Error
 			switch f.Expected {
 			case "cancelled":
@@ -162,18 +159,17 @@ func TestPortableBoundaries(t *testing.T) {
 			if f.Expected == "tools" {
 				calls = 1
 			}
-			incomplete := f.Expected == "refused" || f.Expected == "paused" || f.Expected == "truncated"
-			if err != nil || string(got.Outcome) != f.Expected || len(got.Message.Calls) != calls || incomplete != (got.Incomplete != "") {
+			if err != nil || string(got.Outcome) != f.Expected || len(got.Calls) != calls {
 				t.Fatal(got, err)
 			}
 			if f.NoReplay && got.Message.Native != nil {
 				t.Fatal("unsafe replay", got.Message.Native)
 			}
-			if f.UsageKnown != nil && *f.UsageKnown != got.UsageKnown {
-				t.Fatal("usage availability", got.Usage)
-			}
-			if f.Usage != nil && *f.Usage != got.Usage {
-				t.Fatal("usage", got.Usage)
+			if f.Usage != nil {
+				var want *Usage
+				if err := json.Unmarshal(f.Usage, &want); err != nil || !reflect.DeepEqual(got.Usage, want) {
+					t.Fatal("usage", got.Usage, err)
+				}
 			}
 		})
 	}
@@ -221,13 +217,13 @@ func TestPortableReplay(t *testing.T) {
 				body = sent(t, r)
 				return reply(200, wire(frames...), nil), nil
 			})
-			first, err := client.Complete(t.Context(), c.Request)
+			first, err := client.Generate(t.Context(), c.Request)
 			if err != nil {
 				t.Fatal(err)
 			}
 			turn := c.Request
 			turn.Messages = append(append([]Message{}, turn.Messages...), first.Message, Message{Role: "tool", ID: "a", Name: "lookup", Output: "ok"})
-			if _, err = client.Complete(t.Context(), turn); err != nil {
+			if _, err = client.Generate(t.Context(), turn); err != nil {
 				t.Fatal(err)
 			}
 			var want []any
@@ -250,16 +246,17 @@ var terminal = map[string]string{
 
 func TestPortableRequests(t *testing.T) {
 	var cases []struct {
-		Name       string
-		Connection json.RawMessage
-		Turn       json.RawMessage
-		Rejected   bool
-		URL        string
-		Headers    map[string]string
-		Body       any
+		Name     string
+		Connect  string
+		Options  json.RawMessage
+		Turn     json.RawMessage
+		Rejected bool
+		URL      string
+		Headers  map[string]string
+		Body     any
 	}
 	load(t, "requests", &cases)
-	// Go's zero MaxOutput means "unset", so an explicit zero can't be expressed.
+	// Go's zero Max means "unset", so an explicit zero can't be expressed.
 	inexpressible := map[string]bool{"output budget of zero": true}
 	for _, f := range cases {
 		t.Run(f.Name, func(t *testing.T) {
@@ -267,15 +264,15 @@ func TestPortableRequests(t *testing.T) {
 				t.Skip("not expressible in Go")
 			}
 			requests := 0
-			var settings Connection
+			var options Options
 			var turn Turn
-			err := json.Unmarshal(f.Connection, &settings)
+			err := json.Unmarshal(f.Options, &options)
 			if err == nil {
 				err = json.Unmarshal(f.Turn, &turn)
 			}
 			var client *Client
 			if err == nil {
-				settings.HTTPClient = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+				options.HTTPClient = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
 					requests++
 					headers := map[string]string{}
 					for name, values := range r.Header {
@@ -288,11 +285,11 @@ func TestPortableRequests(t *testing.T) {
 					}
 					return reply(200, terminal[r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]], nil), nil
 				})}
-				client, err = Connect(settings)
+				client, err = Connect(f.Connect, options)
 			}
 			if err == nil {
 				// Only the request is compared. A forced tool choice rejects this text reply.
-				_, err = client.Complete(t.Context(), turn)
+				_, err = client.Generate(t.Context(), turn)
 			}
 			if f.Rejected && (err == nil || requests != 0) || !f.Rejected && requests != 1 {
 				t.Fatal(requests, err)
@@ -315,7 +312,7 @@ func TestPortableErrors(t *testing.T) {
 			Code       string
 			Message    string
 			Detail     string
-			RetryAfter *float64
+			Wait       *float64
 			Retried    bool
 			Overflowed bool
 		}
@@ -328,8 +325,7 @@ func TestPortableErrors(t *testing.T) {
 		}
 		t.Run(f.Name, func(t *testing.T) {
 			connect := func(retries int) *Client {
-				client, err := Connect(Connection{
-					Provider: "custom", BaseURL: "https://example.invalid/v1", Model: "fixture", APIKey: "k", Protocol: protocol, Retries: retries,
+				client, err := Connect("custom/fixture", Options{URL: "https://example.invalid/v1", Key: "k", Protocol: protocol, Retries: retries,
 					HTTPClient: &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) {
 						if f.Status != 0 {
 							return reply(f.Status, f.Body, f.Headers), nil
@@ -344,26 +340,26 @@ func TestPortableErrors(t *testing.T) {
 				return client
 			}
 			turn := Turn{Messages: []Message{{Role: "user", Text: "Look it up"}}}
-			_, err := connect(0).Complete(t.Context(), turn)
+			_, err := connect(0).Generate(t.Context(), turn)
 			var failure *Error
 			if !errors.As(err, &failure) {
 				t.Fatal("expected a provider error", err)
 			}
 			want := f.Expected
 			var wait *float64
-			if failure.RetryAfter != nil {
-				seconds := failure.RetryAfter.Seconds()
-				wait = &seconds
+			if failure.Wait != nil {
+				ms := float64(failure.Wait.Milliseconds())
+				wait = &ms
 			}
 			if failure.Status != want.Status || failure.Code != want.Code || failure.Message != want.Message || failure.Detail != want.Detail ||
-				!reflect.DeepEqual(wait, want.RetryAfter) || Overflowed(err) != want.Overflowed {
+				!reflect.DeepEqual(wait, want.Wait) || Overflowed(err) != want.Overflowed {
 				t.Fatalf("got %+v wait %v, want %+v", failure, wait, want)
 			}
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			retried := false
 			turn.OnRetry = func(RetryEvent) { retried = true; cancel() }
-			if _, err = connect(1).Complete(ctx, turn); err == nil || retried != want.Retried {
+			if _, err = connect(1).Generate(ctx, turn); err == nil || retried != want.Retried {
 				t.Fatal("retried", retried, err)
 			}
 		})
@@ -415,15 +411,13 @@ func TestFragmentation(t *testing.T) {
 			})
 			for ; seed <= 1200; seed++ {
 				var text strings.Builder
-				turn := c.Request
-				turn.OnText = func(delta string) { text.WriteString(delta) }
-				got, err := client.Complete(t.Context(), turn)
+				got, err := client.run(t.Context(), c.Request, func(delta string) { text.WriteString(delta) })
 				var failure *Error
 				if seed%3 != 0 {
 					if !errors.As(err, &failure) {
 						t.Fatal("seed", seed, got, err)
 					}
-				} else if err != nil || text.String() != c.Expected.Text || !reflect.DeepEqual(got.Message.Calls, c.Expected.Calls) || got.Usage != c.Expected.Usage {
+				} else if err != nil || text.String() != c.Expected.Text || !reflect.DeepEqual(got.Calls, c.Expected.Calls) || !reflect.DeepEqual(got.Usage, &c.Expected.Usage) {
 					t.Fatal("seed", seed, got, err)
 				}
 			}

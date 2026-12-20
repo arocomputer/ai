@@ -56,7 +56,7 @@ type Model struct {
 	ID       string   `json:"id"`
 	Name     string   `json:"name"`
 	Protocol Protocol `json:"protocol"`
-	BaseURL  string   `json:"baseURL"`
+	URL      string   `json:"url"`
 	// Env lists environment variables that may hold the provider's credential, in order.
 	Env []string `json:"env"`
 	TokenLimits
@@ -279,7 +279,7 @@ func (p catalogProvider) resolve(m catalogModel) (Model, bool) {
 	if !google && unsupportedSDK.MatchString(npm) || baseURL == "" {
 		return Model{}, false
 	}
-	return Model{Provider: p.id, ID: m.id, Name: m.name, Protocol: protocol, BaseURL: baseURL, Env: p.env,
+	return Model{Provider: p.id, ID: m.id, Name: m.name, Protocol: protocol, URL: baseURL, Env: p.env,
 		TokenLimits: m.limits, Cost: m.cost, Tools: m.tools, Structured: m.structured, Reasoning: m.reasoning}, true
 }
 

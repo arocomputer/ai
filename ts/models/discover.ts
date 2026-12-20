@@ -13,7 +13,7 @@ export type DiscoveredModel = TokenLimits & {
 
 export type Discovery = {
   /** API root without trailing slashes. */
-  baseURL: string
+  url: string
   /** Identifies a server observation independently of catalog metadata. */
   source: "server"
   models: DiscoveredModel[]
@@ -27,7 +27,7 @@ const defaultBytes = 4 << 20
 const defaultTimeout = 30_000
 
 function invalid(status: number): ProviderError {
-  return new ProviderError("Invalid model list", status, "invalid_model_list")
+  return new ProviderError("Invalid model list", { status, code: "invalid_model_list" })
 }
 
 function readLimits(value: unknown, status: number): TokenLimits {
@@ -67,17 +67,17 @@ function readModels(value: unknown, status: number): Pick<Discovery, "models" | 
 /** List models at an explicit API root. A key supplier can renew once on HTTP 401. */
 export async function discover(options: DiscoverOptions): Promise<Discovery> {
   if (!isObject(options)) throw new TypeError("Discovery options are required")
-  const { baseURL, key, userAgent, fetch: transport = fetch } = options
-  if (typeof baseURL !== "string" || !baseURL.trim() || baseURL !== baseURL.trim())
-    throw new TypeError("A base URL is required without surrounding whitespace")
+  const { key, app, fetch: transport = fetch } = options
+  if (typeof options.url !== "string" || !options.url.trim() || options.url !== options.url.trim())
+    throw new TypeError("A url is required without surrounding whitespace")
   if (typeof key !== "string" && typeof key !== "function")
     throw new TypeError("Use an explicit key or an empty string for anonymous access")
   if (typeof transport !== "function") throw new TypeError("fetch must be a function")
-  const root = baseURL.replace(/\/+$/, "")
+  const root = options.url.replace(/\/+$/, "")
   const url = root + "/models"
   const target = trustedURL(url, key)
-  const first = duration(options.firstByteTimeout)
-  const idle = duration(options.idleTimeout)
+  const first = duration(options.timeout?.first)
+  const idle = duration(options.timeout?.idle)
   if (options.limits !== undefined && !isObject(options.limits))
     throw new TypeError("byte limits must be an object")
   for (const n of Object.values(options.limits ?? {}))
@@ -94,7 +94,7 @@ export async function discover(options: DiscoverOptions): Promise<Discovery> {
       signal.throwIfAborted()
       const headers: Record<string, string> = {
         accept: "application/json",
-        "user-agent": userAgent ?? "arocomputer-ai",
+        "user-agent": app ?? "arocomputer-ai",
         ...(credential ? { authorization: "Bearer " + credential } : {}),
       }
       clock?.start(first, "first_byte")
@@ -112,13 +112,13 @@ export async function discover(options: DiscoverOptions): Promise<Discovery> {
         void res.body?.cancel().catch(() => {})
         clock?.clear()
         if (res.status === 401 && !attempt && typeof key === "function") continue
-        throw new ProviderError("Model discovery failed with HTTP " + res.status, res.status)
+        throw new ProviderError("Model discovery failed with HTTP " + res.status, { status: res.status })
       }
       const value = await readDocument(res.body, res.status, maxBytes, signal, () =>
         clock?.start(idle, "idle"),
       )
       signal.throwIfAborted()
-      return { baseURL: root, source: "server", ...readModels(value, res.status) }
+      return { url: root, source: "server", ...readModels(value, res.status) }
     }
   } finally {
     clock?.clear()

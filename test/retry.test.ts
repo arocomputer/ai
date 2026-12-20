@@ -6,14 +6,14 @@ test("an interruption after visible text cannot duplicate a streamed prefix", as
   const output: string[] = []
   const client = withRetries(
     {
-      async complete(req) {
+      async generate(req) {
         req.onText?.("once")
-        throw new ProviderError("connection lost", 503, "", 0)
+        throw new ProviderError("connection lost", { status: 503, wait: 0 })
       },
     },
     () => assert.fail("unexpected replay"),
   )
-  const turn = client.complete({
+  const turn = client.generate({
     model: "fixture",
     instructions: "",
     messages: [],
@@ -30,25 +30,25 @@ test("context overflow excludes unrelated field limits", () => {
     "Schema exceeds the model's nesting limit",
     "Too many tokens in tool name",
   ])
-    assert.equal(overflowed(new ProviderError(message, 400)), false)
+    assert.equal(overflowed(new ProviderError(message, { status: 400 })), false)
   for (const message of [
     "prompt is too long: 34000 tokens",
     "maximum context length is 8192",
     "input exceeds the context window",
   ])
-    assert.equal(overflowed(new ProviderError(message, 400)), true)
-  assert.equal(overflowed(new ProviderError("", 400, "context_length_exceeded")), true)
+    assert.equal(overflowed(new ProviderError(message, { status: 400 })), true)
+  assert.equal(overflowed(new ProviderError("", { status: 400, code: "context_length_exceeded" })), true)
 })
 
 test("quota exhaustion does not replay a request like a temporary rate limit", async () => {
   let attempts = 0
   const provider = withRetries({
-    async complete() {
+    async generate() {
       attempts++
-      throw new ProviderError("quota exhausted", 429, "insufficient_quota", 0)
+      throw new ProviderError("quota exhausted", { status: 429, code: "insufficient_quota", wait: 0 })
     },
   })
-  await assert.rejects(provider.complete({ model: "test", tools: [], messages: [], instructions: "" }), {
+  await assert.rejects(provider.generate({ model: "test", tools: [], messages: [], instructions: "" }), {
     code: "insufficient_quota",
   })
   assert.equal(attempts, 1)

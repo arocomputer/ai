@@ -46,7 +46,7 @@ export function destination(provider: ProviderName, url?: string, override?: Pro
     provider === "openai" ||
     provider === "anthropic"
   ) {
-    if (!url && !root) throw new Error("A custom provider requires a base URL")
+    if (!url && !root) throw new Error("A custom provider requires a url")
     return { baseURL: url ?? root, protocol: override ?? protocol }
   }
   if (provider === "chatgpt" && ((url !== undefined && url !== root) || (override && override !== protocol)))

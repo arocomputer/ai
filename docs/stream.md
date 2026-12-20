@@ -13,37 +13,33 @@ Set the [OpenAI environment variables](first.md#stream-a-live-reply).
 Run `bun stream.mts` or `node stream.mts`. Each attempt may incur charges.
 
 ```ts
-import { connect } from "@arocomputer/ai"
+import { connect, user } from "@arocomputer/ai"
 
-const ai = connect({
-  provider: "openai",
-  model: process.env.MODEL!,
-  apiKey: process.env.OPENAI_API_KEY!,
-  timeout: 30_000,
-  firstByteTimeout: 10_000,
-  idleTimeout: 5_000,
+const ai = connect(`openai/${process.env.MODEL}`, {
+  key: process.env.OPENAI_API_KEY!,
+  timeout: { total: 30_000, first: 10_000, idle: 5_000 },
   retries: 1,
 })
 
 for await (const event of ai.stream({
-  messages: [{ role: "user", text: "Port 4173 busy. Listening on 4174. Which port do I open?" }],
-  onRetry: ({ attempt, delayMs }) => console.error("Retry after attempt", attempt, "in", delayMs, "ms"),
+  messages: [user("Port 4173 busy. Listening on 4174. Which port do I open?")],
+  onRetry: ({ attempt, wait }) => console.error("Retry after attempt", attempt, "in", wait, "ms"),
 })) {
   if (event.type === "text") {
     process.stdout.write(event.text)
     continue
   }
-  const turn = event.response
-  if (turn.outcome !== "text") throw new Error(turn.stopReason ?? turn.outcome)
+  const { outcome, usage } = event.reply
+  if (outcome !== "text") throw new Error(outcome)
   console.log()
-  if (turn.usageKnown) console.log(turn.usage)
+  if (usage) console.log(usage)
 }
 ```
 
 You should see a reply mentioning `4174`. The iterator starts on the first
 read. Each `text` event adds a fragment. A slow consumer can receive several
-fragments together. The final `done` event carries the same response as
-`complete()`, including the assembled text. Printing it again would duplicate
+fragments together. The final `done` event carries the same reply as
+`generate()`, including the assembled text. Printing it again would duplicate
 the answer.
 
 ## Handle an interruption
@@ -62,5 +58,4 @@ A refusal or output limit can also end the exchange.
 Use `break` to cancel a running stream from inside the loop. To cancel
 while waiting for the first event or the next fragment, pass an
 `AbortController` signal and call `abort()` from your stop handler.
-You can also [set timeouts](limits.md#set-a-deadline). For an existing
-callback-based UI, `complete({ messages, onText })` still works.
+You can also [set timeouts](limits.md#set-a-deadline).

@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import {
   tool,
-  parseCalls,
+  decode,
   find,
   listModels,
   loadCatalog,
@@ -66,13 +66,13 @@ test("cost tiers follow the input threshold, even when out of order, without gue
       { tier: { type: "context", size: 10 }, input: 3, output: 4, cache_read: 1 },
     ],
   }
-  const reply = (input: number, cached = 0) => ({ usageKnown: true, usage: { input, output: 2, cached } })
+  const reply = (input: number, cached = 0) => ({ usage: { input, output: 2, cached } })
   assert.equal(estimateCost(model, reply(10)), 14e-6)
   assert.deepEqual(costBreakdown(model, reply(11, 2)), {
     input: 27e-6,
     output: 8e-6,
-    cacheRead: 2e-6,
-    cacheWrite: 0,
+    cached: 2e-6,
+    written: 0,
     total: 37e-6,
   })
   assert.equal(estimateCost(model, reply(21)), 234e-6)
@@ -85,23 +85,23 @@ test("typed tools reject ambiguous arguments, unknown tools and invalid values b
   const lookup = tool({
     name: "lookup",
     description: "Look up the port",
-    parameters: { type: "object" },
+    schema: { type: "object" },
     parse(v) {
       if (!v || typeof v !== "object" || !("port" in v) || typeof v.port !== "number")
         throw new Error("Expected port")
       return v.port
     },
   })
-  const other = tool({ name: "stop", description: "Stop", parameters: {}, parse: () => true })
+  const other = tool({ name: "stop", description: "Stop", schema: {}, parse: () => true })
   const call = { id: "one", name: "lookup", arguments: '{"port":4173}' }
-  const [parsed] = parseCalls([call], [lookup, other])
+  const [parsed] = decode([call], [lookup, other])
   if (parsed.name !== "lookup") assert.fail("wrong tool")
   const port: number = parsed.args
   assert.equal(port, 4173)
   for (const args of ['{"port":3,"nested":{"a":1,"\\u0061":2}}', '{"port":"text"}', "[]"])
-    assert.throws(() => parseCalls([call, { ...call, id: "two", arguments: args }], [lookup]))
-  assert.throws(() => parseCalls([call, call], [lookup]))
-  assert.throws(() => parseCalls([call], [other]))
+    assert.throws(() => decode([call, { ...call, id: "two", arguments: args }], [lookup]))
+  assert.throws(() => decode([call, call], [lookup]))
+  assert.throws(() => decode([call], [other]))
 })
 
 test("an output budget cannot exceed a smaller total context window", () => {
@@ -116,9 +116,9 @@ test("cached tokens count toward long-context pricing without being charged twic
   const model = find(parseCatalog(snapshot), "google/demo")
   const rates = { input: 1, output: 2, cache_read: 0.5, cache_write: 3 }
   model.cost = { ...rates, context_over_200k: { ...rates, input: 2 } }
-  const turn = { usageKnown: true, usage: { input: 200001, output: 5, cached: 10, cacheWrite: 2 } }
+  const turn = { usage: { input: 200001, output: 5, cached: 10, written: 2 } }
   assert.equal(estimateCost(model, turn), (199989 * 2 + 10 + 5 + 6) / 1e6)
-  assert.equal(estimateCost(model, { ...turn, usageKnown: false }), undefined)
+  assert.equal(estimateCost(model, { usage: undefined }), undefined)
   assert.equal(estimateCost(model, { ...turn, usage: { ...turn.usage, input: 11 } }), undefined)
   model.cost = { ...rates, reasoning: 4 }
   assert.equal(estimateCost(model, turn), undefined)

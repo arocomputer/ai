@@ -1,19 +1,19 @@
 // A single consumer sees provisional text followed by the validated turn.
-import type { Response, Turn } from "../turn.ts"
+import type { Reply, Request, Turn } from "../turn.ts"
 
-export type StreamEvent = { type: "text"; text: string } | { type: "done"; response: Response }
+export type StreamEvent = { type: "text"; text: string } | { type: "done"; reply: Reply }
 
 /** Coalesce unread deltas. Breaking the loop cancels the request. */
 export async function* streamTurn(
-  complete: (input: Turn) => Promise<Response>,
-  input: Omit<Turn, "onText">,
+  generate: (input: Turn & Pick<Request, "onText">) => Promise<Reply>,
+  input: Turn,
 ): AsyncGenerator<StreamEvent> {
   const stop = new AbortController()
   const signal = input.signal ? AbortSignal.any([input.signal, stop.signal]) : stop.signal
   let wake = Promise.withResolvers<void>()
   let text = ""
   let settled = false
-  const outcome = complete({
+  const outcome = generate({
     ...input,
     signal,
     onText(delta) {
@@ -22,7 +22,7 @@ export async function* streamTurn(
     },
   })
     .then(
-      (response) => ({ response }),
+      (reply) => ({ reply }),
       (error: unknown) => ({ error }),
     )
     .finally(() => {
@@ -43,7 +43,7 @@ export async function* streamTurn(
     const result = await outcome
     signal.throwIfAborted()
     if ("error" in result) throw result.error
-    yield { type: "done", response: result.response }
+    yield { type: "done", reply: result.reply }
   } finally {
     if (!settled) stop.abort()
   }

@@ -22,7 +22,7 @@ an answer into a value your code can use.
 Use the same interface with OpenAI, Anthropic and compatible local servers.
 Your app keeps the conversation and decides which tools can run.
 
-**Bun, Node.js 24+ and Go 1.26+** · **Zero runtime dependencies** · **Apache 2.0**
+**Bun, Node.js 24+ and Go 1.27+** · **Zero runtime dependencies** · **Apache 2.0**
 
 ## Get started
 
@@ -45,25 +45,18 @@ environment. Run `bun preview.mts` or `node preview.mts` to make one
 billable request.
 
 ```ts
-import { connect } from "@arocomputer/ai"
+import { connect, user } from "@arocomputer/ai"
 
-const ai = connect({
-  provider: "openai",
-  model: process.env.MODEL!,
-  apiKey: process.env.OPENAI_API_KEY!,
-})
+const ai = connect(`openai/${process.env.MODEL}`, { key: process.env.OPENAI_API_KEY! })
 
-const turn = await ai.complete({
+for await (const event of ai.stream({
   instructions: "Explain the log in one sentence. Include the URL.",
-  messages: [{
-    role: "user",
-    text: "Port 4173 in use. Listening at http://localhost:4174",
-  }],
+  messages: [user("Port 4173 in use. Listening at http://localhost:4174")],
   signal: AbortSignal.timeout(30_000),
-  onText: (text) => process.stdout.write(text),
-})
-
-if (turn.outcome !== "text") throw new Error(turn.stopReason ?? turn.outcome)
+})) {
+  if (event.type === "text") process.stdout.write(event.text)
+  else if (event.reply.outcome !== "text") throw new Error(event.reply.outcome)
+}
 ```
 
 Here's one possible reply.
@@ -79,7 +72,7 @@ for Gemini, OpenCode Go, OpenRouter, Ollama, [llama.cpp](docs/providers.md#local
 
 ## Build on it
 
-Switch [providers](docs/providers.md) with the same `complete` call, or
+Switch [providers](docs/providers.md) with the same `generate` call, or
 add the pieces your app needs.
 
 | What your app needs | Where to start |

@@ -2,10 +2,8 @@ import { connect } from "@arocomputer/ai"
 import { events } from "./fixture.ts"
 
 let attempts = 0
-const ai = connect({
-  provider: "openai",
-  model: "fixture",
-  apiKey: "k",
+const ai = connect("openai/fixture", {
+  key: "k",
   retries: 1,
   timeout: 5000,
   fetch: async () => {
@@ -30,6 +28,6 @@ for await (const event of ai.stream({
   onRetry: ({ status }) => console.log("Retrying after", status),
 })) {
   if (event.type === "text") process.stdout.write(event.text)
-  else if (event.response.outcome !== "text") throw new Error("Expected a complete reply")
+  else if (event.reply.outcome !== "text") throw new Error("Expected a complete reply")
 }
 console.log()

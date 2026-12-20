@@ -33,11 +33,9 @@ const server = await listen(async (req, res) => {
   }
 })
 
-const ai = connect({
-  provider: "custom",
-  model: "fixture",
-  baseURL: server.baseURL,
-  apiKey: async (renew) => {
+const ai = connect("custom/fixture", {
+  url: server.url,
+  key: async (renew) => {
     if (renew) renewals++
     return ""
   },
@@ -61,9 +59,9 @@ async function run(id: number) {
         deltas.push(event.text)
         if (cancel) stop.abort()
       } else {
-        assert.equal(event.response.requestId, String(id))
-        assert.equal(event.response.message.text, "🌍" + id)
-        assert.deepEqual(event.response.usage, { input: 12, output: 4, cached: 2 })
+        assert.equal(event.reply.requestId, String(id))
+        assert.equal(event.reply.text, "🌍" + id)
+        assert.deepEqual(event.reply.usage, { input: 12, output: 4, cached: 2 })
         finished = true
       }
     }

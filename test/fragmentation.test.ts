@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { connect, type Protocol } from "../ts/index.ts"
+import { read } from "./stream.ts"
 
 const { request, expected } = JSON.parse(
   readFileSync(new URL("../fixtures/contract.json", import.meta.url), "utf8"),
@@ -40,24 +41,21 @@ function split(events: object[], seed: number, mode: number) {
 for (const { protocol, events } of fixtures) {
   test(protocol + " preserves calls across chunk splits and rejects truncation or corruption", async () => {
     let seed = 1
-    const ai = connect({
-      provider: "custom",
+    const ai = connect(`custom/${request.model}`, {
       protocol,
-      baseURL: "https://example.invalid",
-      model: request.model,
-      apiKey: "",
+      url: "https://example.invalid",
+      key: "",
       fetch: async () => split(events, seed, seed % 3),
     })
     for (; seed <= 1200; seed++) {
       const label = protocol + " seed " + seed
-      let text = ""
-      const turn = ai.complete({ ...request, onText: (s: string) => (text += s) })
+      const turn = read(ai, request)
       if (seed % 3 !== 0) {
         await assert.rejects(turn, { name: "ProviderError" }, label)
       } else {
-        const reply = await turn
+        const { text, reply } = await turn
         assert.equal(text, expected.text, label)
-        assert.deepEqual(reply.message.calls, expected.calls, label)
+        assert.deepEqual(reply.calls, expected.calls, label)
         assert.deepEqual(reply.usage, expected.usage, label)
       }
     }

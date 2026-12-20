@@ -4,7 +4,7 @@ import { events } from "./fixture.ts"
 
 let attempts = 0
 const provider = chat({
-  baseURL: "https://example.invalid/v1",
+  url: "https://example.invalid/v1",
   key: "",
   async fetch() {
     if (++attempts === 1) return new Response("", { status: 503, headers: { "retry-after": "0" } })
@@ -13,12 +13,12 @@ const provider = chat({
 })
 
 const client = withRetries(provider, undefined, { budget: 3000, slow: 1000 })
-const turn = await client.complete({
+const turn = await client.generate({
   model: "demo",
   instructions: "",
   tools: [],
   signal: AbortSignal.timeout(5000),
   messages: [{ role: "user", text: "Status?" }],
 })
-if (turn.incomplete) throw new Error(turn.incomplete)
-console.log(turn.message.text, attempts)
+if (turn.outcome !== "text") throw new Error(turn.outcome)
+console.log(turn.text, attempts)

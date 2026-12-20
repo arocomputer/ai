@@ -53,17 +53,17 @@ import { connect } from "@arocomputer/ai"
 import { models, type Account } from "@arocomputer/ai/chatgpt"
 
 export async function forAccount(account: Account, model: string) {
-  const apiKey = account.access_token
-  if (!apiKey) throw new Error("Sign in to ChatGPT")
-  const available = await models(apiKey)
+  const key = account.access_token
+  if (!key) throw new Error("Sign in to ChatGPT")
+  const available = await models(key)
   if (!available.some((entry) => entry.slug === model))
     throw new Error("Choose a model available to this account")
-  return connect({ provider: "chatgpt", namespace: "preview", model, apiKey })
+  return connect(`chatgpt/${model}`, { key, namespace: "preview" })
 }
 ```
 
 Use an app-specific tool namespace. ChatGPT requires the public Responses
-endpoint. Keep tokens within the application that obtained them.
+endpoint and sets its own output limit, so leave out `max`. Keep tokens within the application that obtained them.
 
 ## Refresh and sign out
 

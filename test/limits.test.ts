@@ -1,7 +1,7 @@
 // Check cancellation at credential, transport, stream and retry boundaries.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { connect, responses, withRetries, ProviderError, type Diagnostics } from "../ts/index.ts"
+import { connect, responses, withRetries, ProviderError, type Stats } from "../ts/index.ts"
 import { stream } from "./stream.ts"
 
 const input = {
@@ -10,7 +10,7 @@ const input = {
   tools: [],
   messages: [{ role: "user" as const, text: "🌏" }],
 }
-const endpoint = { baseURL: "https://example.invalid/v1", key: "" }
+const endpoint = { url: "https://example.invalid/v1", key: "" }
 const completed = { type: "response.completed", response: { status: "completed" } }
 
 test("pre-abort skips credentials and abort before renewal skips a second request", async () => {
@@ -28,9 +28,9 @@ test("pre-abort skips credentials and abort before renewal skips a second reques
       return new Response("", { status: 401 })
     },
   })
-  await assert.rejects(client.complete({ ...input, signal: AbortSignal.abort() }), { name: "AbortError" })
+  await assert.rejects(client.generate({ ...input, signal: AbortSignal.abort() }), { name: "AbortError" })
   assert.deepEqual(state, [])
-  await assert.rejects(client.complete({ ...input, signal: stop.signal }), { name: "AbortError" })
+  await assert.rejects(client.generate({ ...input, signal: stop.signal }), { name: "AbortError" })
   assert.deepEqual(state, ["key", "send"])
 })
 
@@ -53,7 +53,7 @@ test("abort cancels a pending stream read even with a custom transport", async (
         }),
       ),
   })
-  await assert.rejects(client.complete({ ...input, signal: abort.signal, onText: () => abort.abort() }), {
+  await assert.rejects(client.generate({ ...input, signal: abort.signal, onText: () => abort.abort() }), {
     name: "AbortError",
   })
   assert.equal(cancelled, true)
@@ -70,7 +70,7 @@ test("a request over budget stops before looking up a credential", async () => {
     },
     fetch: async () => stream(completed),
   })
-  await assert.rejects(client.complete(input), { code: "request_limit" })
+  await assert.rejects(client.generate(input), { code: "request_limit" })
   assert.equal(touched, false)
 })
 
@@ -98,19 +98,17 @@ for (const kind of ["event", "response", "error"] as const) {
         },
       }),
     )
-    await assert.rejects(client.complete(input), { code: kind + "_limit" })
+    await assert.rejects(client.generate(input), { code: kind + "_limit" })
     assert.ok(cancelled)
     assert.equal(attempts, 1)
   })
 }
 
 test("request ID, reported model, timing, bytes and explicit zero usage survive renewal", async () => {
-  let stats: Diagnostics | undefined
+  let stats: Stats | undefined
   let attempts = 0
-  const client = connect({
-    provider: "openai",
-    apiKey: async () => "test",
-    model: "alias",
+  const client = connect("openai/alias", {
+    key: async () => "test",
     fetch: async () => {
       if (!attempts++) return new Response("expired", { status: 401 })
       const res = stream(
@@ -128,19 +126,19 @@ test("request ID, reported model, timing, bytes and explicit zero usage survive 
       return res
     },
   })
-  const r = await client.complete({
+  const r = await client.generate({
     messages: input.messages,
-    onDiagnostics: (d) => {
+    onStats: (d) => {
       stats = d
     },
   })
   assert.equal(r.model, "actual")
   assert.equal(r.requestId, "req-demo")
-  assert.equal(r.usageKnown, true)
-  assert.ok(stats && stats.requests === 2 && stats.requestBytes > 0 && stats.responseBytes > 7)
-  assert.ok(stats.firstTextMs !== undefined && stats.firstTextMs <= stats.elapsedMs)
-  const missing = await responses({ ...endpoint, fetch: async () => stream(completed) }).complete(input)
-  assert.equal(missing.usageKnown, false)
+  assert.deepEqual(r.usage, { input: 0, output: 0, cached: 0 })
+  assert.ok(stats && stats.requests === 2 && stats.sent > 0 && stats.received > 7)
+  assert.ok(stats.first !== undefined && stats.first <= stats.elapsed)
+  const missing = await responses({ ...endpoint, fetch: async () => stream(completed) }).generate(input)
+  assert.equal(missing.usage, undefined)
 })
 
 test("abort during retry backoff cannot start another attempt", async () => {
@@ -148,14 +146,14 @@ test("abort during retry backoff cannot start another attempt", async () => {
   let calls = 0
   const client = withRetries(
     {
-      async complete() {
+      async generate() {
         calls++
-        throw new ProviderError("busy", 503)
+        throw new ProviderError("busy", { status: 503 })
       },
     },
     () => setTimeout(() => stop.abort(), 0),
   )
-  await assert.rejects(client.complete({ ...input, signal: stop.signal }), { name: "AbortError" })
+  await assert.rejects(client.generate({ ...input, signal: stop.signal }), { name: "AbortError" })
   assert.equal(calls, 1)
 })
 
@@ -170,7 +168,7 @@ test("zero Retry-After cannot cause an unlimited retry loop", async () => {
       },
     }),
   )
-  await assert.rejects(client.complete(input), { status: 429 })
+  await assert.rejects(client.generate(input), { status: 429 })
   assert.equal(count, 4)
 })
 
@@ -183,7 +181,7 @@ test("abort stops waiting for a pending credential", async () => {
       return new Promise<string>(() => {})
     },
   })
-  await assert.rejects(client.complete({ ...input, signal: stop.signal }), { name: "AbortError" })
+  await assert.rejects(client.generate({ ...input, signal: stop.signal }), { name: "AbortError" })
 })
 
 test("event limits include CRLF bytes even across reads", async () => {
@@ -201,7 +199,7 @@ test("event limits include CRLF bytes even across reads", async () => {
         }),
       ),
   })
-  await assert.rejects(client.complete(input), { code: "event_limit" })
+  await assert.rejects(client.generate(input), { code: "event_limit" })
 })
 
 test("malformed Retry-After numbers cannot override backoff as dates", async () => {
@@ -209,7 +207,7 @@ test("malformed Retry-After numbers cannot override backoff as dates", async () 
     ...endpoint,
     fetch: async () => new Response("busy", { status: 503, headers: { "retry-after": "0.5" } }),
   })
-  await assert.rejects(server.complete(input), { status: 503, retryAfter: undefined })
+  await assert.rejects(server.generate(input), { status: 503, wait: undefined })
 })
 
 test("cancelling one wait for a shared renewal leaves the other turn intact", async () => {
@@ -233,8 +231,8 @@ test("cancelling one wait for a shared renewal leaves the other turn intact", as
       return stream(completed)
     },
   })
-  const one = client.complete({ ...input, signal: stop.signal })
-  const two = client.complete(input)
+  const one = client.generate({ ...input, signal: stop.signal })
+  const two = client.generate(input)
   await both.promise
   stop.abort()
   await assert.rejects(one, { name: "AbortError" })
@@ -258,6 +256,6 @@ test("a failed renewal never sends a second request with the rejected key", asyn
       },
     }),
   )
-  await assert.rejects(client.complete(input), /sign in again/)
+  await assert.rejects(client.generate(input), /sign in again/)
   assert.equal(sends, 1)
 })

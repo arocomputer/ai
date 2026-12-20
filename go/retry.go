@@ -13,9 +13,9 @@ import (
 // is how long a failed attempt may run and still be retried. Zero fields use
 // 60 seconds, 20 seconds and 4 attempts.
 type RetryPolicy struct {
-	Budget      time.Duration
-	Slow        time.Duration
-	MaxAttempts int
+	Budget   time.Duration
+	Slow     time.Duration
+	Attempts int
 }
 
 type retrying struct {
@@ -27,7 +27,7 @@ type retrying struct {
 // honors Retry-After within the budget and never retries once text has
 // reached OnText.
 func WithRetries(provider Provider, policy RetryPolicy) (Provider, error) {
-	if policy.Budget < 0 || policy.Slow < 0 || policy.MaxAttempts < 0 {
+	if policy.Budget < 0 || policy.Slow < 0 || policy.Attempts < 0 {
 		return nil, errors.New("ai: invalid retry policy")
 	}
 	if policy.Budget == 0 {
@@ -36,13 +36,13 @@ func WithRetries(provider Provider, policy RetryPolicy) (Provider, error) {
 	if policy.Slow == 0 {
 		policy.Slow = 20 * time.Second
 	}
-	if policy.MaxAttempts == 0 {
-		policy.MaxAttempts = 4
+	if policy.Attempts == 0 {
+		policy.Attempts = 4
 	}
 	return retrying{provider, policy}, nil
 }
 
-func (r retrying) Complete(ctx context.Context, req Request) (Response, error) {
+func (r retrying) Generate(ctx context.Context, req Request) (Reply, error) {
 	start := time.Now()
 	delivered := false
 	input := req
@@ -54,16 +54,16 @@ func (r retrying) Complete(ctx context.Context, req Request) (Response, error) {
 	}
 	for attempt := 1; ; attempt++ {
 		if err := ctx.Err(); err != nil {
-			return Response{}, err
+			return Reply{}, err
 		}
 		began := time.Now()
-		reply, err := r.provider.Complete(ctx, input)
+		reply, err := r.provider.Generate(ctx, input)
 		if err == nil {
 			return reply, nil
 		}
 		var failure *Error
-		if attempt >= r.policy.MaxAttempts || delivered || !errors.As(err, &failure) || !transient(failure) || ctx.Err() != nil {
-			return Response{}, err
+		if attempt >= r.policy.Attempts || delivered || !errors.As(err, &failure) || !transient(failure) || ctx.Err() != nil {
+			return Reply{}, err
 		}
 		wait := 30 * time.Second
 		if attempt <= 5 {
@@ -71,24 +71,24 @@ func (r retrying) Complete(ctx context.Context, req Request) (Response, error) {
 		}
 		// Spread out our own backoff so clients that failed together don't return together.
 		wait = wait/2 + rand.N(wait/2)
-		if failure.RetryAfter != nil {
-			wait = *failure.RetryAfter
+		if failure.Wait != nil {
+			wait = *failure.Wait
 		}
 		if time.Since(began) > r.policy.Slow || wait > r.policy.Budget-time.Since(start) {
-			return Response{}, err
+			return Reply{}, err
 		}
 		if req.OnRetry != nil {
-			req.OnRetry(RetryEvent{Attempt: attempt, Delay: wait, Status: failure.Status, Code: failure.Code})
+			req.OnRetry(RetryEvent{Attempt: attempt, Wait: wait, Status: failure.Status, Code: failure.Code})
 		}
 		timer := time.NewTimer(wait)
 		select {
 		case <-timer.C:
 		case <-ctx.Done():
 			timer.Stop()
-			return Response{}, ctx.Err()
+			return Reply{}, ctx.Err()
 		}
 		if time.Since(start) > r.policy.Budget {
-			return Response{}, err
+			return Reply{}, err
 		}
 	}
 }

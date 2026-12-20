@@ -15,9 +15,9 @@ export function goKey(key: Key): Key {
 }
 
 /** Read the subscriber's three usage windows, renewing a supplied key once on HTTP 401. */
-export async function openCodeGoUsage(apiKey: Key, options: FetchOptions = {}) {
+export async function openCodeGoUsage(supplied: Key, options: FetchOptions = {}) {
   const signal = options.signal ?? AbortSignal.timeout(30_000)
-  const key = goKey(apiKey)
+  const key = goKey(supplied)
   async function read(renew: boolean): Promise<unknown> {
     signal.throwIfAborted()
     const token = typeof key === "string" ? key : await waitFor(key(renew), signal)

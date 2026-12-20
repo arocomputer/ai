@@ -18,10 +18,10 @@ type chatClient struct {
 // fragments keyed by index. On the Gemini endpoint it also replays thought
 // signatures with their calls.
 func Chat(endpoint Endpoint) Provider {
-	return chatClient{endpoint, strings.TrimRight(endpoint.BaseURL, "/") == googleRoot}
+	return chatClient{endpoint, strings.TrimRight(endpoint.URL, "/") == googleRoot}
 }
 
-func (c chatClient) Complete(ctx context.Context, req Request) (Response, error) {
+func (c chatClient) Generate(ctx context.Context, req Request) (Reply, error) {
 	messages := []any{}
 	if req.Instructions != "" {
 		messages = append(messages, obj{"role": "system", "content": req.Instructions})
@@ -58,15 +58,15 @@ func (c chatClient) Complete(ctx context.Context, req Request) (Response, error)
 			}
 			messages = append(messages, message)
 		default:
-			return Response{}, errors.New("ai: invalid message role")
+			return Reply{}, errors.New("ai: invalid message role")
 		}
 	}
 	body := obj{"model": req.Model, "messages": messages, "stream": true, "stream_options": obj{"include_usage": true}}
 	if req.Effort != "" {
 		body["reasoning_effort"] = req.Effort
 	}
-	if req.MaxOutput > 0 {
-		body["max_tokens"] = req.MaxOutput
+	if req.Max > 0 {
+		body["max_tokens"] = req.Max
 	}
 	if len(req.Tools) > 0 {
 		tools := make([]obj, len(req.Tools))
@@ -76,7 +76,7 @@ func (c chatClient) Complete(ctx context.Context, req Request) (Response, error)
 			tools[i] = obj{"type": "function", "function": f}
 		}
 		body["tools"] = tools
-		if choice := req.ToolChoice; choice.Name != "" {
+		if choice := req.Choice; choice.Name != "" {
 			body["tool_choice"] = obj{"type": "function", "function": obj{"name": choice.Name}}
 			body["parallel_tool_calls"] = false
 		} else if choice.Mode != "" {
@@ -85,17 +85,17 @@ func (c chatClient) Complete(ctx context.Context, req Request) (Response, error)
 	}
 	if req.Schema != nil {
 		schema := obj{"name": "answer", "schema": req.Schema}
-		if req.StrictSchema {
+		if req.Strict {
 			schema["strict"] = true
 		}
 		body["response_format"] = obj{"type": "json_schema", "json_schema": schema}
 	}
-	return send(ctx, c.endpoint, "/chat/completions", bearer, req, body, func(stream *events, onText func(string)) (Response, error) {
+	return send(ctx, c.endpoint, "/chat/completions", bearer, req, body, func(stream *events, onText func(string)) (Reply, error) {
 		return decodeChat(stream, onText, c.google)
 	})
 }
 
-func decodeChat(stream *events, onText func(string), google bool) (Response, error) {
+func decodeChat(stream *events, onText func(string), google bool) (Reply, error) {
 	type fragment struct {
 		id              any
 		name, arguments string
@@ -111,14 +111,14 @@ func decodeChat(stream *events, onText func(string), google bool) (Response, err
 	for {
 		f, ok, err := stream.next()
 		if err != nil {
-			return Response{}, err
+			return Reply{}, err
 		}
 		if !ok {
 			break
 		}
 		data := f.data
 		if failure := at(data, "error"); truthy(failure) {
-			return Response{}, streamError(at(failure, "message"), "the provider reported an error",
+			return Reply{}, streamError(at(failure, "message"), "the provider reported an error",
 				firstValue(at(failure, "code"), at(failure, "type")))
 		}
 		model = firstValue(at(data, "model"), model)
@@ -144,32 +144,32 @@ func decodeChat(stream *events, onText func(string), google bool) (Response, err
 			continue
 		}
 		if index := at(choice, "index"); count != 1 || !absent(index) && !same(index, json.Number("0")) {
-			return Response{}, invalid("unexpected Chat choice")
+			return Reply{}, invalid("unexpected Chat choice")
 		}
 		if finish != nil {
-			return Response{}, invalid("choice after terminal event")
+			return Reply{}, invalid("choice after terminal event")
 		}
 		delta := at(choice, "delta")
 		refusal = refusal || truthy(at(delta, "refusal"))
 		if truthy(at(delta, "function_call")) {
-			return Response{}, invalid("legacy function call is unsupported")
+			return Reply{}, invalid("legacy function call is unsupported")
 		}
 		if content := at(delta, "content"); !absent(content) {
 			s, ok := content.(string)
 			if !ok {
-				return Response{}, invalid("invalid Chat text delta")
+				return Reply{}, invalid("invalid Chat text delta")
 			}
 			text.WriteString(s)
 			onText(s)
 		}
 		fragments, listed := at(delta, "tool_calls").([]any)
 		if !absent(at(delta, "tool_calls")) && !listed {
-			return Response{}, invalid("invalid tool fragments")
+			return Reply{}, invalid("invalid tool fragments")
 		}
 		for _, t := range fragments {
 			if _, list := t.([]any); !list {
 				if _, ok := t.(obj); !ok {
-					return Response{}, invalid("invalid tool fragment")
+					return Reply{}, invalid("invalid tool fragment")
 				}
 			}
 			i := length
@@ -180,7 +180,7 @@ func decodeChat(stream *events, onText func(string), google bool) (Response, err
 				}
 			}
 			if i < 0 || i > 4095 {
-				return Response{}, &Error{Message: "invalid tool index", Status: 200}
+				return Reply{}, &Error{Message: "invalid tool index", Status: 200}
 			}
 			p := parts[i]
 			if p == nil {
@@ -192,7 +192,7 @@ func decodeChat(stream *events, onText func(string), google bool) (Response, err
 				s, ok := signature.(string)
 				previous, seen := signatures[i]
 				if !ok || s == "" || seen && previous != s {
-					return Response{}, invalid("invalid tool signature")
+					return Reply{}, invalid("invalid tool signature")
 				}
 				if !seen {
 					signed = append(signed, i)
@@ -200,11 +200,11 @@ func decodeChat(stream *events, onText func(string), google bool) (Response, err
 				signatures[i] = s
 			}
 			if kind := at(t, "type"); truthy(kind) && kind != "function" {
-				return Response{}, invalid("unsupported tool call type")
+				return Reply{}, invalid("unsupported tool call type")
 			}
 			if id := at(t, "id"); truthy(id) {
 				if truthy(p.id) && !same(id, p.id) {
-					return Response{}, invalid("conflicting tool call IDs")
+					return Reply{}, invalid("conflicting tool call IDs")
 				}
 				p.id = id
 			}
@@ -212,7 +212,7 @@ func decodeChat(stream *events, onText func(string), google bool) (Response, err
 			nameText, okName := name.(string)
 			argumentsText, okArguments := arguments.(string)
 			if !absent(name) && !okName || !absent(arguments) && !okArguments {
-				return Response{}, invalid("invalid tool fragment")
+				return Reply{}, invalid("invalid tool fragment")
 			}
 			p.name += nameText
 			p.arguments += argumentsText
@@ -222,24 +222,24 @@ func decodeChat(stream *events, onText func(string), google bool) (Response, err
 		}
 	}
 	if finish == nil {
-		return Response{}, interrupted()
+		return Reply{}, interrupted()
 	}
 	stop, _ := finish.(string)
 	if !slices.Contains([]string{"stop", "tool_calls", "length", "content_filter"}, stop) {
-		return Response{}, invalid("unknown Chat finish reason")
+		return Reply{}, invalid("unknown Chat finish reason")
 	}
 	if int64(len(parts)) != length {
-		return Response{}, invalid("missing tool index")
+		return Reply{}, invalid("missing tool index")
 	}
 	calls := make([]looseCall, length)
 	for i, p := range parts {
 		calls[i] = looseCall{p.id, p.name, p.arguments}
 	}
 	if stop == "tool_calls" && len(calls) == 0 {
-		return Response{}, invalid("missing tool calls")
+		return Reply{}, invalid("missing tool calls")
 	}
 	if stop == "stop" && len(calls) > 0 && !refusal {
-		return Response{}, invalid("tool calls with a text stop")
+		return Reply{}, invalid("tool calls with a text stop")
 	}
 	var native *Native
 	if len(signed) > 0 {
@@ -247,7 +247,7 @@ func decodeChat(stream *events, onText func(string), google bool) (Response, err
 		for _, i := range signed {
 			raw, err := encode(obj{"id": calls[i].id, "signature": signatures[i]})
 			if err != nil {
-				return Response{}, err
+				return Reply{}, err
 			}
 			native.Items = append(native.Items, raw)
 		}

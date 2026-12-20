@@ -100,14 +100,14 @@
     "protocol":"responses",
     "events":[{"type":"response.completed","response":{"status":"completed"}}],
     "expected":"text",
-    "usageKnown":false
+    "usage":null
   },
   {
     "name":"explicit zero usage",
     "protocol":"responses",
     "events":[{"type":"response.completed","response":{"status":"completed","usage":{"input_tokens":0,"output_tokens":0}}}],
     "expected":"text",
-    "usageKnown":true
+    "usage":{"input":0,"output":0,"cached":0}
   },
   {
     "name":"failure after text",
@@ -138,8 +138,7 @@
     "protocol":"anthropic",
     "events":[{"type":"message_start","message":{"usage":{"input_tokens":8,"cache_read_input_tokens":2,"cache_creation_input_tokens":3}}},{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"input_tokens":8,"output_tokens":1}},{"type":"message_stop"}],
     "expected":"text",
-    "usageKnown":true,
-    "usage":{"input":13,"output":1,"cached":2,"cacheWrite":3}
+    "usage":{"input":13,"output":1,"cached":2,"written":3}
   },
   {
     "name":"pause with an unresolved client tool",

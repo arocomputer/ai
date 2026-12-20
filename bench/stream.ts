@@ -11,20 +11,20 @@ const server = await listen((req, res) => {
   res.setHeader("content-type", "text/event-stream")
   res.end(response)
 })
-const ai = connect({ provider: "custom", baseURL: server.baseURL, model: "fixture", apiKey: "" })
+const ai = connect("custom/fixture", { url: server.url, key: "" })
 const prompt = "say hello"
 
 async function client() {
   let text = ""
   for await (const event of ai.stream({ messages: [{ role: "user", text: prompt }] })) {
     if (event.type === "text") text += event.text
-    else assert.equal(event.response.message.text, "hello world")
+    else assert.equal(event.reply.text, "hello world")
   }
   assert.equal(text, "hello world")
 }
 
 async function raw() {
-  const res = await fetch(server.baseURL + "/chat/completions", {
+  const res = await fetch(server.url + "/chat/completions", {
     method: "POST",
     redirect: "error",
     headers: {

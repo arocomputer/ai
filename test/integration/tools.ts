@@ -6,7 +6,7 @@ import { listen } from "./server.ts"
 const batches = 24
 const width = 4
 const messages: Message[] = [{ role: "user", text: "Check the build" }]
-const tools = [{ name: "compile", description: "Check one package", parameters: { type: "object" } }]
+const tools = [{ name: "compile", description: "Check one package", schema: { type: "object" } }]
 const input = { model: "fixture", instructions: "", messages, tools }
 const results: { type: string; call_id: string; output: string }[] = []
 let received = 0
@@ -28,14 +28,14 @@ const server = await listen(async (req, res) => {
 })
 
 try {
-  const endpoint = { baseURL: server.baseURL, key: "", firstByteTimeout: 5000 }
+  const endpoint = { url: server.url, key: "", timeout: { first: 5000 } }
   const client = responses(endpoint)
   for (let turn = 0; turn <= batches; turn++) {
     let reported = 0
-    const { message } = await client.complete({
+    const { message } = await client.generate({
       ...input,
-      onDiagnostics: (stats) => {
-        reported = stats.requestBytes
+      onStats: (stats) => {
+        reported = stats.sent
       },
     })
     assert.equal(reported, received)
@@ -51,9 +51,9 @@ try {
     }
   }
   const limit = received
-  await responses({ ...endpoint, limits: { request: limit } }).complete(input)
+  await responses({ ...endpoint, limits: { request: limit } }).generate(input)
   const smaller = responses({ ...endpoint, limits: { request: limit - 1 } })
-  await assert.rejects(smaller.complete(input), { code: "request_limit" })
+  await assert.rejects(smaller.generate(input), { code: "request_limit" })
   console.log(results.length + " tool results replayed at the exact " + limit + "-byte request limit")
 } finally {
   await server.close()

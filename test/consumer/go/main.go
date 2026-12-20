@@ -31,8 +31,7 @@ data: [DONE]
 `
 
 func main() {
-	client, err := ai.Connect(ai.Connection{
-		Provider: "custom", BaseURL: "https://example.invalid/v1", Model: "fixture", APIKey: "offline",
+	client, err := ai.Connect("custom/fixture", ai.Options{URL: "https://example.invalid/v1", Key: "offline",
 		HTTPClient: &http.Client{Transport: scripted(stream)},
 	})
 	if err != nil {
@@ -43,17 +42,17 @@ func main() {
 	}
 	tool := ai.JSONTool[lookup](ai.Tool{
 		Name: "port", Description: "Find a service's port",
-		Parameters: json.RawMessage(`{"type":"object","properties":{"service":{"type":"string"}},"required":["service"]}`),
+		Schema: json.RawMessage(`{"type":"object","properties":{"service":{"type":"string"}},"required":["service"]}`),
 	})
-	reply, err := client.Complete(context.Background(), ai.Turn{
-		Messages:   []ai.Message{{Role: "user", Text: "Which port is the preview on?"}},
-		Tools:      []ai.Tool{tool.Tool},
-		ToolChoice: ai.Named("port"),
+	reply, err := client.Generate(context.Background(), ai.Turn{
+		Messages: []ai.Message{{Role: "user", Text: "Which port is the preview on?"}},
+		Tools:    []ai.Tool{tool.Tool},
+		Choice:   ai.Named("port"),
 	})
 	if err != nil {
 		log.Fatal(err)
 	}
-	calls, err := ai.ParseCalls(reply.Message.Calls, []ai.TypedTool{tool})
+	calls, err := ai.Decode(reply.Calls, []ai.TypedTool{tool})
 	if err != nil {
 		log.Fatal(err)
 	}

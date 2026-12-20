@@ -16,8 +16,8 @@ type Error struct {
 	// Detail is the provider's own explanation. It can echo the prompt, so
 	// treat it as untrusted and private.
 	Detail string
-	// RetryAfter is how long the provider asked to wait, from Retry-After.
-	RetryAfter *time.Duration
+	// Wait is how long the provider asked to wait, from Retry-After.
+	Wait *time.Duration
 }
 
 func (e *Error) Error() string { return e.Message }

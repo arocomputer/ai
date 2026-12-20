@@ -1,5 +1,5 @@
 import { isObject } from "../transport/json.ts"
-import type { Response } from "../turn.ts"
+import type { Reply } from "../turn.ts"
 import type { Model, Prices, Rates } from "./catalog.ts"
 
 function ratesFor(price: Prices, input: number): Rates | undefined {
@@ -28,13 +28,13 @@ function ratesFor(price: Prices, input: number): Rates | undefined {
 }
 
 /** Estimate the text-token components in USD. Unknown usage or rates have no estimate. */
-export function costBreakdown(model: Model, turn: Pick<Response, "usage" | "usageKnown">) {
-  if (!turn.usageKnown || !model.cost) return
-  const { input, output, cached, cacheWrite = 0 } = turn.usage
-  if (![input, output, cached, cacheWrite].every((n) => Number.isSafeInteger(n) && n >= 0)) return
+export function costBreakdown(model: Model, reply: Pick<Reply, "usage">) {
+  if (!reply.usage || !model.cost) return
+  const { input, output, cached, written = 0 } = reply.usage
+  if (![input, output, cached, written].every((n) => Number.isSafeInteger(n) && n >= 0)) return
   const price = ratesFor(model.cost, input)
   if (!price) return
-  const amounts = [input - cached - cacheWrite, output, cached, cacheWrite]
+  const amounts = [input - cached - written, output, cached, written]
   const rates = [price.input, price.output, price.cache_read, price.cache_write]
   const costs: number[] = []
   for (const [i, n] of amounts.entries()) {
@@ -47,12 +47,12 @@ export function costBreakdown(model: Model, turn: Pick<Response, "usage" | "usag
   return {
     input: costs[0] / 1e6,
     output: costs[1] / 1e6,
-    cacheRead: costs[2] / 1e6,
-    cacheWrite: costs[3] / 1e6,
+    cached: costs[2] / 1e6,
+    written: costs[3] / 1e6,
     total: total / 1e6,
   }
 }
 
-export function estimateCost(model: Model, turn: Pick<Response, "usage" | "usageKnown">): number | undefined {
-  return costBreakdown(model, turn)?.total
+export function estimateCost(model: Model, reply: Pick<Reply, "usage">): number | undefined {
+  return costBreakdown(model, reply)?.total
 }

@@ -2,10 +2,11 @@
 import {
   connect,
   ProviderError,
-  type Connection,
+  type Options,
   type Message,
   type Protocol,
-  type Response,
+  type ProviderName,
+  type Reply,
 } from "@arocomputer/ai"
 import assert from "node:assert/strict"
 
@@ -16,7 +17,7 @@ const named = flags.includes("--named")
 const model = process.env.MODEL
 if (!model) throw new Error("Set MODEL to a model available on the selected provider")
 
-function destination(): Pick<Connection, "provider" | "apiKey" | "baseURL"> & { protocol: Protocol } {
+function destination(): Options & { provider: ProviderName; protocol: Protocol } {
   const llama = flags.includes("--llama")
   if (target === "chat" || target === "responses" || target === "messages") {
     const port = process.env.AI_PORT ?? (llama ? "8080" : "11434")
@@ -24,8 +25,8 @@ function destination(): Pick<Connection, "provider" | "apiKey" | "baseURL"> & { 
     return {
       provider: llama ? "llama.cpp" : "custom",
       protocol: target === "messages" ? "anthropic" : target,
-      baseURL: "http://127.0.0.1:" + port + "/v1",
-      apiKey: "",
+      url: "http://127.0.0.1:" + port + "/v1",
+      key: "",
     }
   }
   if (llama) throw new Error("--llama requires chat, responses or messages")
@@ -45,11 +46,11 @@ function destination(): Pick<Connection, "provider" | "apiKey" | "baseURL"> & { 
     target !== "openrouter"
   )
     throw new Error("Unknown provider")
-  const apiKey = keys[target]
-  if (!apiKey) throw new Error("Missing provider key")
+  const key = keys[target]
+  if (!key) throw new Error("Missing provider key")
   return {
     provider: target,
-    apiKey,
+    key,
     protocol: target === "openai" ? "responses" : target === "anthropic" ? "anthropic" : "chat",
   }
 }
@@ -88,16 +89,15 @@ function counts(body: string, protocol: Protocol) {
     input: usage.input_tokens + cached + writes,
     output: usage.output_tokens,
     cached,
-    ...(writes ? { cacheWrite: writes } : {}),
+    ...(writes ? { written: writes } : {}),
   }
 }
 
-const settings = destination()
+const { provider, ...settings } = destination()
 let wire: Promise<string> | undefined
-const ai = connect({
+const ai = connect(`${provider}/${model}`, {
   ...settings,
-  model,
-  userAgent: "arocomputer-ai-check/1.0",
+  app: "arocomputer-ai-check/1.0",
   timeout: 60000,
   async fetch(url, init) {
     const res = await fetch(url, init)
@@ -109,13 +109,13 @@ const ai = connect({
     return res
   },
 })
-const session = settings.provider === "opencode-go" ? crypto.randomUUID() : undefined
-const base = { session, maxOutput: 256 }
+const session = provider === "opencode-go" ? crypto.randomUUID() : undefined
+const base = { session, max: 256 }
 let step = "stream"
 let started = performance.now()
 
-async function verify(reply: Response) {
-  assert.ok(reply.usageKnown && wire)
+async function verify(reply: Reply) {
+  assert.ok(reply.usage && wire)
   assert.deepEqual(reply.usage, counts(await wire, settings.protocol))
   wire = undefined
   console.log(target, step, Math.round(performance.now() - started) + "ms", reply.usage)
@@ -137,25 +137,25 @@ async function exchange() {
   const tools = [...ports.keys()].map((name) => ({
     name,
     description: "Get the " + name + " port",
-    parameters: { type: "object", properties: {}, additionalProperties: false },
+    schema: { type: "object", properties: {}, additionalProperties: false },
   }))
   while (ports.size) {
     step = "tools"
     started = performance.now()
     const remaining = tools.filter((t) => ports.has(t.name))
-    const turn = await ai.complete({
+    const turn = await ai.generate({
       ...base,
       messages,
       tools: remaining,
       instructions: named ? "Call only " + remaining[0].name + " exactly once this turn." : undefined,
-      toolChoice: named ? { name: remaining[0].name } : "required",
+      choice: named ? { name: remaining[0].name } : "required",
     })
     assert.equal(turn.outcome, "tools")
-    if (named) assert.deepEqual(turn.message.calls.map((call) => call.name), [remaining[0].name])
-    else assert.ok(turn.message.calls.length > 0)
+    if (named) assert.deepEqual(turn.calls.map((call) => call.name), [remaining[0].name])
+    else assert.ok(turn.calls.length > 0)
     await verify(turn)
     messages.push(turn.message)
-    for (const { id, name, arguments: args } of turn.message.calls) {
+    for (const { id, name, arguments: args } of turn.calls) {
       const output = ports.get(name)
       assert.ok(output)
       assert.deepEqual(JSON.parse(args), {})
@@ -165,17 +165,17 @@ async function exchange() {
   }
   step = "follow-up"
   started = performance.now()
-  const answer = await ai.complete({ ...base, tools, messages, toolChoice: "none" })
+  const answer = await ai.generate({ ...base, tools, messages, choice: "none" })
   assert.equal(answer.outcome, "text")
-  assert.match(answer.message.text, /\b4173\b/)
-  assert.match(answer.message.text, /\b5782\b/)
+  assert.match(answer.text, /\b4173\b/)
+  assert.match(answer.text, /\b5782\b/)
   await verify(answer)
 }
 
 async function structured() {
   step = "structured"
   started = performance.now()
-  const { response } = await ai.structured({
+  const { reply } = await ai.parse({
     ...base,
     messages: [{ role: "user", text: 'Return only JSON for port 4173, with one integer field "port".' }],
     schema: {
@@ -189,12 +189,13 @@ async function structured() {
       return value
     },
   })
-  await verify(response)
+  await verify(reply)
 }
 
 try {
   let text = ""
-  const reply = await ai.complete({
+  let reply: Reply | undefined
+  for await (const event of ai.stream({
     ...base,
     messages: [
       {
@@ -202,10 +203,12 @@ try {
         text: "In one sentence explain why JSON.stringify({port:undefined}) returns an empty object.",
       },
     ],
-    onText: (chunk) => (text += chunk),
-  })
-  assert.equal(reply.outcome, "text")
-  assert.ok(text && text === reply.message.text)
+  })) {
+    if (event.type === "text") text += event.text
+    else reply = event.reply
+  }
+  assert.ok(reply?.outcome === "text")
+  assert.ok(text && text === reply.text)
   await verify(reply)
   if (flags.includes("--suite") || named) {
     await exchange()

@@ -4,7 +4,7 @@ import { connect, type Endpoint } from "../ts/index.ts"
 import { stream } from "./stream.ts"
 
 function client(fetch: Endpoint["fetch"]) {
-  return connect({ provider: "llama.cpp", model: "fixture", apiKey: "", fetch })
+  return connect("llama.cpp/fixture", { key: "", fetch })
 }
 
 function answer(content: string, finish = "stop") {
@@ -98,11 +98,9 @@ test("caller cancellation stops the whole run before the next check", async () =
 })
 
 test("a completed Responses item without text events cannot pass streaming", async () => {
-  const ai = connect({
-    provider: "llama.cpp",
+  const ai = connect("llama.cpp/fixture", {
     protocol: "responses",
-    model: "fixture",
-    apiKey: "",
+    key: "",
     fetch: async (_, init) => {
       const prompt = JSON.parse(String(init.body)).input[0].content[0].text
       const item = { type: "message", content: [{ type: "output_text", text: prompt.match(/\d+/)[0] }] }
@@ -111,5 +109,5 @@ test("a completed Responses item without text events cannot pass streaming", asy
   })
   const result = await ai.probe({ streaming: true })
   assert.equal(result.streaming?.reason, "stream")
-  assert.equal(result.streaming?.firstTextMs, undefined)
+  assert.equal(result.streaming?.first, undefined)
 })

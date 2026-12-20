@@ -4,34 +4,35 @@ import { deadline, duration, waitFor, waitForResponse } from "./deadline.ts"
 import {
   ProviderError,
   toolPolicy,
-  type Diagnostics,
+  type Stats,
   type Endpoint,
   type Limits,
   type Request,
-  type Response,
+  type Reply,
 } from "../turn.ts"
 
 const defaults: Limits = { request: 8 << 20, response: 16 << 20, event: 2 << 20, error: 64 << 10 }
 export type Stream = AsyncIterable<{ event: string; data: any }>
 
 function exceeded(kind: keyof Limits): never {
-  throw new ProviderError("provider " + kind + " byte limit exceeded", 0, kind + "_limit")
+  throw new ProviderError("provider " + kind + " byte limit exceeded", { code: kind + "_limit" })
 }
 
 export function interrupted(): never {
-  throw new ProviderError("the response stream ended before the response completed", 0, "stream_interrupted")
+  throw new ProviderError("the response stream ended before the response completed", {
+    code: "stream_interrupted",
+  })
 }
 
 /** Describe a provider failure without quoting it. The code appears only when it looks like an identifier. */
-export function failure(summary: string, status: number, code: unknown, detail: unknown, retryAfter?: number) {
+export function failure(summary: string, status: number, code: unknown, detail: unknown, wait?: number) {
   const id = String(code ?? "")
-  return new ProviderError(
-    summary + (/^[\w.-]{1,64}$/.test(id) ? ` (${id})` : ""),
+  return new ProviderError(summary + (/^[\w.-]{1,64}$/.test(id) ? ` (${id})` : ""), {
     status,
-    id,
-    retryAfter,
-    detail ? String(detail) : undefined,
-  )
+    code: id,
+    detail: detail ? String(detail) : undefined,
+    wait,
+  })
 }
 
 export async function send(
@@ -40,28 +41,28 @@ export async function send(
   auth: (key: string) => Record<string, string>,
   req: Request,
   body: object,
-  decode: (stream: Stream, onText: Request["onText"]) => Promise<Response>,
-): Promise<Response> {
+  decode: (stream: Stream, onText: Request["onText"]) => Promise<Reply>,
+): Promise<Reply> {
   req.signal?.throwIfAborted()
   const checkTools = toolPolicy(req)
-  const first = duration(endpoint.firstByteTimeout)
-  const idle = duration(endpoint.idleTimeout)
+  const first = duration(endpoint.timeout?.first)
+  const idle = duration(endpoint.timeout?.idle)
   const clock = first || idle ? deadline(req.signal) : undefined
   const signal = clock?.signal ?? req.signal
-  if (req.maxOutput !== undefined && (!Number.isSafeInteger(req.maxOutput) || req.maxOutput < 1))
-    throw new RangeError("maxOutput must be a positive integer")
+  if (req.max !== undefined && (!Number.isSafeInteger(req.max) || req.max < 1))
+    throw new RangeError("max must be a positive integer")
   const limits = { ...defaults, ...endpoint.limits }
   for (const n of Object.values(limits))
     if (!Number.isSafeInteger(n) || n < 1) throw new RangeError("byte limits must be positive integers")
-  const url = endpoint.baseURL.replace(/\/+$/, "") + path
+  const url = endpoint.url.replace(/\/+$/, "") + path
   const target = trustedURL(url, endpoint.key)
   const start = performance.now()
-  const stats: Diagnostics = { requests: 0, requestBytes: 0, responseBytes: 0, elapsedMs: 0 }
+  const stats: Stats = { requests: 0, sent: 0, received: 0, elapsed: 0 }
   let outputTokens: number | undefined
   const onText = (delta: string) => {
     signal?.throwIfAborted()
     if (!delta) return
-    stats.firstTextMs ??= performance.now() - start
+    stats.first ??= performance.now() - start
     req.onText?.(delta)
   }
   try {
@@ -76,14 +77,14 @@ export async function send(
       const headers = {
         "content-type": "application/json",
         accept: "text/event-stream",
-        "user-agent": endpoint.userAgent ?? "arocomputer-ai",
+        "user-agent": endpoint.app ?? "arocomputer-ai",
         ...(key ? auth(key) : {}),
         ...(req.session ? { "x-opencode-session": req.session } : {}),
       }
       let res: globalThis.Response
       clock?.start(first, "first_byte")
       stats.requests++
-      stats.requestBytes += size
+      stats.sent += size
       try {
         const pending = (endpoint.fetch ?? fetch)(url, {
           method: "POST",
@@ -112,17 +113,17 @@ export async function send(
       const reply = await decode(events(chunks, limits.event), onText)
       signal?.throwIfAborted()
       checkTools?.(reply)
-      if (reply.usageKnown) outputTokens = reply.usage.output
+      outputTokens = reply.usage?.output
       stats.outcome = reply.outcome
       if (stats.requestId) reply.requestId = stats.requestId
       return reply
     }
   } finally {
     clock?.clear()
-    stats.elapsedMs = performance.now() - start
-    if (outputTokens !== undefined && stats.elapsedMs > 0)
-      stats.tokensPerSecond = (outputTokens * 1000) / stats.elapsedMs
-    req.onDiagnostics?.(stats)
+    stats.elapsed = performance.now() - start
+    if (outputTokens !== undefined && stats.elapsed > 0)
+      stats.speed = (outputTokens * 1000) / stats.elapsed
+    req.onStats?.(stats)
   }
 }
 
@@ -130,7 +131,7 @@ export async function send(
 async function* read(
   res: globalThis.Response,
   limits: Limits,
-  stats: Diagnostics,
+  stats: Stats,
   signal?: AbortSignal,
   clock?: ReturnType<typeof deadline>,
   idle?: number,
@@ -154,15 +155,15 @@ async function* read(
       if (!value.byteLength) continue
       clock?.start(idle, "idle")
       received += value.byteLength
-      stats.responseBytes += value.byteLength
-      if (stats.responseBytes > limits.response) exceeded("response")
+      stats.received += value.byteLength
+      if (stats.received > limits.response) exceeded("response")
       if (!res.ok && received > limits.error) exceeded("error")
       yield value
     }
   } catch (err) {
     signal?.throwIfAborted()
     if (err instanceof ProviderError) throw err
-    throw new ProviderError("the response stream was interrupted", 0, "stream_interrupted")
+    throw new ProviderError("the response stream was interrupted", { code: "stream_interrupted" })
   } finally {
     signal?.removeEventListener("abort", cancel)
     cancel()
@@ -170,15 +171,16 @@ async function* read(
   }
 }
 
+/** Read Retry-After as milliseconds. */
 function retryAfter(value: string | null): number | undefined {
   if (!value) return
-  if (/^\d+$/.test(value)) return Math.min(Number(value), Number.MAX_SAFE_INTEGER)
+  if (/^\d+$/.test(value)) return Math.min(Number(value) * 1000, Number.MAX_SAFE_INTEGER)
   if (!/^[a-z]+,? .*\d\d:\d\d:\d\d/i.test(value)) return
   const time = Date.parse(value)
-  if (Number.isFinite(time)) return Math.max(0, (time - Date.now()) / 1000)
+  if (Number.isFinite(time)) return Math.max(0, time - Date.now())
 }
 
-function decodeError(status: number, text: string, retryAfter?: number): ProviderError {
+function decodeError(status: number, text: string, wait?: number): ProviderError {
   let detail: unknown
   let code: unknown
   try {
@@ -189,7 +191,7 @@ function decodeError(status: number, text: string, retryAfter?: number): Provide
   } catch {
     detail = text.trim().slice(0, 300)
   }
-  return failure(`HTTP ${status}`, status, code, detail, retryAfter)
+  return failure(`HTTP ${status}`, status, code, detail, wait)
 }
 
 /** WHATWG SSE dispatch requires a blank line. EOF never flushes a pending frame. */
@@ -205,7 +207,7 @@ async function* events(chunks: AsyncIterable<Uint8Array>, limit: number): Stream
     try {
       return decoder.decode(bytes, { stream })
     } catch {
-      throw new ProviderError("invalid UTF-8 in event", 200)
+      throw new ProviderError("invalid UTF-8 in event", { status: 200 })
     }
   }
   for await (const chunk of chunks) {
@@ -236,10 +238,10 @@ async function* events(chunks: AsyncIterable<Uint8Array>, limit: number): Stream
           try {
             value = JSON.parse(text)
           } catch {
-            throw new ProviderError("invalid event data", 200)
+            throw new ProviderError("invalid event data", { status: 200 })
           }
           if (!value || typeof value !== "object" || Array.isArray(value))
-            throw new ProviderError("invalid event data", 200)
+            throw new ProviderError("invalid event data", { status: 200 })
           yield { event, data: value }
         }
         event = ""
@@ -251,5 +253,5 @@ async function* events(chunks: AsyncIterable<Uint8Array>, limit: number): Stream
     }
     if (start < chunk.length) line += decode(chunk.subarray(start), true)
   }
-  if (size || line || data.length) throw new ProviderError("truncated event data", 0, "stream_interrupted")
+  if (size || line || data.length) throw new ProviderError("truncated event data", { code: "stream_interrupted" })
 }

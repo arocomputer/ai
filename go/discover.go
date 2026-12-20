@@ -24,8 +24,8 @@ type DiscoveredModel struct {
 
 // Discovery is what one server said it serves, apart from catalog metadata.
 type Discovery struct {
-	// BaseURL is the API root without trailing slashes.
-	BaseURL string `json:"baseURL"`
+	// URL is the API root without trailing slashes.
+	URL string `json:"url"`
 	// Source is always "server": an observation, not catalog metadata.
 	Source string            `json:"source"`
 	Models []DiscoveredModel `json:"models"`
@@ -37,17 +37,19 @@ type Discovery struct {
 // renew once on HTTP 401. The response is limited to 4 MiB unless
 // Limits.Response says otherwise, and to 30 seconds when ctx has no deadline.
 func Discover(ctx context.Context, endpoint Endpoint) (Discovery, error) {
-	if blank(endpoint.BaseURL) || endpoint.BaseURL != trim(endpoint.BaseURL) {
-		return Discovery{}, errors.New("ai: a base URL is required without surrounding whitespace")
+	if blank(endpoint.URL) || endpoint.URL != trim(endpoint.URL) {
+		return Discovery{}, errors.New("ai: a URL is required without surrounding whitespace")
 	}
-	root := strings.TrimRight(endpoint.BaseURL, "/")
+	root := strings.TrimRight(endpoint.URL, "/")
 	target, err := trustedURL(root+"/models", endpoint.Key == "" && endpoint.KeyFunc == nil)
 	if err != nil {
 		return Discovery{}, err
 	}
-	if endpoint.FirstByteTimeout < 0 || endpoint.IdleTimeout < 0 {
-		return Discovery{}, errors.New("ai: timeouts must be positive")
+	if err := endpoint.Timeout.check(); err != nil {
+		return Discovery{}, err
 	}
+	ctx, stop := endpoint.Timeout.bound(ctx)
+	defer stop()
 	limits := endpoint.Limits
 	if limits.Response == 0 {
 		limits.Response = 4 << 20
@@ -87,11 +89,11 @@ func Discover(ctx context.Context, endpoint Endpoint) (Discovery, error) {
 			return Discovery{}, err
 		}
 		request.Header.Set("Accept", "application/json")
-		request.Header.Set("User-Agent", first(endpoint.UserAgent, "arocomputer-ai"))
+		request.Header.Set("User-Agent", first(endpoint.App, "arocomputer-ai"))
 		if key != "" {
 			request.Header.Set("Authorization", "Bearer "+key)
 		}
-		timer.start(endpoint.FirstByteTimeout, "first_byte")
+		timer.start(endpoint.Timeout.First, "first_byte")
 		res, err := client.Do(request)
 		if err != nil {
 			if stopped := cause(ctx); stopped != nil {
@@ -107,8 +109,8 @@ func Discover(ctx context.Context, endpoint Endpoint) (Discovery, error) {
 			}
 			return Discovery{}, &Error{Message: "Model discovery failed with HTTP " + strconv.Itoa(res.StatusCode), Status: res.StatusCode}
 		}
-		var stats Diagnostics
-		data, err := io.ReadAll(&counted{ctx: ctx, body: res.Body, limits: limits, stats: &stats, clock: timer, idle: endpoint.IdleTimeout})
+		var stats Stats
+		data, err := io.ReadAll(&counted{ctx: ctx, body: res.Body, limits: limits, stats: &stats, clock: timer, idle: endpoint.Timeout.Idle})
 		res.Body.Close()
 		if err != nil {
 			var failure *Error
@@ -125,7 +127,7 @@ func Discover(ctx context.Context, endpoint Endpoint) (Discovery, error) {
 		if err != nil {
 			return Discovery{}, &Error{Message: "Invalid model list", Status: res.StatusCode, Code: "invalid_model_list"}
 		}
-		list.BaseURL = root
+		list.URL = root
 		return list, nil
 	}
 }

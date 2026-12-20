@@ -4,14 +4,14 @@
     "status":429,
     "headers":{"retry-after":"7"},
     "body":"{\"error\":{\"message\":\"Slow down\",\"code\":\"rate_limit_exceeded\"}}",
-    "expected":{"status":429,"code":"rate_limit_exceeded","message":"HTTP 429 (rate_limit_exceeded)","detail":"Slow down","retryAfter":7,"retried":true,"overflowed":false}
+    "expected":{"status":429,"code":"rate_limit_exceeded","message":"HTTP 429 (rate_limit_exceeded)","detail":"Slow down","wait":7000,"retried":true,"overflowed":false}
   },
   {
     "name":"Retry-After of zero",
     "status":503,
     "headers":{"retry-after":"0"},
     "body":"",
-    "expected":{"status":503,"code":"","message":"HTTP 503","retryAfter":0,"retried":true,"overflowed":false}
+    "expected":{"status":503,"code":"","message":"HTTP 503","wait":0,"retried":true,"overflowed":false}
   },
   {
     "name":"malformed numeric Retry-After",

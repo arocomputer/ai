@@ -20,7 +20,7 @@ export function deadline(parent?: AbortSignal) {
     timer = setTimeout(() => {
       controller.abort(
         phase
-          ? new ProviderError("provider " + phase.replace("_", " ") + " timeout", 0, phase + "_timeout")
+          ? new ProviderError("provider " + phase.replace("_", " ") + " timeout", { code: phase + "_timeout" })
           : new DOMException("Turn deadline exceeded", "TimeoutError"),
       )
     }, ms)
