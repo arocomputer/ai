@@ -7,8 +7,8 @@ const prompt = readFileSync(0, "utf8").trim()
 if (!prompt) throw new Error("Expected a prompt on stdin")
 const live = process.argv[2] === "--live"
 const model = live ? process.env.MODEL : "demo"
-const apiKey = live ? process.env.OPENAI_API_KEY : ""
-if (!model || apiKey === undefined || (live && !apiKey)) throw new Error("Set MODEL and OPENAI_API_KEY")
+const apiKey = live ? process.env.OPENAI_API_KEY : "offline"
+if (!model || !apiKey) throw new Error("Set MODEL and OPENAI_API_KEY")
 
 const client = connect({
   provider: "openai",

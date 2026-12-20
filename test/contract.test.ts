@@ -187,6 +187,7 @@ type ErrorCase = {
     status: number
     code: string
     message: string
+    detail?: string
     retryAfter?: number
     retried: boolean
     overflowed: boolean
@@ -222,6 +223,7 @@ for (const fixture of failures) {
         status: error.status,
         code: error.code,
         message: error.message,
+        ...(error.detail === undefined ? {} : { detail: error.detail }),
         ...(error.retryAfter === undefined ? {} : { retryAfter: error.retryAfter }),
       },
       shape,

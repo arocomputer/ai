@@ -8,17 +8,31 @@ import (
 
 // Error is a provider or transport failure. Local transport failures use
 // Status 0. A failure reported inside an HTTP 200 stream uses Status 200.
-// Message may quote the provider's own error text, which can echo request
-// content. Log Status and Code, and treat Message as untrusted.
+// Message never quotes the provider, so it is safe to log.
 type Error struct {
 	Message string
 	Status  int
 	Code    string
+	// Detail is the provider's own explanation. It can echo the prompt, so
+	// treat it as untrusted and private.
+	Detail string
 	// RetryAfter is how long the provider asked to wait, from Retry-After.
 	RetryAfter *time.Duration
 }
 
 func (e *Error) Error() string { return e.Message }
+
+var identifier = regexp.MustCompile(`^[\w.-]{1,64}$`)
+
+// failed describes a provider failure without quoting it. The code appears
+// only when it looks like an identifier.
+func failed(summary string, status int, code, detail string) *Error {
+	e := &Error{Message: summary, Status: status, Code: code, Detail: detail}
+	if identifier.MatchString(code) {
+		e.Message += " (" + code + ")"
+	}
+	return e
+}
 
 // invalid reports a stream that completed but broke the turn contract.
 func invalid(message string) *Error {
@@ -45,5 +59,5 @@ func Overflowed(err error) bool {
 	if !errors.As(err, &e) {
 		return false
 	}
-	return e.Code == "context_length_exceeded" || e.Status == 400 && overflow.MatchString(e.Message)
+	return e.Code == "context_length_exceeded" || e.Status == 400 && overflow.MatchString(first(e.Detail, e.Message))
 }

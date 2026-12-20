@@ -18,7 +18,7 @@ export type { ProviderName } from "./providers/endpoints.ts"
 export { openCodeGoUsage, type GoMeter } from "./providers/opencode.ts"
 export { beginOpenRouter } from "./providers/openrouter.ts"
 
-export { ProviderError } from "./turn.ts"
+export { AnswerError, ProviderError } from "./turn.ts"
 export type {
   Call,
   Diagnostics,

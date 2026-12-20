@@ -224,7 +224,7 @@ func send(ctx context.Context, endpoint Endpoint, path string, auth func(key str
 			if stopped := cause(ctx); stopped != nil {
 				return Response{}, stopped
 			}
-			return Response{}, &Error{Message: "cannot reach " + parsed.Host}
+			return Response{}, &Error{Message: "cannot reach " + parsed.Host, Detail: err.Error()}
 		}
 		stats.RequestID = first(res.Header.Get("X-Request-Id"), res.Header.Get("Request-Id"))
 		ok := res.StatusCode >= 200 && res.StatusCode <= 299
@@ -302,7 +302,7 @@ func retryAfter(value string) *time.Duration {
 
 // decodeError reads the common provider error shapes without failing on any body.
 func decodeError(status int, body []byte, wait *time.Duration) *Error {
-	e := &Error{Message: "HTTP " + strconv.Itoa(status), Status: status, RetryAfter: wait}
+	var id, explanation string
 	content := strings.TrimPrefix(strings.ToValidUTF8(string(body), "\uFFFD"), "\uFEFF")
 	if v, ok := parseValue([]byte(content)); ok && v != nil {
 		detail := v
@@ -310,23 +310,20 @@ func decodeError(status int, body []byte, wait *time.Duration) *Error {
 			detail = nested
 		}
 		if message, ok := at(detail, "message").(string); ok && message != "" {
-			e.Message = message
-		} else if message, ok := at(v, "error").(string); ok {
-			e.Message = message
-		} else if message, ok := at(v, "detail").(string); ok && message != "" {
-			e.Message = message
+			explanation = message
+		} else if message, ok := at(v, "error").(string); ok && message != "" {
+			explanation = message
+		} else if message, ok := at(v, "detail").(string); ok {
+			explanation = message
 		}
 		if code := firstValue(at(detail, "code"), at(detail, "type")); code != undef {
-			e.Code = text(code)
+			id = text(code)
 		}
-		return e
+	} else {
+		units := utf16.Encode([]rune(trim(content)))
+		explanation = string(utf16.Decode(units[:min(len(units), 300)]))
 	}
-	if trimmed := trim(content); trimmed != "" {
-		units := utf16.Encode([]rune(trimmed))
-		if len(units) > 300 {
-			units = units[:300]
-		}
-		e.Message += ": " + string(utf16.Decode(units))
-	}
+	e := failed("HTTP "+strconv.Itoa(status), status, id, explanation)
+	e.RetryAfter = wait
 	return e
 }

@@ -1,6 +1,6 @@
 // Chat Completions delivers tool calls in fragments keyed by index.
 import { endpoints } from "../providers/endpoints.ts"
-import { interrupted, send, type Stream } from "../transport/sse.ts"
+import { failure, interrupted, send, type Stream } from "../transport/sse.ts"
 import { result, invalid } from "./result.ts"
 import {
   ProviderError,
@@ -113,10 +113,11 @@ async function decode(
   let refusal = false
   for await (const { data } of events) {
     if (data.error)
-      throw new ProviderError(
-        data.error.message || "the provider reported an error",
+      throw failure(
+        "the provider reported an error",
         200,
-        String(data.error.code ?? data.error.type ?? ""),
+        data.error.code ?? data.error.type,
+        data.error.message,
       )
     model = data.model ?? model
     if (data.usage) {

@@ -2,7 +2,10 @@ package ai
 
 import (
 	"errors"
+	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -37,6 +40,18 @@ var (
 	bedrockRoot = regexp.MustCompile(`^https://(bedrock-runtime\.[a-z0-9-]+\.amazonaws\.com/openai|bedrock-mantle\.[a-z0-9-]+\.api\.aws)/v1$`)
 )
 
+// needsKey reports whether root is a hosted service's own address. A caller's
+// own server may allow anonymous requests.
+func needsKey(provider, root string) bool {
+	switch provider {
+	case "custom", "llama.cpp", "ollama":
+		return false
+	case "openai", "anthropic":
+		return strings.TrimRight(root, "/") == presets[provider].root
+	}
+	return true
+}
+
 // destination resolves where a provider's requests go. Only custom,
 // llama.cpp, openai and anthropic accept another root, and only those and
 // opencode-go another protocol, so a credential for any other named service
@@ -44,7 +59,7 @@ var (
 func destination(provider, url string, override Protocol) (string, Protocol, error) {
 	preset, ok := presets[provider]
 	if !ok {
-		return "", "", errors.New("ai: unknown provider")
+		return "", "", fmt.Errorf("ai: unknown provider %q, use %s", provider, strings.Join(slices.Sorted(maps.Keys(presets)), ", "))
 	}
 	switch override {
 	case "", ProtocolResponses, ProtocolChat, ProtocolAnthropic:

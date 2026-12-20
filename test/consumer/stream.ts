@@ -5,7 +5,7 @@ let attempts = 0
 const ai = connect({
   provider: "openai",
   model: "fixture",
-  apiKey: "",
+  apiKey: "k",
   retries: 1,
   timeout: 5000,
   fetch: async () => {

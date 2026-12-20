@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"errors"
+	"math/rand/v2"
 	"regexp"
 	"strings"
 	"time"
@@ -68,6 +69,8 @@ func (r retrying) Complete(ctx context.Context, req Request) (Response, error) {
 		if attempt <= 5 {
 			wait = time.Second << (attempt - 1)
 		}
+		// Spread out our own backoff so clients that failed together don't return together.
+		wait = wait/2 + rand.N(wait/2)
 		if failure.RetryAfter != nil {
 			wait = *failure.RetryAfter
 		}

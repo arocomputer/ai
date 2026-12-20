@@ -314,6 +314,7 @@ func TestPortableErrors(t *testing.T) {
 			Status     int
 			Code       string
 			Message    string
+			Detail     string
 			RetryAfter *float64
 			Retried    bool
 			Overflowed bool
@@ -354,7 +355,7 @@ func TestPortableErrors(t *testing.T) {
 				seconds := failure.RetryAfter.Seconds()
 				wait = &seconds
 			}
-			if failure.Status != want.Status || failure.Code != want.Code || failure.Message != want.Message ||
+			if failure.Status != want.Status || failure.Code != want.Code || failure.Message != want.Message || failure.Detail != want.Detail ||
 				!reflect.DeepEqual(wait, want.RetryAfter) || Overflowed(err) != want.Overflowed {
 				t.Fatalf("got %+v wait %v, want %+v", failure, wait, want)
 			}

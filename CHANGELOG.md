@@ -2,6 +2,19 @@
 
 ## go/Unreleased
 
+Claude effort levels and safer errors
+
+### Improved
+
+- Error messages no longer quote the provider. Its explanation, which can repeat your prompt, moved to `Detail`.
+- `Connect` names the valid providers when it doesn't recognize one, and asks for a key when a hosted provider has none.
+- Waits between retries vary, so clients that failed together don't all return together.
+
+### Fixed
+
+- [`Effort`](docs/providers.md#set-the-effort-on-claude) works on current Claude models, including `xhigh` and `max`. Ai sent a thinking budget that Claude 4.7 and later reject. Claude models that accept only a budget now reject `Effort`.
+- Ai sends `MaxOutput` to Claude exactly as you set it.
+
 ## go/v0.1.1 · 2026-12-20
 
 Ai speaks Go
@@ -24,6 +37,23 @@ as the TypeScript client does.
 - Go applications no longer need the Node bridge example. It remains for Rust.
 
 ## ts/Unreleased
+
+Claude effort levels and safer errors
+
+### New
+
+- A rejected structured answer throws an [`AnswerError`](docs/structured.md#choose-how-to-request-json) that keeps the reply and its token usage.
+
+### Improved
+
+- Error messages no longer quote the provider. Its explanation, which can repeat your prompt, moved to `detail`.
+- `connect` names the valid providers when it doesn't recognize one, and asks for a key when you forget it. A missing key used to fail on the first request.
+- Waits between retries vary, so clients that failed together don't all return together.
+
+### Fixed
+
+- [`effort`](docs/providers.md#set-the-effort-on-claude) works on current Claude models, including `xhigh` and `max`. Ai sent a thinking budget that Claude 4.7 and later reject. Claude models that accept only a budget now reject `effort`.
+- Ai sends `maxOutput` to Claude exactly as you set it.
 
 ## ts/v0.1.1 · 2026-12-20
 

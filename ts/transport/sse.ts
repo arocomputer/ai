@@ -22,6 +22,18 @@ export function interrupted(): never {
   throw new ProviderError("the response stream ended before the response completed", 0, "stream_interrupted")
 }
 
+/** Describe a provider failure without quoting it. The code appears only when it looks like an identifier. */
+export function failure(summary: string, status: number, code: unknown, detail: unknown, retryAfter?: number) {
+  const id = String(code ?? "")
+  return new ProviderError(
+    summary + (/^[\w.-]{1,64}$/.test(id) ? ` (${id})` : ""),
+    status,
+    id,
+    retryAfter,
+    detail ? String(detail) : undefined,
+  )
+}
+
 export async function send(
   endpoint: Endpoint,
   path: string,
@@ -83,9 +95,8 @@ export async function send(
         res = await waitForResponse(pending, signal)
       } catch (err) {
         signal?.throwIfAborted()
-        throw new ProviderError(
-          "cannot reach " + target.host + (err instanceof Error ? ": " + err.message : ""),
-        )
+        const detail = err instanceof Error ? err.message : undefined
+        throw failure("cannot reach " + target.host, 0, "", detail)
       }
       stats.requestId = res.headers.get("x-request-id") ?? res.headers.get("request-id") ?? undefined
       const chunks = read(res, limits, stats, signal, clock, idle)
@@ -168,19 +179,17 @@ function retryAfter(value: string | null): number | undefined {
 }
 
 function decodeError(status: number, text: string, retryAfter?: number): ProviderError {
-  let message = `HTTP ${status}`
-  let code = ""
+  let detail: unknown
+  let code: unknown
   try {
     const v = JSON.parse(text)
     const e = typeof v.error === "object" && v.error ? v.error : v
-    if (typeof e.message === "string" && e.message) message = e.message
-    else if (typeof v.error === "string") message = v.error
-    else if (typeof v.detail === "string" && v.detail) message = v.detail
-    code = String(e.code ?? e.type ?? "")
+    detail = [e.message, v.error, v.detail].find((value) => typeof value === "string" && value)
+    code = e.code ?? e.type
   } catch {
-    if (text.trim()) message = `HTTP ${status}: ${text.trim().slice(0, 300)}`
+    detail = text.trim().slice(0, 300)
   }
-  return new ProviderError(message, status, code, retryAfter)
+  return failure(`HTTP ${status}`, status, code, detail, retryAfter)
 }
 
 /** WHATWG SSE dispatch requires a blank line. EOF never flushes a pending frame. */

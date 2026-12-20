@@ -9,9 +9,6 @@ import (
 	"strings"
 )
 
-// thinkingBudgets maps an effort to Anthropic's thinking token budget.
-var thinkingBudgets = map[string]int{"minimal": 1024, "low": 4096, "medium": 16384, "high": 32768}
-
 type anthropicClient struct{ endpoint Endpoint }
 
 // Anthropic returns a client for Anthropic Messages. It replays signed
@@ -27,27 +24,29 @@ func (c anthropicClient) Complete(ctx context.Context, req Request) (Response, e
 		}
 		system += "\n\nThe required schema:\n" + schema.String()
 	}
-	budget := thinkingBudgets[req.Effort]
 	limit := 32000
 	if req.MaxOutput > 0 {
 		limit = req.MaxOutput
-	}
-	if budget > 0 {
-		limit = max(limit, budget+4096)
 	}
 	messages, err := anthropicMessages(req.Messages)
 	if err != nil {
 		return Response{}, err
 	}
 	body := obj{"model": req.Model, "max_tokens": limit, "stream": true, "messages": messages}
+	output := obj{}
 	if req.Schema != nil && req.StrictSchema {
-		body["output_config"] = obj{"format": obj{"type": "json_schema", "schema": req.Schema}}
+		output["format"] = obj{"type": "json_schema", "schema": req.Schema}
+	}
+	if req.Effort != "" {
+		output["effort"] = req.Effort
+		// Opus 4.6 to 4.8 think only when asked. Later models always accept adaptive thinking.
+		body["thinking"] = obj{"type": "adaptive"}
+	}
+	if len(output) > 0 {
+		body["output_config"] = output
 	}
 	if system != "" {
 		body["system"] = []obj{{"type": "text", "text": system, "cache_control": obj{"type": "ephemeral"}}}
-	}
-	if budget > 0 {
-		body["thinking"] = obj{"type": "enabled", "budget_tokens": budget}
 	}
 	if len(req.Tools) > 0 {
 		tools := make([]obj, len(req.Tools))
@@ -57,9 +56,6 @@ func (c anthropicClient) Complete(ctx context.Context, req Request) (Response, e
 		}
 		body["tools"] = tools
 		choice := req.ToolChoice
-		if budget > 0 && (choice.Mode == "required" || choice.Name != "") {
-			return Response{}, errors.New("ai: Messages cannot force tool use with extended thinking")
-		}
 		switch {
 		case choice.Name != "":
 			body["tool_choice"] = obj{"type": "tool", "name": choice.Name, "disable_parallel_tool_use": true}

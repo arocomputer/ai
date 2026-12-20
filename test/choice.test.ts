@@ -85,7 +85,7 @@ test("a named choice in a namespace requires the sole selected function", async 
   const ai = connect({
     provider: "chatgpt",
     namespace: "demo",
-    apiKey: "",
+    apiKey: "k",
     model: "fixture",
     fetch: async (_, init) => {
       const body = JSON.parse(String(init.body))
@@ -103,7 +103,7 @@ test("a named choice in a namespace requires the sole selected function", async 
   assert.equal(reply.message.calls[0].name, "lookup")
 })
 
-test("invalid choices and incompatible thinking fail before key lookup", async () => {
+test("invalid choices fail before key lookup", async () => {
   const ai = connect({
     provider: "anthropic",
     model: "fixture",
@@ -111,7 +111,6 @@ test("invalid choices and incompatible thinking fail before key lookup", async (
   })
   await assert.rejects(ai.complete({ messages: [], toolChoice: "required" }), TypeError)
   await assert.rejects(ai.complete({ ...input, toolChoice: { name: "missing" } }), TypeError)
-  await assert.rejects(ai.complete({ ...input, toolChoice: "required", effort: "high" }), TypeError)
   await assert.rejects(ai.complete({ ...input, tools: [tools[0], tools[0]], toolChoice: "auto" }), TypeError)
 })
 
@@ -122,7 +121,7 @@ test("required fails on prose, preserves refusals and truncation, and never expo
   const ai = connect({
     provider: "openai",
     model: "fixture",
-    apiKey: "",
+    apiKey: "k",
     fetch: async () => stream({ type: "response." + status, response: { status, output } }),
   })
   const request = { ...input, toolChoice: "required" as const }

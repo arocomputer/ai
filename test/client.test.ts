@@ -46,6 +46,28 @@ test("connected retries report waits and produce one final streamed turn", async
   assert.ok(events[1].type === "done" && events[1].response.message.text === "Hello")
 })
 
+test("setup mistakes fail in connect and say how to fix them", () => {
+  const unset = undefined as unknown as string
+  assert.throws(() => connect({ ...settings, apiKey: unset }), /Set apiKey for openai/)
+  assert.throws(() => connect({ ...settings, provider: "opena" as "openai" }), /"opena"\. Use openai, chatgpt/)
+})
+
+test("backoff without Retry-After stays between half and all of the planned wait", async () => {
+  const stop = new AbortController()
+  let wait = 0
+  const client = connect({ ...settings, retries: 1, fetch: async () => new Response("", { status: 503 }) })
+  const pending = client.complete({
+    ...turn,
+    signal: stop.signal,
+    onRetry: ({ delayMs }) => {
+      wait = delayMs
+      stop.abort()
+    },
+  })
+  await assert.rejects(pending)
+  assert.ok(wait >= 500 && wait <= 1000, String(wait))
+})
+
 test("a streamed prefix is delivered once, even when the connection is interrupted", async () => {
   let calls = 0
   const client = connect({

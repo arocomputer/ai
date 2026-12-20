@@ -166,8 +166,7 @@ type Turn struct {
 	// StrictSchema requires native schema support for Schema.
 	StrictSchema bool
 	// MaxOutput is the requested output token budget. Zero leaves it to the
-	// provider. Anthropic thinking can raise the minimum, and namespaced
-	// Responses omits it.
+	// provider. Namespaced Responses omits it.
 	MaxOutput int
 	// Session is a stable conversation ID that gateways use to route and cache.
 	Session string
