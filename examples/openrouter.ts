@@ -1,12 +1,13 @@
 import { createInterface } from "node:readline/promises"
 import { Writable } from "node:stream"
-import { beginOpenRouter, connect, user } from "@arocomputer/ai"
+import { connect, user } from "@arocomputer/ai"
+import { begin } from "@arocomputer/ai/openrouter"
 
 const model = process.env.MODEL
 if (!model) throw new Error("Set MODEL to an OpenRouter model ID")
 if (!process.stdin.isTTY) throw new Error("Run in an interactive terminal")
 const prompt = process.argv[2] ?? "What is a preview server?"
-const attempt = beginOpenRouter({ label: "Ai preview example" })
+const attempt = begin({ label: "Ai preview example" })
 console.log("Open this link in your browser and authorize the example.\n" + attempt.url)
 const silent = new Writable({
   write(_chunk, _encoding, done) {

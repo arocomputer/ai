@@ -4,7 +4,8 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
 import { keyFile } from "../examples/key.ts"
-import { connect, openCodeGoUsage } from "../ts/index.ts"
+import { connect } from "../ts/index.ts"
+import { usage } from "../ts/providers/opencode.ts"
 
 test("the usage meter rereads a rotated file once after 401", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "ai-keys-"))
@@ -13,7 +14,7 @@ test("the usage meter rereads a rotated file once after 401", async (t) => {
   await writeFile(path, "original", { mode: 0o600 })
   const seen: string[] = []
   await assert.rejects(
-    openCodeGoUsage(keyFile(path), {
+    usage(keyFile(path), {
       fetch: async (_, init) => {
         seen.push(new Headers(init.headers).get("authorization")!)
         await writeFile(path, "changed\n")
@@ -55,7 +56,7 @@ test("missing Go credentials stop the request before any prompt leaves the clien
   await assert.rejects(ai.generate({ messages: [], session: "fixture" }), /Missing OpenCode Go key/)
   const stop = AbortSignal.abort()
   await assert.rejects(
-    openCodeGoUsage(async () => {
+    usage(async () => {
       requests++
       return "fixture"
     }, { signal: stop }),

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+
+	"aro.computer/ai/internal/js"
 )
 
 // TypedTool pairs a wire schema with a local decoder. Parse receives the
@@ -52,7 +54,7 @@ func Decode(calls []Call, tools []TypedTool) ([]ParsedCall, error) {
 	parsed := make([]ParsedCall, 0, len(calls))
 	for _, call := range calls {
 		tool, ok := byName[call.Name]
-		if !ok || blank(call.ID) || ids[call.ID] {
+		if !ok || js.Blank(call.ID) || ids[call.ID] {
 			return nil, errors.New("ai: unknown tool or invalid call ID")
 		}
 		ids[call.ID] = true
@@ -70,4 +72,10 @@ func Decode(calls []Call, tools []TypedTool) ([]ParsedCall, error) {
 		parsed = append(parsed, ParsedCall{Call: call, Args: args})
 	}
 	return parsed, nil
+}
+
+// jsonObject reports whether data is one JSON object.
+func jsonObject(data []byte) bool {
+	trimmed := bytes.TrimLeft(data, " \t\r\n")
+	return len(trimmed) > 0 && trimmed[0] == '{' && json.Valid(data)
 }

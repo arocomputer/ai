@@ -7,6 +7,9 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+
+	"aro.computer/ai/internal/gokey"
+	"aro.computer/ai/internal/js"
 )
 
 // Options says how to reach a provider. Only the custom, llama.cpp, openai and
@@ -49,10 +52,10 @@ type Client struct {
 // azure, amazon-bedrock or custom. Connect sends nothing.
 func Connect(id string, options Options) (*Client, error) {
 	provider, model, _ := strings.Cut(id, "/")
-	if provider == "" || blank(model) {
+	if provider == "" || js.Blank(model) {
 		return nil, errors.New(`ai: name a provider and model, such as "openai/gpt-5"`)
 	}
-	if provider == "chatgpt" && blank(options.Namespace) {
+	if provider == "chatgpt" && js.Blank(options.Namespace) {
 		return nil, errors.New("ai: ChatGPT requires the public Responses endpoint and an application namespace")
 	}
 	root, protocol, err := destination(provider, options.URL, options.Protocol)
@@ -69,16 +72,16 @@ func Connect(id string, options Options) (*Client, error) {
 		return nil, err
 	}
 	if provider == "opencode-go" {
-		if blank(options.App) {
+		if js.Blank(options.App) {
 			return nil, errors.New("ai: OpenCode Go requires your application's name in App")
 		}
 		if options.KeyFunc != nil {
-			options.KeyFunc = goKeyFunc(options.KeyFunc)
-		} else if err := checkGoKey(options.Key); err != nil {
+			options.KeyFunc = gokey.Func(options.KeyFunc)
+		} else if err := gokey.Check(options.Key); err != nil {
 			return nil, err
 		}
 	}
-	if options.KeyFunc == nil && blank(options.Key) && needsKey(provider, root) {
+	if options.KeyFunc == nil && js.Blank(options.Key) && needsKey(provider, root) {
 		return nil, errors.New("ai: set Key or KeyFunc for " + provider + ", whose public endpoint rejects anonymous requests")
 	}
 	endpoint := Endpoint{
@@ -118,7 +121,7 @@ func (c *Client) Generate(ctx context.Context, turn Turn) (Reply, error) {
 }
 
 func (c *Client) run(ctx context.Context, turn Turn, onText func(string)) (Reply, error) {
-	if c.provider == "opencode-go" && blank(turn.Session) {
+	if c.provider == "opencode-go" && js.Blank(turn.Session) {
 		return Reply{}, errors.New("ai: OpenCode Go requires a stable session ID per conversation")
 	}
 	ctx, cancel := c.timeout.bound(ctx)
@@ -145,7 +148,7 @@ type JSON[T any] struct {
 func (c *Client) Parse[T any](ctx context.Context, turn Turn, want JSON[T]) (T, Reply, error) {
 	var zero T
 	turn.Tools, turn.Choice, turn.Schema, turn.Strict = nil, Choice{}, nil, false
-	if described, _ := parseValue(want.Schema); !isObject(described) {
+	if described, _ := js.Parse(want.Schema); !js.IsObject(described) {
 		return zero, Reply{}, errors.New("ai: an answer needs a JSON Schema object")
 	}
 	if want.Prompt {

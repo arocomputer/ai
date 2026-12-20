@@ -4,25 +4,27 @@ import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import {
   connect,
-  costBreakdown,
-  discover,
-  find,
-  listModels,
   overflowed,
-  parseCatalog,
   ProviderError,
-  tokenBudget,
-  unsupported,
-  type Model,
   type Options,
   type Protocol,
   type Request,
-  type Requirements,
-  type TokenLimits,
-  type TokenNeed,
   type Turn,
   type Usage,
 } from "../ts/index.ts"
+import {
+  cost as costBreakdown,
+  discover,
+  find,
+  list as listModels,
+  parse as parseCatalog,
+  budget as tokenBudget,
+  unsupported,
+  type Model,
+  type Requirements,
+  type TokenLimits,
+  type TokenNeed,
+} from "../ts/models/index.ts"
 import { read, stream } from "./stream.ts"
 
 const { request, expected } = JSON.parse(

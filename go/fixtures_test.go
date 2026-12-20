@@ -9,39 +9,15 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"reflect"
 	"strings"
 	"testing"
-	"testing/iotest"
+
+	"aro.computer/ai/internal/fixture"
 )
 
 // The portable fixtures in ../fixtures hold this client to the same behavior
 // as the TypeScript one. See ../fixtures/README.md for the rules.
-
-func load(t testing.TB, name string, dst any) {
-	t.Helper()
-	data, err := os.ReadFile("../fixtures/" + name + ".json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = json.Unmarshal(data, dst); err != nil {
-		t.Fatal(name, err)
-	}
-}
-
-type roundTrip func(*http.Request) (*http.Response, error)
-
-func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
-
-// reply builds a response whose body arrives one byte at a time.
-func reply(status int, body string, headers map[string]string) *http.Response {
-	res := &http.Response{StatusCode: status, Header: http.Header{}, Body: io.NopCloser(iotest.OneByteReader(strings.NewReader(body)))}
-	for name, value := range headers {
-		res.Header.Set(name, value)
-	}
-	return res
-}
 
 func wire(events ...json.RawMessage) string {
 	var s strings.Builder
@@ -52,7 +28,7 @@ func wire(events ...json.RawMessage) string {
 }
 
 // scripted connects to a custom endpoint whose transport is the given function.
-func scripted(t testing.TB, protocol Protocol, transport roundTrip) *Client {
+func scripted(t testing.TB, protocol Protocol, transport fixture.RoundTrip) *Client {
 	t.Helper()
 	client, err := Connect("custom/fixture", Options{URL: "https://example.invalid/v1", Protocol: protocol,
 		HTTPClient: &http.Client{Transport: transport},
@@ -90,8 +66,8 @@ type turnFixture struct {
 func TestPortableTurns(t *testing.T) {
 	var c contract
 	var cases []turnFixture
-	load(t, "contract", &c)
-	load(t, "turns", &cases)
+	fixture.Load(t, "contract", &c)
+	fixture.Load(t, "turns", &cases)
 	for _, f := range cases {
 		t.Run(string(f.Protocol), func(t *testing.T) {
 			frames := f.Events
@@ -99,7 +75,7 @@ func TestPortableTurns(t *testing.T) {
 				if body := sent(t, r); r.URL.Path != f.Path || body[f.Limit] != float64(c.Request.Max) {
 					t.Error(r.URL.Path, body)
 				}
-				return reply(200, wire(frames...), nil), nil
+				return fixture.Reply(200, wire(frames...), nil), nil
 			})
 			var deltas strings.Builder
 			got, err := client.run(t.Context(), c.Request, func(delta string) { deltas.WriteString(delta) })
@@ -127,8 +103,8 @@ func TestPortableBoundaries(t *testing.T) {
 		NoReplay bool
 		Usage    json.RawMessage // "null" when the reply must not report usage.
 	}
-	load(t, "contract", &c)
-	load(t, "boundaries", &cases)
+	fixture.Load(t, "contract", &c)
+	fixture.Load(t, "boundaries", &cases)
 	for _, f := range cases {
 		t.Run(string(f.Protocol)+"/"+f.Name, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
@@ -139,7 +115,7 @@ func TestPortableBoundaries(t *testing.T) {
 				}
 			}
 			client := scripted(t, f.Protocol, func(*http.Request) (*http.Response, error) {
-				return reply(200, strings.Join(f.Chunks, "")+wire(f.Events...), nil), nil
+				return fixture.Reply(200, strings.Join(f.Chunks, "")+wire(f.Events...), nil), nil
 			})
 			got, err := client.run(ctx, c.Request, onText)
 			var failure *Error
@@ -183,9 +159,9 @@ func TestPortableReplay(t *testing.T) {
 		Prefix, Suffix []json.RawMessage
 		Field          string
 	}
-	load(t, "contract", &c)
-	load(t, "turns", &turns)
-	load(t, "replay", &cases)
+	fixture.Load(t, "contract", &c)
+	fixture.Load(t, "turns", &turns)
+	fixture.Load(t, "replay", &cases)
 	for _, f := range cases {
 		t.Run(string(f.Protocol), func(t *testing.T) {
 			var frames []json.RawMessage
@@ -215,7 +191,7 @@ func TestPortableReplay(t *testing.T) {
 			var body map[string]any
 			client := scripted(t, f.Protocol, func(r *http.Request) (*http.Response, error) {
 				body = sent(t, r)
-				return reply(200, wire(frames...), nil), nil
+				return fixture.Reply(200, wire(frames...), nil), nil
 			})
 			first, err := client.Generate(t.Context(), c.Request)
 			if err != nil {
@@ -255,7 +231,7 @@ func TestPortableRequests(t *testing.T) {
 		Headers  map[string]string
 		Body     any
 	}
-	load(t, "requests", &cases)
+	fixture.Load(t, "requests", &cases)
 	// Go's zero Max means "unset", so an explicit zero can't be expressed.
 	inexpressible := map[string]bool{"output budget of zero": true}
 	for _, f := range cases {
@@ -272,7 +248,7 @@ func TestPortableRequests(t *testing.T) {
 			}
 			var client *Client
 			if err == nil {
-				options.HTTPClient = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+				options.HTTPClient = &http.Client{Transport: fixture.RoundTrip(func(r *http.Request) (*http.Response, error) {
 					requests++
 					headers := map[string]string{}
 					for name, values := range r.Header {
@@ -283,7 +259,7 @@ func TestPortableRequests(t *testing.T) {
 						want, _ := json.Marshal(f.Body)
 						t.Errorf("sent %s %v\n%s\nwant %s %v\n%s", r.URL, headers, got, f.URL, f.Headers, want)
 					}
-					return reply(200, terminal[r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]], nil), nil
+					return fixture.Reply(200, terminal[r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]], nil), nil
 				})}
 				client, err = Connect(f.Connect, options)
 			}
@@ -317,7 +293,7 @@ func TestPortableErrors(t *testing.T) {
 			Overflowed bool
 		}
 	}
-	load(t, "errors", &cases)
+	fixture.Load(t, "errors", &cases)
 	for _, f := range cases {
 		protocol := f.Protocol
 		if protocol == "" {
@@ -326,12 +302,12 @@ func TestPortableErrors(t *testing.T) {
 		t.Run(f.Name, func(t *testing.T) {
 			connect := func(retries int) *Client {
 				client, err := Connect("custom/fixture", Options{URL: "https://example.invalid/v1", Key: "k", Protocol: protocol, Retries: retries,
-					HTTPClient: &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) {
+					HTTPClient: &http.Client{Transport: fixture.RoundTrip(func(*http.Request) (*http.Response, error) {
 						if f.Status != 0 {
-							return reply(f.Status, f.Body, f.Headers), nil
+							return fixture.Reply(f.Status, f.Body, f.Headers), nil
 						}
 						raw, _ := hex.DecodeString(f.Hex)
-						return reply(200, strings.Join(f.Chunks, "")+string(raw), nil), nil
+						return fixture.Reply(200, strings.Join(f.Chunks, "")+string(raw), nil), nil
 					})},
 				})
 				if err != nil {
@@ -373,8 +349,8 @@ func TestPortableErrors(t *testing.T) {
 func TestFragmentation(t *testing.T) {
 	var c contract
 	var cases []turnFixture
-	load(t, "contract", &c)
-	load(t, "turns", &cases)
+	fixture.Load(t, "contract", &c)
+	fixture.Load(t, "turns", &cases)
 	for _, f := range cases {
 		t.Run(string(f.Protocol), func(t *testing.T) {
 			seed := uint32(1)

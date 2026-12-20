@@ -1,7 +1,9 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createHash } from "node:crypto"
-import { beginOpenRouter, connect, openCodeGoUsage } from "../ts/index.ts"
+import { connect } from "../ts/index.ts"
+import { begin } from "../ts/providers/openrouter.ts"
+import { usage } from "../ts/providers/opencode.ts"
 import { stream } from "./stream.ts"
 
 const answer = { choices: [{ delta: { content: "ok" }, finish_reason: "stop" }] }
@@ -92,19 +94,19 @@ test("OpenCode Go requires application and conversation identity before credenti
 
 test("OpenCode Go reports all three windows or rejects an incomplete response", async () => {
   const meter = { status: "ok", percent: 5, resetsAt: "2027-02-01T12:00:00Z" }
-  const usage = { rolling: meter, weekly: meter, monthly: { ...meter, status: "rate-limited", percent: 100 } }
+  const windows = { rolling: meter, weekly: meter, monthly: { ...meter, status: "rate-limited", percent: 100 } }
   assert.deepEqual(
-    await openCodeGoUsage("test", {
+    await usage("test", {
       fetch: async (url, init) => {
         assert.equal(url, "https://opencode.ai/inference/go/v1/usage")
         assert.equal(new Headers(init.headers).get("authorization"), "Bearer test")
-        return Response.json({ usage })
+        return Response.json({ usage: windows })
       },
     }),
-    usage,
+    windows,
   )
   await assert.rejects(
-    openCodeGoUsage("test", { fetch: async () => Response.json({ usage: { rolling: meter } }) }),
+    usage("test", { fetch: async () => Response.json({ usage: { rolling: meter } }) }),
     /Invalid/,
   )
 })
@@ -112,7 +114,7 @@ test("OpenCode Go reports all three windows or rejects an incomplete response", 
 test("OpenRouter ties the callback, PKCE verifier and one exchange to the same attempt", async () => {
   const callbackURL = "http://localhost:5678/login"
   let calls = 0
-  const signIn = beginOpenRouter({
+  const signIn = begin({
     callbackURL,
     fetch: async (url, init) => {
       calls++
@@ -140,7 +142,7 @@ test("OpenRouter ties the callback, PKCE verifier and one exchange to the same a
 })
 
 test("headless sign-in never forwards the provider's error body", async () => {
-  const signIn = beginOpenRouter({ fetch: async () => new Response("sensitive", { status: 403 }) })
+  const signIn = begin({ fetch: async () => new Response("sensitive", { status: 403 }) })
   assert.equal(new URL(signIn.url).searchParams.has("callback_url"), false)
   await assert.rejects(signIn.finish("code"), { message: "Document request failed with HTTP 403" })
 })

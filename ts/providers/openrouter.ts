@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto"
 import { isObject, readJSON, type FetchOptions } from "../transport/json.ts"
 
 /** Start one OpenRouter PKCE exchange. Omit callbackURL for a pasted authorization code. */
-export function beginOpenRouter(options: FetchOptions & { callbackURL?: string; label?: string } = {}) {
+export function begin(options: FetchOptions & { callbackURL?: string; label?: string } = {}) {
   const callback = options.callbackURL === undefined ? undefined : new URL(options.callbackURL)
   if (
     callback &&

@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"aro.computer/ai/internal/js"
 )
 
 // ProbeCheck names one behavior Probe can exercise.
@@ -60,9 +62,9 @@ func matches(text, key string, expected int) bool {
 	if parseUnique([]byte(text)) != nil {
 		return false
 	}
-	value, _ := parseValue([]byte(text))
-	fields, ok := value.(obj)
-	return ok && len(fields) == 1 && same(at(fields, key), json.Number(strconv.Itoa(expected)))
+	value, _ := js.Parse([]byte(text))
+	fields, ok := value.(js.Object)
+	return ok && len(fields) == 1 && js.Same(js.At(fields, key), json.Number(strconv.Itoa(expected)))
 }
 
 func integerField(key string) json.RawMessage {
@@ -112,7 +114,7 @@ func probeTools(check ProbeCheck, generate generator, revision int) (string, err
 		return "incomplete", nil
 	}
 	if !retry {
-		if next.Outcome == OutcomeText && trim(next.Text) == strconv.Itoa(answer) {
+		if next.Outcome == OutcomeText && js.Trim(next.Text) == strconv.Itoa(answer) {
 			return "", nil
 		}
 		return "text", nil
@@ -153,7 +155,7 @@ func exercise(check ProbeCheck, generate generator, padding int) (string, error)
 		if !matches(reply.Text, "revision", value) {
 			return "json", nil
 		}
-	case trim(reply.Text) != strconv.Itoa(value):
+	case js.Trim(reply.Text) != strconv.Itoa(value):
 		return "text", nil
 	}
 	return "", nil

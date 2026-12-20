@@ -1,7 +1,7 @@
 // Resolve a reviewed models.dev snapshot offline, including a nested model ID.
-import { listModels, parseCatalog } from "@arocomputer/ai"
+import { list, parse } from "@arocomputer/ai/models"
 
-const catalog = parseCatalog({
+const catalog = parse({
   gateway: {
     id: "gateway",
     name: "Example",
@@ -17,6 +17,6 @@ const catalog = parseCatalog({
     },
   },
 })
-const [model] = listModels(catalog, { provider: "gateway", tools: true, input: 4096, output: 1024 })
+const [model] = list(catalog, { provider: "gateway", tools: true, input: 4096, output: 1024 })
 if (!model) throw new Error("No compatible model")
 console.log(model.id, model.protocol, model.context)

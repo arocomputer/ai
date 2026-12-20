@@ -92,13 +92,13 @@ function numbers(value: unknown, keys: string[], integer = false) {
   })
 }
 
-/** Fetch only the public catalog. Pass stored snapshots directly to parseCatalog instead. */
-export async function loadCatalog(options: FetchOptions = {}): Promise<Catalog> {
-  return parseCatalog(await readJSON(source, options, {}, 32 << 20))
+/** Fetch only the public catalog. Pass stored snapshots directly to parse instead. */
+export async function load(options: FetchOptions = {}): Promise<Catalog> {
+  return parse(await readJSON(source, options, {}, 32 << 20))
 }
 
 /** Validate a models.dev document from a caller-selected source. */
-export function parseCatalog(value: unknown): Catalog {
+export function parse(value: unknown): Catalog {
   if (!isObject(value)) throw new Error("invalid model catalog")
   for (const [id, p] of Object.entries(value)) {
     if (
@@ -181,7 +181,7 @@ export type Requirements = {
 }
 
 /** Discover usable catalog routes. No credentials, model selection or network requests. */
-export function listModels(
+export function list(
   catalog: Catalog,
   filter: Requirements & { provider?: string; protocol?: Protocol } = {},
 ): Model[] {

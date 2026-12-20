@@ -1,7 +1,17 @@
 # Client reference
 
-Import the client, protocol helpers and types from `@arocomputer/ai`.
-To [add ChatGPT sign-in](chatgpt.md), import from `@arocomputer/ai/chatgpt`. See the
+Import the client, its helpers and types from `@arocomputer/ai`. Everything
+else has its own import.
+
+| Import from `@arocomputer/ai` | What it has |
+| --- | --- |
+| `/models` | [Catalog, costs, token budgets and discovery](catalog.md) |
+| `/protocols` | [Protocol clients](#protocol-clients) and `retry` |
+| `/openrouter` | [`begin` an OpenRouter sign-in](accounts.md#sign-in-with-openrouter) |
+| `/opencode` | [Read OpenCode Go `usage`](accounts.md#use-opencode-go) |
+| `/chatgpt` | [ChatGPT sign-in](chatgpt.md) |
+
+See the
 [public exports](../ts/index.ts), [client options](../ts/client/connect.ts)
 and [turn types](../ts/turn.ts) for the TypeScript definitions. If you wrote
 code for 0.1, [move to the short names](migrate.md).
@@ -98,12 +108,13 @@ Total input includes cache reads and writes. Use these counts to
 
 ## Protocol clients
 
-`chat(endpoint)`, `responses(endpoint)` and `anthropic(endpoint)`
-return a `Provider`. An `Endpoint` takes `url` and `key`, plus
+Import `chat`, `responses` and `anthropic` from `@arocomputer/ai/protocols`.
+Call one with an endpoint to
+get a `Provider`. An `Endpoint` takes `url` and `key`, plus
 optional `app`, `limits`, `fetch` and `timeout: { first, idle }`. Pass `model`,
 `instructions`, `tools` and `messages` on every `generate` call at this level.
 These clients also accept `onText`, a synchronous callback for live text.
 
-Use `withRetries` to [retry transient errors](limits.md#retry-a-transient-failure).
+Use `retry` from the same import to [retry transient errors](limits.md#retry-a-transient-failure).
 Inspect `ProviderError`, `AnswerError` and `overflowed` when
 [handling failures](errors.md).

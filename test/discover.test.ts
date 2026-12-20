@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { discover } from "../ts/index.ts"
+import { discover } from "../ts/models/index.ts"
 
 const root = "https://example.invalid/inference/v1"
 

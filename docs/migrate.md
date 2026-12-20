@@ -43,6 +43,32 @@ In the stats, `requestBytes`, `responseBytes`, `elapsedMs`, `firstTextMs` and
 `tokensPerSecond` are now `sent`, `received`, `elapsed`, `first` and `speed`.
 Go follows the same pattern.
 
+## Import by topic
+
+The client stays in `@arocomputer/ai` and `aro.computer/ai`. The rest moved.
+
+| TypeScript 0.1 | Now | From |
+| --- | --- | --- |
+| `loadCatalog`, `parseCatalog` | `load`, `parse` | `@arocomputer/ai/models` |
+| `find`, `listModels`, `unsupported`, `discover` | `find`, `list`, `unsupported`, `discover` | `@arocomputer/ai/models` |
+| `tokenBudget`, `costBreakdown` | `budget`, `cost` | `@arocomputer/ai/models` |
+| `estimateCost(model, reply)` | `cost(model, reply)?.total` | `@arocomputer/ai/models` |
+| `chat`, `responses`, `anthropic` | the same | `@arocomputer/ai/protocols` |
+| `withRetries(client, onRetry, policy)` | `retry(client, policy)`, with `onRetry` on the request | `@arocomputer/ai/protocols` |
+| `beginOpenRouter` | `begin` | `@arocomputer/ai/openrouter` |
+| `openCodeGoUsage` | `usage` | `@arocomputer/ai/opencode` |
+
+| Go 0.1 | Now |
+| --- | --- |
+| `ai.LoadCatalog`, `ai.ParseCatalog`, `ai.Discover` | `models.Load`, `models.Parse`, `models.Discover` |
+| `model.CostBreakdown`, `model.EstimateCost` | `model.Cost`, whose `Total` is the estimate |
+| `model.Cost`, the price object | `model.Prices` |
+| `ai.ModelFilter` | `models.Filter` |
+| `ai.BeginOpenRouter`, `ai.OpenRouterSignIn` | `openrouter.Begin`, `openrouter.Attempt` |
+| `ai.OpenCodeGoUsage`, `ai.GoAccount` | `opencode.Usage`, `opencode.Account` |
+
+Go's protocol clients stay in `aro.computer/ai`.
+
 ## Check these by hand
 
 - **Live text.** `onText` is gone from the connected client. Loop over

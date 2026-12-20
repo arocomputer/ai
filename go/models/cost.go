@@ -1,8 +1,11 @@
-package ai
+package models
 
 import (
 	"encoding/json"
 	"math"
+
+	"aro.computer/ai"
+	"aro.computer/ai/internal/js"
 )
 
 // Cost is an estimate in USD for the text tokens of one turn, by component.
@@ -18,13 +21,13 @@ type Cost struct {
 // prices can't be applied to flat text tokens, such as a separate reasoning rate.
 func ratesFor(price any, input int64) (any, bool) {
 	flat := func(rates any) bool {
-		return absent(at(rates, "reasoning")) || same(at(rates, "reasoning"), at(rates, "output"))
+		return js.Absent(js.At(rates, "reasoning")) || js.Same(js.At(rates, "reasoning"), js.At(rates, "output"))
 	}
 	if !flat(price) {
 		return nil, false
 	}
 	rates := price
-	if tiers := at(price, "tiers"); tiers != undef {
+	if tiers := js.At(price, "tiers"); tiers != js.Undefined {
 		list, ok := tiers.([]any)
 		if !ok || len(list) == 0 {
 			return nil, false
@@ -32,9 +35,9 @@ func ratesFor(price any, input int64) (any, bool) {
 		threshold := int64(0)
 		seen := map[int64]bool{}
 		for _, tier := range list {
-			bound, isObject := at(tier, "tier").(obj)
-			size, ok := safeInt(at(bound, "size"))
-			if _, tierIsObject := tier.(obj); !tierIsObject || !isObject || bound["type"] != "context" || !ok || size < 1 || seen[size] {
+			bound, isObject := js.At(tier, "tier").(js.Object)
+			size, ok := js.Int(js.At(bound, "size"))
+			if _, tierIsObject := tier.(js.Object); !tierIsObject || !isObject || bound["type"] != "context" || !ok || size < 1 || seen[size] {
 				return nil, false
 			}
 			seen[size] = true
@@ -42,8 +45,8 @@ func ratesFor(price any, input int64) (any, bool) {
 				threshold, rates = size, tier
 			}
 		}
-	} else if over := at(price, "context_over_200k"); input > 200_000 && over != undef {
-		if _, ok := over.(obj); !ok {
+	} else if over := js.At(price, "context_over_200k"); input > 200_000 && over != js.Undefined {
+		if _, ok := over.(js.Object); !ok {
 			return nil, false
 		}
 		rates = over
@@ -51,17 +54,17 @@ func ratesFor(price any, input int64) (any, bool) {
 	return rates, flat(rates)
 }
 
-// CostBreakdown estimates what the turn's text tokens cost under the model's
+// Cost estimates what the turn's text tokens cost under the model's
 // catalog prices. It returns false when usage or a needed rate is unknown,
 // which is different from a free turn.
-func (m Model) CostBreakdown(reply Reply) (Cost, bool) {
-	price, ok := parseValue(m.Cost)
+func (m Model) Cost(reply ai.Reply) (Cost, bool) {
+	price, ok := js.Parse(m.Prices)
 	usage := reply.Usage
 	if usage == nil || !ok || price == nil {
 		return Cost{}, false
 	}
 	for _, n := range []int64{usage.Input, usage.Output, usage.Cached, usage.Written} {
-		if n < 0 || n > maxSafe {
+		if n < 0 || n > js.MaxSafe {
 			return Cost{}, false
 		}
 	}
@@ -80,7 +83,7 @@ func (m Model) CostBreakdown(reply Reply) (Cost, bool) {
 		if n == 0 {
 			continue
 		}
-		number, ok := at(rates, name).(json.Number)
+		number, ok := js.At(rates, name).(json.Number)
 		rate, err := number.Float64()
 		if !ok || err != nil || rate < 0 || math.IsInf(rate, 0) {
 			return Cost{}, false
@@ -94,10 +97,4 @@ func (m Model) CostBreakdown(reply Reply) (Cost, bool) {
 		return Cost{}, false
 	}
 	return Cost{Input: costs[0] / 1e6, Output: costs[1] / 1e6, Cached: costs[2] / 1e6, Written: costs[3] / 1e6, Total: total / 1e6}, true
-}
-
-// EstimateCost is the total of CostBreakdown.
-func (m Model) EstimateCost(reply Reply) (float64, bool) {
-	cost, ok := m.CostBreakdown(reply)
-	return cost.Total, ok
 }

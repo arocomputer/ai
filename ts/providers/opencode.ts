@@ -1,21 +1,12 @@
 import { ProviderError, type Key } from "../turn.ts"
+import { goKey } from "./endpoints.ts"
 import { waitFor } from "../transport/deadline.ts"
 import { isObject, readJSON, type FetchOptions } from "../transport/json.ts"
 
-export type GoMeter = { status: "ok" | "rate-limited"; percent: number; resetsAt: string }
-
-/** Reject missing or malformed credentials before sending the user's prompt. */
-export function goKey(key: Key): Key {
-  function validate(value: string) {
-    if (typeof value !== "string" || !value.trim()) throw new Error("Missing OpenCode Go key")
-    if (/[^!-~]/.test(value)) throw new Error("Invalid OpenCode Go key")
-    return value
-  }
-  return typeof key === "function" ? async (renew) => validate(await key(renew)) : validate(key)
-}
+export type Meter = { status: "ok" | "rate-limited"; percent: number; resetsAt: string }
 
 /** Read the subscriber's three usage windows, renewing a supplied key once on HTTP 401. */
-export async function openCodeGoUsage(supplied: Key, options: FetchOptions = {}) {
+export async function usage(supplied: Key, options: FetchOptions = {}) {
   const signal = options.signal ?? AbortSignal.timeout(30_000)
   const key = goKey(supplied)
   async function read(renew: boolean): Promise<unknown> {
@@ -34,9 +25,9 @@ export async function openCodeGoUsage(supplied: Key, options: FetchOptions = {})
     }
   }
   const data = await read(false)
-  const usage = isObject(data) && isObject(data.usage) ? data.usage : {}
-  function meter(name: string): GoMeter {
-    const m = usage[name]
+  const windows = isObject(data) && isObject(data.usage) ? data.usage : {}
+  function meter(name: string): Meter {
+    const m = windows[name]
     if (
       !isObject(m) ||
       (m.status !== "ok" && m.status !== "rate-limited") ||

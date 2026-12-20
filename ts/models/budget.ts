@@ -1,7 +1,7 @@
 import { isObject } from "../transport/json.ts"
 import type { Model } from "./catalog.ts"
 
-/** Token limits shared by catalog models, discovered server entries and tokenBudget. */
+/** Token limits shared by catalog models, discovered server entries and budget. */
 export type TokenLimits = Pick<Model, "context" | "input" | "output">
 
 /** Counts supplied by the caller. Ai never estimates tokens from characters or text. */
@@ -41,7 +41,7 @@ function minDefined(a: number | undefined, b: number | undefined) {
  * A catalog Model or a discovered model can be passed as limits directly.
  * Missing limits or a missing input count leave the affected headroom undefined instead of guessing.
  */
-export function tokenBudget(limits: TokenLimits | undefined, need: TokenNeed): TokenBudget {
+export function budget(limits: TokenLimits | undefined, need: TokenNeed): TokenBudget {
   if (limits !== undefined && !isObject(limits)) throw new TypeError("token limits must be an object")
   if (!isObject(need)) throw new TypeError("token counts must be an object")
   const context = integer("context limit", limits?.context)

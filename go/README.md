@@ -128,18 +128,18 @@ and a structured answer. `go test -run Example` runs them offline.
 
 The [catalog guide](../docs/catalog.md) explains how to compare models.
 You choose which one to use.
-Only `ai.Discover` sends a credential, and only the one you pass it.
+Import `aro.computer/ai/models`. Only `models.Discover` sends a credential, and only the one you pass it.
 
-- `ai.LoadCatalog(ctx, nil)` fetches models.dev. `ai.ParseCatalog(data)`
+- `models.Load(ctx, nil)` fetches models.dev. `models.Parse(data)`
   validates a stored snapshot. A `Catalog` marshals back to its document.
 - `catalog.Find("provider/model")` resolves one route. `catalog.List(filter)`
   returns the text models that meet your requirements, and
   `model.Unsupported(needs)` explains what a model lacks.
-- `model.CostBreakdown(reply)` estimates the text-token cost in USD. It
+- `model.Cost(reply)` estimates the text-token cost in USD. It
   reports false when usage or a rate is unknown, which is not a free turn.
 - `limits.Budget(need)` computes token headroom from counts you supply. A
   `Model` and a discovered model both carry `TokenLimits`.
-- `ai.Discover(ctx, endpoint)` lists the models a server reports at an
+- `models.Discover(ctx, endpoint)` lists the models a server reports at an
   explicit API root, with any limits it advertises.
 
 A nil pointer in these types means unknown, which is different from zero.
@@ -149,9 +149,9 @@ A nil pointer in these types means unknown, which is different from zero.
 The [account guide](../docs/accounts.md) describes each plan. Your application
 stores the results of these calls.
 
-- `ai.OpenCodeGoUsage(ctx, ai.GoAccount{Key: key})` reads the rolling,
+- `opencode.Usage(ctx, opencode.Account{Key: key})` reads the rolling,
   weekly and monthly windows of an OpenCode Go subscription.
-- `ai.BeginOpenRouter(ai.OpenRouterOptions{CallbackURL: url})` starts a PKCE
+- `openrouter.Begin(openrouter.Options{CallbackURL: url})` starts a PKCE
   sign-in. Open its `URL`, then pass `Finish` the address the browser
   returned to. Leave `CallbackURL` empty to accept a pasted code.
 - The `aro.computer/ai/chatgpt` package signs in to a

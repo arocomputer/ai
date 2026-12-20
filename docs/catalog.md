@@ -12,7 +12,7 @@ root you would pass to [connect](providers.md#custom-endpoints). With a
 as `discover.mts` and run `node discover.mts` or `bun discover.mts`.
 
 ```ts
-import { discover } from "@arocomputer/ai"
+import { discover } from "@arocomputer/ai/models"
 
 const server = await discover({ url: "http://127.0.0.1:8080/v1", key: "" })
 for (const model of server.models) {
@@ -41,12 +41,12 @@ schemas, instructions and message framing. Pass those counts and the
 limits from a catalog model, a discovered model or your deployment.
 
 ```ts
-import { tokenBudget } from "@arocomputer/ai"
+import { budget } from "@arocomputer/ai/models"
 
 const limits = { context: 8192, output: 2048 }
 const request = { input: 6000, output: 1024, reserve: 512 }
-const budget = tokenBudget(limits, request)
-console.log(budget.fits, budget.input, budget.output)
+const room = budget(limits, request)
+console.log(room.fits, room.input, room.output)
 ```
 
 This prints `true 656 656`. Input and output share the remaining 656 tokens.
@@ -66,11 +66,11 @@ sending a prompt. It checks for tool support, an 8,192-token context
 window and an output limit of at least 1,024 tokens.
 
 ```ts
-import { find, parseCatalog, source, unsupported } from "@arocomputer/ai"
+import { find, parse, source, unsupported } from "@arocomputer/ai/models"
 
 const response = await fetch(source, { signal: AbortSignal.timeout(10_000) })
 if (!response.ok) throw new Error("Catalog unavailable")
-const catalog = parseCatalog(await response.json())
+const catalog = parse(await response.json())
 const model = find(catalog, "openai/" + process.env.MODEL)
 const reasons = unsupported(model, {
   tools: true,
@@ -103,14 +103,14 @@ For example, `bun examples/models.ts google` estimates the cost of 1,000
 tool-enabled turns and lists the lowest priced matches.
 
 In the current source build, load the public catalog explicitly or pass
-a saved document to `parseCatalog`. The download has a 32 MiB limit and
+a saved document to `parse`. The download has a 32 MiB limit and
 a 30-second default timeout. Supply your own `signal` to change the deadline.
 
 ```ts
-import { listModels, loadCatalog } from "@arocomputer/ai"
+import { list, load } from "@arocomputer/ai/models"
 
-const catalog = await loadCatalog()
-const choices = listModels(catalog, {
+const catalog = await load()
+const choices = list(catalog, {
   provider: "google",
   tools: true,
   input: 6000,
@@ -130,14 +130,15 @@ Selecting a model never sends a request.
 
 ## Estimate a turn
 
-Pass `estimateCost` the completed reply and the catalog entry for the
+Pass `cost` the completed reply and the catalog entry for the
 model that served the request.
 
 ```ts
-import { estimateCost, type Model, type Reply } from "@arocomputer/ai"
+import { type Reply } from "@arocomputer/ai"
+import { cost, type Model } from "@arocomputer/ai/models"
 
 export function price(model: Model, reply: Reply) {
-  const usd = estimateCost(model, reply)
+  const usd = cost(model, reply)?.total
   return usd === undefined ? "Price unknown" : "$" + usd.toFixed(6)
 }
 ```
@@ -147,7 +148,7 @@ The estimate uses USD rates per million text tokens. For example,
 $10 per million add up to $0.003. Cache reads and writes are already part
 of total input. Ai applies their separate rates where needed.
 
-In the current source build, `costBreakdown(model, reply)` returns
+`cost(model, reply)` returns
 `input`, `output`, `cached`, `written` and `total` in USD. For context
 tiers, Ai uses the highest threshold strictly exceeded by total input
 tokens, including cached tokens. The legacy 200k threshold applies only

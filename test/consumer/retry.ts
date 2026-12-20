@@ -1,5 +1,5 @@
 // Retry a temporary failure before any text is visible, within a deadline.
-import { chat, withRetries } from "@arocomputer/ai"
+import { chat, retry } from "@arocomputer/ai/protocols"
 import { events } from "./fixture.ts"
 
 let attempts = 0
@@ -12,7 +12,7 @@ const provider = chat({
   },
 })
 
-const client = withRetries(provider, undefined, { budget: 3000, slow: 1000 })
+const client = retry(provider, { budget: 3000, slow: 1000 })
 const turn = await client.generate({
   model: "demo",
   instructions: "",

@@ -1,5 +1,6 @@
 // Replay growing batches of compiler output through the packed Responses client.
-import { responses, type Message } from "@arocomputer/ai"
+import { type Message } from "@arocomputer/ai"
+import { responses } from "@arocomputer/ai/protocols"
 import assert from "node:assert/strict"
 import { listen } from "./server.ts"
 

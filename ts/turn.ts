@@ -103,7 +103,7 @@ export function answer(call: Pick<Call, "id" | "name">, output: string): Message
   return { role: "tool", id: call.id, name: call.name, output }
 }
 
-/** Generates one model turn. Implementations retry nothing; see `withRetries`. */
+/** Generates one model turn. Implementations retry nothing; see `retry`. */
 export type Provider = { generate(req: Request): Promise<Reply> }
 
 /**
