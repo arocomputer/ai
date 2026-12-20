@@ -40,6 +40,12 @@
     "expected":{"status":429,"code":"billing_hard_limit_reached","message":"HTTP 429 (billing_hard_limit_reached)","detail":"Billing limit","retried":false,"overflowed":false}
   },
   {
+    "name":"ChatGPT plan used up",
+    "status":429,
+    "body":"{\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached\"}}",
+    "expected":{"status":429,"code":"usage_limit_reached","message":"HTTP 429 (usage_limit_reached)","detail":"The usage limit has been reached","retried":false,"overflowed":false}
+  },
+  {
     "name":"error type without a code",
     "status":529,
     "body":"{\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}",

@@ -99,8 +99,9 @@ By default, `retry` allows four attempts, a 60-second retry budget and a
 exceeds the remaining budget. Use whole seconds or an HTTP date.
 With a missing or malformed header, the wait starts at up to one second and
 doubles up to 30 seconds. Ai shortens each of these waits by a random amount,
-at most half, so clients that failed together don't all return together. Errors with code `insufficient_quota` or
-`billing_hard_limit_reached` stop immediately, even on HTTP 429.
+at most half, so clients that failed together don't all return together. Errors with code `insufficient_quota`,
+`billing_hard_limit_reached` or `usage_limit_reached` (a ChatGPT plan that has
+run out) stop immediately, even on HTTP 429.
 
 Once your app receives any text, Ai won't replay the request.
 [Credential renewal after a 401](providers.md#renew-a-credential) happens
