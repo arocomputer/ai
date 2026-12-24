@@ -21,7 +21,7 @@ ts/  go/  rust/     the three clients, each a whole package
 fixtures/           cases every client must pass
 docs/               the public guides, with a sample per language
 consumers/          one application per language that installs the packed client
-bench/              benchmarks and the verification guide
+bench/              the same benchmark in each client
 .github/ci/         the scripts behind ./x
 .github/workflows/  CI, releases, docs and triage
 x                   every command
@@ -67,7 +67,8 @@ The rest of the repository:
 | --- | --- |
 | The public guides and the brand | [Docs](docs/README.md), [brand assets](.github/brand) |
 | Fixtures and the consumer applications | [Fixtures](fixtures/README.md), [consumer](consumers/README.md) |
-| What each check covers | [Verification](bench/README.md) |
+| What each check covers | [Contributing](.github/CONTRIBUTING.md) |
+| Benchmarks of all three clients | [Bench](bench/README.md) |
 | Triage labels by client and part | `.github/labels.json` |
 | Repository settings and the release procedure | [Operations](.github/operations.md), [changelog](CHANGELOG.md) |
 
@@ -86,7 +87,7 @@ Use the Bun version in [.bun-version](ts/.bun-version) and run from the root.
 | `./x go` | Go formatting, vet and race tests on the fixtures, then a consumer and the guides' Go samples from a separate module |
 | `./x rust` | Rust formatting, Clippy, tests on the fixtures and docs, then a consumer and the guides' Rust samples against the packaged crate |
 | `./x lint` | TypeScript with `bun lint` (rules in `ts/bunfig.toml`), and workflows, shell scripts and ruleset JSON with actionlint, ShellCheck and jq |
-| `./x bench` | Short-turn latency and throughput against loopback fetch |
+| `./x bench` | One decoded turn per protocol; `./x bench go` and `./x bench rust` for the others |
 | `./x stress` | Retained memory and handles over 10,000 turns on Node |
 | `./x evaluate` | Runs the evaluation script against a model you name |
 | `sh .github/rulesets/check.sh` | Compares the live GitHub rulesets with the repository, using authenticated `gh` and jq |

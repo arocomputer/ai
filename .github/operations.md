@@ -106,7 +106,7 @@ bytes. Never move or delete a release tag; fix forward with a new version.
 
 ## Check a package before release
 
-[Compare the two tarballs](../bench/README.md#compare-releases) before
+[Compare the two tarballs](CONTRIBUTING.md#compare-releases) before
 adopting a new version in Ask or Diffuse. The release's tarball is on its GitHub
 release. For a registry copy, compare `npm view @arocomputer/ai@VERSION dist.integrity`
 with `sha512-` followed by the base64 output of

@@ -64,23 +64,3 @@ func FuzzStream(f *testing.F) {
 		}
 	})
 }
-
-// BenchmarkComplete measures decoding one short tool turn per protocol,
-// without a network. Compare revisions with go test -bench Complete -count 10
-// and benchstat.
-func BenchmarkComplete(b *testing.B) {
-	c, bodies := streams(b)
-	for _, protocol := range []Protocol{ProtocolResponses, ProtocolChat, ProtocolAnthropic} {
-		b.Run(string(protocol), func(b *testing.B) {
-			client := scripted(b, protocol, func(*http.Request) (*http.Response, error) {
-				return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(bytes.NewReader(bodies[protocol]))}, nil
-			})
-			b.ReportAllocs()
-			for b.Loop() {
-				if _, err := client.Generate(b.Context(), c.Request); err != nil {
-					b.Fatal(err)
-				}
-			}
-		})
-	}
-}

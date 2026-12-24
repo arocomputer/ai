@@ -107,3 +107,79 @@ The script prints a suggestion and never changes a ticket.
 See [account access](../../docs/accounts.md) for billing and credential handling.
 
 For offline protocol examples, see the [package checks](../../consumers/README.md).
+
+## Check model accounting
+
+[provider.ts](provider.ts) sends one coding question and checks the
+assembled text and usage against a separate reading of the SSE frames.
+It expects one JSON value per data line and fails if usage is missing.
+The counts include cached tokens. This check cannot verify a provider invoice.
+
+With a local server supporting the corresponding routes, set `MODEL` and
+`AI_PORT`. The default port is 11434. Use a locally installed model for
+offline work.
+
+```sh
+node ts/examples/provider.ts chat
+node ts/examples/provider.ts responses
+node ts/examples/provider.ts messages
+```
+
+These commands use the generic `custom` provider. For [llama.cpp](../../docs/providers.md#local-servers),
+add `--llama` to select its preset on any of the three routes. It defaults
+to port 8080 unless you set `AI_PORT`. Check named selection on Responses
+with `MODEL=local node ts/examples/provider.ts responses --llama --named`.
+
+Add `--suite` to check streaming, two synthetic port lookups, a follow-up
+using both results and a structured JSON answer. The model may request
+the tools together or one at a time. The check makes four or five requests
+and reports elapsed milliseconds and usage for each. Use `--named` in
+place of `--suite` to require each function by name in a separate turn.
+Servers can support required calls while rejecting named selection.
+The check validates the structured answer. It can't prove that the server
+enforced the schema during generation.
+
+Hosted checks are manual, can incur charges and require `--live`. Set
+the selected provider's key and model in your environment outside the
+repository. Run only the selected command.
+
+| Provider | Key variable | Command |
+| --- | --- | --- |
+| OpenAI | `OPENAI_API_KEY` | `node ts/examples/provider.ts openai --live` |
+| Anthropic | `ANTHROPIC_API_KEY` | `node ts/examples/provider.ts anthropic --live` |
+| Gemini | `GEMINI_API_KEY` | `node ts/examples/provider.ts google --live` |
+| OpenRouter | `OPENROUTER_API_KEY` | `node ts/examples/provider.ts openrouter --live` |
+| OpenCode Go | `OPENCODE_API_KEY` | `node ts/examples/provider.ts opencode-go --live` |
+
+To run the extended checks on a hosted provider, append `--suite` or
+`--named` to its command and keep `--live`. Use a model that supports the
+requested features. The checks stop at the first failed step.
+
+Never add provider keys to CI, test data or shell commands saved in history.
+
+## Evaluate local models
+
+Start a loopback server with a locally installed model. A local gateway can
+still forward requests elsewhere, so verify its upstream settings first.
+Run from the repository root with the pinned tools.
+
+```sh
+MODEL=local ./x evaluate llama.cpp > results.json
+MODEL=other AI_PORT=1234 REPEATS=5 PROTOCOL=chat ./x evaluate custom > other.json
+```
+
+The CLI accepts only `llama.cpp`, which defaults to port 8080, and
+`custom`, which requires a port. It sends no key. Choose `chat`,
+`responses` or `anthropic`.
+
+Each repetition runs the [seven probes](../../docs/evaluate.md) in order
+with a 90-second turn timeout and no retries. Choose 1 to 10 repetitions.
+The default is 3. Allow up to nine model turns per repetition.
+Set `CONTEXT_WORDS` to compare retrieval at different lengths. The default
+is 512 words and the maximum is 16,384.
+
+Standard output is JSON. Progress goes to stderr. Any failed or inconclusive
+check sets a nonzero exit status. Retain the JSON in either case. Compare
+failures separately from errors and record server version, template, model
+revision and quantization alongside the run. The process peak RSS includes
+the runtime and excludes the model server. See [sample results](results.md).
