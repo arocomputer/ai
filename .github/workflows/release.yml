@@ -1,7 +1,8 @@
 name: release
 
-# Ai's two clients release on their own, each with its own version and tag:
-# ts/vX.Y.Z for the npm package and go/vX.Y.Z for the Go module. CHANGELOG.md
+# Ai's three clients release on their own, each with its own version and tag:
+# ts/vX.Y.Z for the npm package, go/vX.Y.Z for the Go module and rust/vX.Y.Z
+# for the crate. CHANGELOG.md
 # heads each section with the whole tag. Running this workflow with a client
 # and a version opens that release's pull request; once it merges and CI passes
 # on dev, the version is tagged, and the tag starts this workflow again.
@@ -17,11 +18,19 @@ name: release
 # workflow checks the tag and the client, publishes a GitHub release with the
 # notes, and fetches the version as aro.computer/ai.
 #
+# A rust/ tag checks the tag and the client with the tag's version, then, after
+# the owner approves, builds the crate, attests it, publishes a GitHub release
+# with the notes and the crate on crates.io by trusted publishing, and installs
+# it from crates.io. The repository keeps the crate at 0.0.0: the tag is the
+# version.
+#
 # Opening and tagging run as thearobot, with BOT_TOKEN from the Automations
 # environment, which only dev can use, because a push made with the job's own
 # token starts no workflow. Only the publish job can publish to npm:
 # it runs in the Release environment, which npm's trusted publisher for
-# @arocomputer/ai names, and receives the tarball the verify job built.
+# @arocomputer/ai names, and receives the tarball the verify job built. Only
+# publish-rust can publish to crates.io, from the same environment, which
+# crates.io's trusted publisher for aroai names.
 on:
   workflow_dispatch:
     inputs:
@@ -29,7 +38,7 @@ on:
         description: Client to release
         required: true
         type: choice
-        options: [ts, go]
+        options: [ts, go, rust]
       version:
         description: Version to release, such as v0.2.0
         required: true
@@ -39,7 +48,7 @@ on:
     types: [completed]
     branches: [dev]
   push:
-    tags: ['ts/v*', 'go/v*']
+    tags: ['ts/v*', 'go/v*', 'rust/v*']
 
 permissions: {}
 
@@ -99,6 +108,10 @@ jobs:
       - uses: arocomputer/actions/release/tag@d58ca416996d2d2ff635fd036b509ea83652474d # release/tag/v2.3.0
         with:
           name: go/{tag}
+          token: ${{ secrets.BOT_TOKEN }}
+      - uses: arocomputer/actions/release/tag@d58ca416996d2d2ff635fd036b509ea83652474d # release/tag/v2.3.0
+        with:
+          name: rust/{tag}
           token: ${{ secrets.BOT_TOKEN }}
 
   verify:
@@ -318,9 +331,128 @@ jobs:
           go build aro.computer/ai/...
           test "$(go list -m -f '{{.Version}}' aro.computer/ai)" = "${TAG#go/}"
 
+  # The Rust release: its tag must be one dev stands behind, and the client must
+  # pass its checks with the tag's version, which the repository never holds.
+  verify-rust:
+    if: github.repository == 'arocomputer/ai' && github.event_name == 'push' && startsWith(github.ref_name, 'rust/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: arocomputer/actions/release/check@24d9b7646549785cf893840673ccffa15b955b55 # release/check/v1.3.0
+        with:
+          tag: ${{ github.ref_name }}
+          token: ${{ github.token }}
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt
+          rustup default stable
+      - name: Set the crate to the tag's version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: sh .github/ci/crate.sh "${TAG#rust/v}"
+      - run: sh .github/ci/rust.sh
+
+  # Comments on the release's pull request with the link to approve it.
+  ready-rust:
+    needs: verify-rust
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      pull-requests: write
+    steps:
+      - uses: arocomputer/actions/release/status@c697b590d6093a7b33126543e979812c25f6cddf # release/status/v1.2.0
+        with:
+          tag: ${{ github.ref_name }}
+          state: ready
+          token: ${{ github.token }}
+
+  # crates.io keeps a version forever, so this waits for the owner's approval.
+  # It builds the crate again from the tag, publishes it by trusted publishing
+  # and attaches the same file to the GitHub release.
+  publish-rust:
+    needs: verify-rust
+    environment:
+      name: Release
+      url: https://github.com/${{ github.repository }}/releases/tag/${{ github.ref_name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: Build the crate at the tag's version
+        id: crate
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          sh .github/ci/crate.sh "${TAG#rust/v}"
+          cd rust
+          cargo package --locked --allow-dirty
+          echo "file=rust/target/package/aroai-${TAG#rust/v}.crate" >> "$GITHUB_OUTPUT"
+          echo "title=Rust ${TAG#rust/}" >> "$GITHUB_OUTPUT"
+      # Proves the crate was built here, from this tag: gh attestation verify FILE -R arocomputer/ai
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ steps.crate.outputs.file }}
+      - id: notes
+        uses: arocomputer/actions/release/notes@ccf6e77d85a53c09f4c5f303b190362952d9af75 # release/notes/v1.2.0
+        with:
+          tag: ${{ github.ref_name }}
+      - uses: arocomputer/actions/release/publish@d7b94135aeb94882e133a0ddfce05d583f95c29a # release/publish/v1.2.0
+        with:
+          tag: ${{ github.ref_name }}
+          title: ${{ steps.crate.outputs.title }}
+          latest: "false"
+          files: ${{ steps.crate.outputs.file }}
+          notes: ${{ steps.notes.outputs.file }}
+          token: ${{ github.token }}
+      - id: auth
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+      - name: Publish to crates.io
+        working-directory: rust
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: cargo publish --locked --allow-dirty
+
+  install-rust:
+    needs: publish-rust
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions: {}
+    steps:
+      - name: Install the release from crates.io as people will
+        env:
+          TAG: ${{ github.ref_name }}
+        working-directory: ${{ runner.temp }}
+        run: |
+          cargo init --name app app && cd app
+          # The index can take a moment to list a new version.
+          for attempt in 1 2 3 4 5 6; do
+            cargo add "aroai@=${TAG#rust/v}" --features chatgpt,openrouter,testing && break
+            [ "$attempt" -lt 6 ] && sleep 20
+          done
+          printf 'use ai::{credentials, models, providers, testing};\nfn main() {\n    let _ = (credentials::verify, models::SOURCE, providers::chatgpt::USAGE_PAGE, testing::script::<&str>);\n    println!("{:?}", ai::user("Ready"));\n}\n' > src/main.rs
+          cargo run --quiet
   # Turns that comment into where to get the release, or what failed.
   done:
-    needs: [verify, publish, install, verify-go, publish-go, install-go]
+    needs: [verify, publish, install, verify-go, publish-go, install-go, verify-rust, publish-rust, install-rust]
     if: always() && github.event_name == 'push'
     continue-on-error: true
     runs-on: ubuntu-24.04
@@ -336,5 +468,7 @@ jobs:
           links: >-
             ${{ startsWith(github.ref_name, 'go/')
               && 'Go https://pkg.go.dev/aro.computer/ai@{tag}'
+              || startsWith(github.ref_name, 'rust/')
+              && 'crates.io https://crates.io/crates/aroai/{version}'
               || 'npm https://www.npmjs.com/package/@arocomputer/ai/v/{version}' }}
           token: ${{ github.token }}
