@@ -7,14 +7,15 @@ branch before squash merging. There is no minimum approval count so a single
 maintainer can merge their own reviewed PR. Direct pushes, force pushes and
 deleting the default branch are blocked. No actor has a configured bypass.
 Aro's [tag policy](https://github.com/arocomputer/.github/blob/main/rulesets/tags.json) prevents updating or deleting release tags: `ts/v*`, `go/v*` and the earlier `v0.1.0`.
+It doesn't cover `rust/v*` yet. Add that pattern there before the first Rust release.
 It permits creation, so verify the target commit first.
 
 [CI](workflows/ci.yml) runs on every PR and push to dev. The required
-`ci` job depends on `unit` on Linux and macOS, the Go client (`go`) on
-Linux, macOS and Windows, the Rust example
+`ci` job depends on `unit` on Linux and macOS, the Go client (`go`) and the Rust
+client (`rust`) on Linux, macOS and Windows, the Rust caller of the Node bridge
 (`e2e`), workflow and shell `lint`, and `audit`: a full-history secret scan and
-known-vulnerability checks of the npm dependencies (`bun audit`) and the Go
-client (`govulncheck`). It fails if a dependency fails, skips or is
+known-vulnerability checks of the npm dependencies (`bun audit`), the Go
+client (`govulncheck`) and the Rust client (`cargo audit`). It fails if a dependency fails, skips or is
 cancelled. Keep it free of path filters. GitHub binds the check to the GitHub
 Actions app. That binding alone cannot identify a particular workflow file.
 Review workflow changes carefully.
@@ -42,7 +43,8 @@ for private reports.
 
 [Dependabot](dependabot.yml) checks weekly for updates. It groups Aro’s
 shared actions together so all pins move to the same release in one PR.
-Other workflows and Bun development dependencies have separate groups.
+Other workflows, Bun development dependencies and the Rust client's crates have
+separate groups.
 [Describe updates](workflows/updates.yml) lists each version change.
 
 ## Publishing guides
@@ -57,8 +59,8 @@ For a missed update, run **sync** in [the site repository](https://github.com/ar
 
 A release is one workflow, [Release](workflows/release.yml), like every Aro
 repository's (see [arocomputer/actions](https://github.com/arocomputer/actions/tree/main/release)).
-The two clients release on their own. Each has its own version, its own tag
-(`ts/vX.Y.Z` or `go/vX.Y.Z`) and its own sections in
+The three clients release on their own. Each has its own version, its own tag
+(`ts/vX.Y.Z`, `go/vX.Y.Z` or `rust/vX.Y.Z`) and its own sections in
 [CHANGELOG.md](../CHANGELOG.md), headed by the whole tag.
 
 1. Ask the owner which client and version to release. On GitHub, open Actions,
@@ -86,6 +88,16 @@ The two clients release on their own. Each has its own version, its own tag
    builds its packages, which puts it in Go's module proxy. Nothing waits for
    approval: a Go release is its tag, and anyone can fetch it once it exists.
    Merging the pull request is the only gate.
+5. **For a `rust/` tag**, **verify-rust** checks the tag, sets the crate to the
+   tag's version with [crate.sh](ci/crate.sh) and runs the Rust client's checks.
+   The repository keeps the crate at `0.0.0`, so the release pull request
+   changes only the changelog. **publish-rust** runs in the `Release`
+   environment, which waits for the owner's approval. It builds the crate
+   again, attests it, publishes the GitHub release with it and the changelog
+   notes, then publishes to crates.io by trusted publishing. No crates.io token
+   is stored. **install-rust** then installs the version from crates.io and
+   builds an application with every feature. crates.io keeps a version
+   forever: it can be yanked, never replaced.
 
 Go's `v0.1.0` can't be used. Go's module proxy and checksum database cached
 it from a `go/v0.1.0` tag that was pushed by mistake and deleted, so that
@@ -109,3 +121,8 @@ Only the publish job can reach npm. Its trust is set in two places, both by
 the owner: npm's trusted publisher for `@arocomputer/ai` names
 `arocomputer/ai`, `release.yml` and the `Release` environment, and that GitHub
 environment requires the owner's review and allows only `ts/v*` tags.
+
+Before the first Rust release the owner sets the same up for the crate:
+crates.io's trusted publisher for `aroai` names `arocomputer/ai`,
+`release.yml` and the `Release` environment, and that environment also allows
+`rust/v*` tags. Until both are done, **publish-rust** can't publish.
