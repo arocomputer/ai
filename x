@@ -12,7 +12,7 @@ Usage: ./x <command>
   build              build the TypeScript package into ts/dist
   test [file ...]    offline tests under Node and Bun, or one file under both
   verify             packed files, declarations, examples, guides and loopback HTTP
-  bench              short-turn latency and throughput against loopback fetch
+  bench [client]     one decoded turn per protocol in ts, go or rust; ts by default
   stress             retained memory and handles over 10,000 turns on Node
   go                 Go formatting, vet, race tests, consumer and guide samples
   rust               Rust formatting, lints, tests, docs, consumer and guide samples
@@ -44,7 +44,20 @@ case "$command" in
         fi
         ;;
     verify) cd ts && bun run build && cd .. && sh .github/ci/ts.sh "$@" ;;
-    bench) cd ts && bun run build && cd .. && node bench/ts/stream.mts && bun bench/ts/stream.mts ;;
+    bench)
+        case "${1:-ts}" in
+            ts)
+                (cd ts && bun run build)
+                for runtime in node bun; do
+                    "$runtime" bench/ts/decode.mts
+                    "$runtime" bench/ts/stream.mts
+                done
+                ;;
+            go) cd bench/go && go test -run '^$' -bench Decode ;;
+            rust) cd bench/rust && cargo run --quiet --release --locked ;;
+            *) usage >&2; exit 2 ;;
+        esac
+        ;;
     stress) cd ts && bun run stress "$@" ;;
     go) sh .github/ci/go.sh ;;
     rust) sh .github/ci/rust.sh ;;

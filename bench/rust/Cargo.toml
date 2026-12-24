@@ -1,0 +1,18 @@
+# The Rust benchmark, built against the client in ../../rust.
+[package]
+name = "bench"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "decode"
+path = "decode.rs"
+
+[dependencies]
+aroai = { path = "../../rust", default-features = false }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt"] }
+
+[profile.release]
+debug = false

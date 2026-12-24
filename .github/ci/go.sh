@@ -38,3 +38,9 @@ fi
 go build ./guides/...
 go test ./guides/...
 echo "Verified the Go samples"
+
+# The benchmark is a module of its own. Run each case once, so it keeps working.
+cd "$module/../bench/go"
+go vet ./...
+go test -run '^$' -bench Decode -benchtime 1x > /dev/null
+echo "Verified the Go benchmark"

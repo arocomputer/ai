@@ -30,6 +30,7 @@ cp ../consumers/rust/main.rs "$work/consumer/src/"
 # The client's lock file pins what the consumer resolves.
 cp Cargo.lock "$work/consumer/"
 samples=$(pwd)/../.github/ci/samples.sh
+bench=$(pwd)/../bench/rust
 cd "$work/consumer"
 cat > Cargo.toml <<'TOML'
 [package]
@@ -58,3 +59,8 @@ cargo fmt --check
 cargo clippy --offline --quiet --all-targets -- -D warnings
 cargo test --offline --quiet --tests
 echo "Verified the Rust samples"
+
+# The benchmark is a crate of its own. Lint it, so it keeps building.
+cargo fmt --check --manifest-path "$bench/Cargo.toml"
+cargo clippy --locked --quiet --manifest-path "$bench/Cargo.toml" -- -D warnings
+echo "Verified the Rust benchmark"
