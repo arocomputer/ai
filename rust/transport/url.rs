@@ -24,7 +24,15 @@ pub(crate) fn parts(raw: &str) -> Option<Parts<'_>> {
         .rsplit_once('@')
         .map_or(authority, |(_, host)| host);
     let hostname = match host.strip_prefix('[') {
-        Some(_) => &host[..host.find(']')? + 1],
+        // Only a port may follow the address, or the host would be another one.
+        Some(_) => {
+            let (address, port) = host.split_at(host.find(']')? + 1);
+            let port = port.strip_prefix(':').unwrap_or(port);
+            if !port.bytes().all(|b| b.is_ascii_digit()) {
+                return None;
+            }
+            address
+        }
         None => match host.rsplit_once(':') {
             Some((name, port)) if port.bytes().all(|b| b.is_ascii_digit()) => name,
             Some(_) => return None,
@@ -131,6 +139,9 @@ mod tests {
             "http://[::1]:8080/v1",
         ] {
             assert!(trusted_url(root, "/x", false).is_ok(), "{root}");
+        }
+        for root in ["http://[::1]junk.example/v1", "http://[::1]:80evil/v1"] {
+            assert!(trusted_url(root, "/x", false).is_err(), "{root}");
         }
         // A proxy bypass would not recognize this spelling as loopback.
         assert!(trusted_url("http://LOCALHOST:8080/v1", "/x", false).is_err());

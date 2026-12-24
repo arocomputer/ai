@@ -1,11 +1,11 @@
 use std::time::Duration;
 
-use tokio::time::{Instant, timeout_at};
+use tokio::time::{timeout, timeout_at};
 
 use crate::error::{Error, ProviderError, timed_out};
 use crate::transport::http::{self, Method, Network, Transport};
 use crate::transport::js;
-use crate::transport::send::{Reader, credential, unreachable};
+use crate::transport::send::{Reader, after, credential, unreachable};
 use crate::transport::url::trusted_url;
 use crate::turn::{Endpoint, Key};
 
@@ -53,7 +53,7 @@ impl Endpoint {
                 } else {
                     Method::Get
                 };
-                let deadline = self.timeout.first_byte.map(|limit| Instant::now() + limit);
+                let deadline = self.timeout.first_byte.and_then(after);
                 let sending = transport.send(http::Request {
                     method,
                     url: target.url.clone(),
@@ -107,8 +107,6 @@ impl Endpoint {
                 };
             }
         };
-        timeout_at(Instant::now() + total, run)
-            .await
-            .unwrap_or(Err(Error::Deadline))
+        timeout(total, run).await.unwrap_or(Err(Error::Deadline))
     }
 }

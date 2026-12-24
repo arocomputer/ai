@@ -37,6 +37,11 @@ impl Frame {
     }
 }
 
+/// When a limit that starts now runs out. A limit too long to count sets no deadline.
+pub(crate) fn after(limit: Duration) -> Option<Instant> {
+    Instant::now().checked_add(limit)
+}
+
 /// A response body with its byte limits and its first-byte and idle deadlines.
 pub(crate) struct Reader {
     body: Body,
@@ -98,7 +103,7 @@ impl Reader {
                 continue;
             }
             self.phase = "idle";
-            self.deadline = self.idle.map(|idle| Instant::now() + idle);
+            self.deadline = self.idle.and_then(after);
             self.received += bytes.len();
             self.total += bytes.len() as u64;
             if self.total > self.limits.response as u64 {
@@ -367,10 +372,7 @@ pub(crate) async fn send(
             if !turn.session.is_empty() {
                 headers.push(("x-opencode-session".into(), turn.session.clone()));
             }
-            let deadline = endpoint
-                .timeout
-                .first_byte
-                .map(|limit| Instant::now() + limit);
+            let deadline = endpoint.timeout.first_byte.and_then(after);
             exchange.stats.requests += 1;
             exchange.stats.sent += payload.len() as u64;
             let sending = transport.send(http::Request {
@@ -436,8 +438,12 @@ pub(crate) async fn send(
             return Ok(reply);
         }
     };
-    match endpoint.timeout.total {
-        Some(limit) => timeout_at(start + limit, run)
+    match endpoint
+        .timeout
+        .total
+        .and_then(|limit| start.checked_add(limit))
+    {
+        Some(deadline) => timeout_at(deadline, run)
             .await
             .unwrap_or(Err(Error::Deadline)),
         None => run.await,
@@ -476,6 +482,10 @@ fn http_date(value: &str) -> Option<i64> {
             .flatten()
     };
     let day = number(day)?;
+    // HTTP writes a year in four digits, or two in its oldest format. Longer ones would overflow.
+    if !matches!(year.len(), 2 | 4) {
+        return None;
+    }
     let mut year_number = number(year)?;
     if year.len() == 2 {
         year_number += if year_number >= 69 { 1900 } else { 2000 };
@@ -570,6 +580,7 @@ mod tests {
         }
         assert_eq!(http_date("Sun, 06 Nov 1994 08:49:37 PST"), None);
         assert_eq!(http_date("1e3"), None);
+        assert_eq!(http_date("Sun, 06 Nov 99999999999999 08:49:37 GMT"), None);
     }
 
     #[test]

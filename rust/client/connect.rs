@@ -145,7 +145,7 @@ pub fn connect(id: &str, options: Options) -> Result<Client, Error> {
         runner = retry(
             runner,
             RetryPolicy {
-                attempts: options.retries + 1,
+                attempts: options.retries.saturating_add(1),
                 ..RetryPolicy::default()
             },
         );

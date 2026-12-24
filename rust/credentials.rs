@@ -165,7 +165,8 @@ fn validate(provider: &str, body: &[u8]) -> Result<(), VerifyError> {
     Ok(())
 }
 
-/// Whether `text` has the shape of an RFC 3339 time, such as 2027-02-01T00:00:00Z.
+/// Whether `text` is an RFC 3339 time, such as 2027-02-01T00:00:00Z. It checks
+/// each field's range but not the length of the month.
 pub(crate) fn timestamp(text: &str) -> bool {
     let bytes = text.as_bytes();
     let shaped = |part: &[u8], shape: &str| {
@@ -181,6 +182,15 @@ pub(crate) fn timestamp(text: &str) -> bool {
     if bytes.len() < 20 || !shaped(&bytes[..19], "0000-00-00T00:00:00") {
         return false;
     }
+    let field = |at: usize| (bytes[at] - b'0') * 10 + bytes[at + 1] - b'0';
+    let clock = |at: usize| field(at) <= 23 && field(at + 3) <= 59;
+    if !(1..=12).contains(&field(5))
+        || !(1..=31).contains(&field(8))
+        || !clock(11)
+        || field(17) > 59
+    {
+        return false;
+    }
     let mut rest = &bytes[19..];
     if let [b'.', fraction @ ..] = rest {
         let digits = fraction
@@ -192,7 +202,10 @@ pub(crate) fn timestamp(text: &str) -> bool {
         }
         rest = &fraction[digits..];
     }
-    rest == b"Z" || (shaped(rest, "+00:00") || shaped(rest, "-00:00"))
+    rest == b"Z"
+        || ((shaped(rest, "+00:00") || shaped(rest, "-00:00"))
+            && (rest[1] - b'0') * 10 + rest[2] - b'0' <= 23
+            && (rest[4] - b'0') * 10 + rest[5] - b'0' <= 59)
 }
 
 fn usage(payload: &Value) -> Result<(), VerifyError> {
@@ -386,6 +399,11 @@ mod tests {
             ("soon", false),
             ("2027-02-01T00:00:00", false),
             ("2027-02-01T00:00:00.Z", false),
+            ("2027-13-01T00:00:00Z", false),
+            ("2027-02-00T00:00:00Z", false),
+            ("2027-02-01T24:00:00Z", false),
+            ("2027-02-01T00:00:60Z", false),
+            ("2027-02-01T00:00:00+24:00", false),
         ] {
             assert_eq!(timestamp(text), valid, "{text}");
         }
