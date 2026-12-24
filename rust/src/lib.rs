@@ -27,11 +27,13 @@
 mod anthropic;
 mod chat;
 mod connect;
+pub mod credentials;
 mod endpoints;
 mod error;
 mod fetch;
 pub mod http;
 mod js;
+pub mod models;
 mod probe;
 mod responses;
 mod result;
