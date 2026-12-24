@@ -34,19 +34,19 @@
     },
     "rust: client": {
       "description": "Rust: connect, streaming, retries, typed tools and probes",
-      "paths": ["rust/src/client/**", "rust/src/lib.rs", "rust/src/turn.rs", "rust/src/error.rs", "rust/src/schema.rs", "rust/src/testing.rs", "rust/Cargo.toml"]
+      "paths": ["rust/client/**", "rust/lib.rs", "rust/turn.rs", "rust/error.rs", "rust/schema.rs", "rust/script.rs", "rust/Cargo.toml"]
     },
     "rust: protocols": {
       "description": "Rust: the three protocols and their transport",
-      "paths": ["rust/src/protocols/**", "rust/src/transport/**"]
+      "paths": ["rust/protocols/**", "rust/transport/**"]
     },
     "rust: models": {
       "description": "Rust: catalog, cost, budgets and discovery",
-      "paths": ["rust/src/models/**"]
+      "paths": ["rust/models/**"]
     },
     "rust: accounts": {
       "description": "Rust: provider endpoints, account sign-in and key checks",
-      "paths": ["rust/src/providers/**", "rust/src/credentials.rs"]
+      "paths": ["rust/providers/**", "rust/credentials.rs"]
     },
     "fixtures": {
       "description": "The portable fixtures every client runs",

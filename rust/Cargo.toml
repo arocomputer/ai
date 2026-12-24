@@ -11,10 +11,11 @@ documentation = "https://docs.rs/aroai/latest/ai/"
 readme = "README.md"
 keywords = ["llm", "openai", "anthropic", "tool-calling", "structured-output"]
 categories = ["api-bindings", "asynchronous", "web-programming::http-client"]
-include = ["src/**", "README.md", "LICENSE", "NOTICE"]
+include = ["/*.rs", "/client/**", "/models/**", "/protocols/**", "/providers/**", "/transport/**", "README.md", "LICENSE", "NOTICE"]
 
 [lib]
 name = "ai"
+path = "lib.rs"
 
 [features]
 default = ["schema"]
