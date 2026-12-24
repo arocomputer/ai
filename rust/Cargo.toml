@@ -1,0 +1,45 @@
+[package]
+name = "aroai"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.85"
+description = "The building blocks for AI. Stream text, handle tool calls and parse structured answers in Rust."
+license = "Apache-2.0"
+repository = "https://github.com/arocomputer/ai"
+homepage = "https://github.com/arocomputer/ai/tree/dev/rust#readme"
+documentation = "https://docs.rs/aroai/latest/ai/"
+readme = "README.md"
+keywords = ["llm", "openai", "anthropic", "tool-calling", "structured-output"]
+categories = ["api-bindings", "asynchronous", "web-programming::http-client"]
+include = ["src/**", "README.md", "LICENSE", "NOTICE"]
+
+[lib]
+name = "ai"
+
+[features]
+default = ["schema"]
+# Derive the JSON Schema of a tool or an answer from its Rust type.
+schema = ["dep:schemars"]
+# Scripted replies for an application's own tests.
+testing = []
+
+[dependencies]
+futures-core = { version = "0.3", default-features = false, features = ["std"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2", "system-proxy"] }
+schemars = { version = "1", optional = true }
+serde = { version = "1", features = ["derive"] }
+# preserve_order keeps a schema's keys as written when it is quoted in a prompt.
+serde_json = { version = "1", features = ["preserve_order", "raw_value"] }
+tokio = { version = "1", features = ["time"] }
+
+[dev-dependencies]
+futures-core = "0.3"
+schemars = "1"
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+
+[[test]]
+name = "testing"
+required-features = ["testing"]
+
+[package.metadata.docs.rs]
+all-features = true
