@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	"aro.computer/ai/internal/js"
@@ -23,7 +24,7 @@ type events struct {
 	body  io.Reader
 	limit int
 
-	buf    [32 << 10]byte
+	buf    *[32 << 10]byte
 	pos, n int
 	line   []byte
 	valid  int // bytes of line already checked as whole UTF-8 sequences
@@ -34,6 +35,10 @@ type events struct {
 	begun  bool
 	done   bool
 }
+
+// buffers lends each response its read buffer, which would otherwise be most
+// of what a short turn allocates.
+var buffers = sync.Pool{New: func() any { return new([32 << 10]byte) }}
 
 var malformedUTF8 = &Error{Message: "invalid UTF-8 in event", Status: 200}
 
@@ -54,11 +59,14 @@ func wellFormed(b []byte) (int, bool) {
 
 // next returns the following frame, or false at a clean end of stream.
 func (e *events) next() (frame, bool, error) {
+	if err := cause(e.ctx); err != nil {
+		return frame{}, false, err
+	}
 	for !e.done {
-		if err := cause(e.ctx); err != nil {
-			return frame{}, false, err
-		}
 		if e.pos == e.n {
+			if err := cause(e.ctx); err != nil {
+				return frame{}, false, err
+			}
 			checked, ok := wellFormed(e.line[e.valid:])
 			if e.valid += checked; !ok {
 				return frame{}, false, malformedUTF8
