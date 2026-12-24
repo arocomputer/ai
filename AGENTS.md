@@ -35,19 +35,20 @@ Each client has the same parts. Find one by its row.
 
 | Part | TypeScript | Go | Rust |
 | --- | --- | --- | --- |
-| Public exports, shared types and errors | `ts/index.ts`, `ts/turn.ts` | `go/turn.go`, `go/errors.go` | `rust/src/lib.rs`, `turn.rs`, `error.rs` |
-| Client setup, streaming, retries, typed tools and probes | `ts/client/` | `go/connect.go`, `stream.go`, `retry.go`, `tools.go`, `parse.go`, `probe.go` | `rust/src/client/` |
-| Protocol encoders, decoders and turn validation | `ts/protocols/` | `go/responses.go`, `chat.go`, `anthropic.go`, `result.go` | `rust/src/protocols/` |
-| HTTP, SSE, JSON, deadlines and byte limits | `ts/transport/` | `go/send.go`, `sse.go`, `fetch.go`, `url.go`, `go/internal/js/` | `rust/src/transport/` |
-| Trusted endpoints and account sign-in | `ts/providers/` | `go/endpoints.go`, `go/chatgpt/`, `go/openrouter/`, `go/opencode/` | `rust/src/providers/` |
-| Catalog, cost, budgets and discovery | `ts/models/` | `go/models/` | `rust/src/models/` |
-| Key checks | None yet | `go/credentials/` | `rust/src/credentials.rs` |
-| Schemas from a validator or a type | `ts/schema.ts` | `go/tools.go` | `rust/src/schema.rs` |
-| The scripted test model | `ts/script.ts` | `go/test/` | `rust/src/test.rs` |
+| Public exports, shared types and errors | `ts/index.ts`, `ts/turn.ts` | `go/turn.go`, `go/errors.go` | `rust/lib.rs`, `turn.rs`, `error.rs` |
+| Client setup, streaming, retries, typed tools and probes | `ts/client/` | `go/connect.go`, `stream.go`, `retry.go`, `tools.go`, `parse.go`, `probe.go` | `rust/client/` |
+| Protocol encoders, decoders and turn validation | `ts/protocols/` | `go/responses.go`, `chat.go`, `anthropic.go`, `result.go` | `rust/protocols/` |
+| HTTP, SSE, JSON, deadlines and byte limits | `ts/transport/` | `go/send.go`, `sse.go`, `fetch.go`, `url.go`, `go/internal/js/` | `rust/transport/` |
+| Trusted endpoints and account sign-in | `ts/providers/` | `go/endpoints.go`, `go/chatgpt/`, `go/openrouter/`, `go/opencode/` | `rust/providers/` |
+| Catalog, cost, budgets and discovery | `ts/models/` | `go/models/` | `rust/models/` |
+| Key checks | None yet | `go/credentials/` | `rust/credentials.rs` |
+| Schemas from a validator or a type | `ts/schema.ts` | `go/tools.go` | `rust/schema.rs` |
+| The scripted test model | `ts/script.ts` | `go/test/` | `rust/test.rs` |
 | Tests | `test/` | `go/*_test.go` | `rust/tests/`, and beside the code |
 
-Rust's folders match TypeScript's. Go's main package stays in one folder: a Go
-package is one directory, and splitting it would change what people import.
+Rust's folders match TypeScript's, and its source sits in `rust/` itself, with
+no `src/`. Go's main package stays in one folder: a Go package is one
+directory, and splitting it would change what people import.
 
 What an application imports beyond the main package:
 
