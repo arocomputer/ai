@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde_json::json;
 
-use super::web::{challenge, first, parse_query, query, random};
+use super::oauth::{challenge, first, parse_query, query, random};
 use crate::error::{Error, ProviderError};
 use crate::transport::http::Transport;
 use crate::transport::js;

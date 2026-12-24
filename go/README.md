@@ -2,7 +2,7 @@
 
 Stream a reply, check a model's tool calls or decode its answer into a struct.
 Ai's Go client needs only the standard library, and it behaves like the
-[TypeScript client](../README.md).
+[TypeScript](../ts/README.md) and [Rust](../rust/README.md) clients.
 
 > [!IMPORTANT]
 > **Ai is pre-1.0 and its API is still changing.** Any release can include
@@ -58,7 +58,7 @@ loop cancels the request.
 
 ## Guides
 
-[The docs](../docs/README.md) show every example in Go and TypeScript.
+[The docs](../docs/README.md) show every example in Go, TypeScript and Rust.
 
 | To do this | Use | Read |
 | --- | --- | --- |

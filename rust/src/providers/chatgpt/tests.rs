@@ -5,7 +5,7 @@ use aws_lc_rs::rsa::{KeyPair, KeySize};
 use aws_lc_rs::signature::{KeyPair as _, RSA_PKCS1_SHA256};
 use serde_json::json;
 
-use super::super::web::base64url;
+use super::super::oauth::base64url;
 use super::*;
 use crate::error::BoxError;
 use crate::transport::http::Response;

@@ -1,5 +1,5 @@
-// Package gokey rejects unusable OpenCode Go credentials.
-package gokey
+// Package opencodekey rejects unusable OpenCode Go credentials.
+package opencodekey
 
 import (
 	"context"

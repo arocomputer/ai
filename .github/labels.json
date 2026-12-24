@@ -30,7 +30,7 @@
     },
     "go: accounts": {
       "description": "Go: provider endpoints, account sign-in and key checks",
-      "paths": ["go/endpoints.go", "go/internal/gokey/**", "go/opencode/**", "go/openrouter/**", "go/chatgpt/**", "go/credentials/**"]
+      "paths": ["go/endpoints.go", "go/internal/opencodekey/**", "go/opencode/**", "go/openrouter/**", "go/chatgpt/**", "go/credentials/**"]
     },
     "rust: client": {
       "description": "Rust: connect, streaming, retries, typed tools and probes",

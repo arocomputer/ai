@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { inspect } from "node:util"
-import { connect, ProviderError, type Stats, type RetryEvent } from "../ts/index.ts"
+import { connect, decode, ProviderError, tool, type Stats, type RetryEvent } from "../ts/index.ts"
 import { read, stream } from "./stream.ts"
 
 const settings = { key: "fixture" }
@@ -302,4 +302,27 @@ test("a stream closed with an error cancels the request and passes the error on"
     await assert.rejects(close === "throw" ? stream.throw(error) : stream.return(Promise.reject(error)), error)
     await assert.rejects(stream.reply, { name: "AbortError" })
   }
+})
+
+test("typed tools reject ambiguous arguments, unknown tools and invalid values before returning a batch", () => {
+  const lookup = tool({
+    name: "lookup",
+    description: "Look up the port",
+    schema: { type: "object" },
+    parse(v) {
+      if (!v || typeof v !== "object" || !("port" in v) || typeof v.port !== "number")
+        throw new Error("Expected port")
+      return v.port
+    },
+  })
+  const other = tool({ name: "stop", description: "Stop", schema: {}, parse: () => true })
+  const call = { id: "one", name: "lookup", arguments: '{"port":4173}' }
+  const [parsed] = decode([call], [lookup, other])
+  if (parsed.name !== "lookup") assert.fail("wrong tool")
+  const port: number = parsed.args
+  assert.equal(port, 4173)
+  for (const args of ['{"port":3,"nested":{"a":1,"\\u0061":2}}', '{"port":"text"}', "[]"])
+    assert.throws(() => decode([call, { ...call, id: "two", arguments: args }], [lookup]))
+  assert.throws(() => decode([call, call], [lookup]))
+  assert.throws(() => decode([call], [other]))
 })

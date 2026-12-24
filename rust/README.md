@@ -2,7 +2,7 @@
 
 Stream a reply, check a model's tool calls or decode its answer into a struct.
 Ai's Rust client runs on Tokio, and it behaves like the
-[TypeScript](../README.md) and [Go](../go/README.md) clients.
+[TypeScript](../ts/README.md) and [Go](../go/README.md) clients.
 
 > [!IMPORTANT]
 > **Ai is pre-1.0 and its API is still changing.** Any release can include

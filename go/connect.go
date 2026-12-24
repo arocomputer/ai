@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"strings"
 
-	"aro.computer/ai/internal/gokey"
 	"aro.computer/ai/internal/js"
+	"aro.computer/ai/internal/opencodekey"
 )
 
 // Options says how to reach a provider. Only the custom, llama.cpp, openai and
@@ -76,8 +76,8 @@ func Connect(id string, options Options) (*Client, error) {
 			return nil, errors.New("ai: OpenCode Go requires your application's name in App")
 		}
 		if options.KeyFunc != nil {
-			options.KeyFunc = gokey.Func(options.KeyFunc)
-		} else if err := gokey.Check(options.Key); err != nil {
+			options.KeyFunc = opencodekey.Func(options.KeyFunc)
+		} else if err := opencodekey.Check(options.Key); err != nil {
 			return nil, err
 		}
 	}
