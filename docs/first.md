@@ -5,8 +5,8 @@ no key. The second asks a real model.
 
 ## Run it offline
 
-A scripted model plays back the reply you give it. Save this as `offline.mts` or
-`main.go`.
+A scripted model plays back the reply you give it. Save this as `offline.mts`,
+`main.go` or `src/main.rs`.
 
 ```ts
 import { connect, user } from "@arocomputer/ai"
@@ -45,14 +45,33 @@ func main() {
 }
 ```
 
-Run `bun offline.mts`, `node offline.mts` or `go run .`. You should see
+```rs
+use ai::testing::script;
+use ai::{Options, Turn, connect, user};
+
+#[tokio::main]
+async fn main() -> Result<(), ai::Error> {
+    let model = script(["Hello from a scripted model."]);
+    let options = Options {
+        key: "test".into(),
+        transport: model.transport(),
+        ..Default::default()
+    };
+    let client = connect("openai/test", options)?;
+    let reply = client.generate(Turn::new([user("Say hello.")])).await?;
+    println!("{}", reply.text);
+    Ok(())
+}
+```
+
+Run `bun offline.mts`, `node offline.mts`, `go run .` or `cargo run`. You should see
 `Hello from a scripted model.` Only the network is replaced, so this is the same
 code path a live request takes. You can [test your whole app](testing.md) this way.
 
 ## Stream a live reply
 
 Set `OPENAI_API_KEY` to your API key and `MODEL` to an OpenAI model ID your
-account can use. Save this as `preview.mts` or `main.go`. Running it can incur
+account can use. Save this as `preview.mts`, `main.go` or `src/main.rs`. Running it can incur
 charges.
 
 ```ts
@@ -119,7 +138,49 @@ func main() {
 }
 ```
 
-Run `bun preview.mts`, `node preview.mts` or `go run .`. Expect something like
+```rs
+use std::io::Write;
+use std::time::Duration;
+
+use ai::{Options, Outcome, StreamEvent, Timeout, Turn, connect, user};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let model = std::env::var("MODEL")?;
+    let options = Options {
+        key: std::env::var("OPENAI_API_KEY")?.into(),
+        timeout: Timeout::total(Duration::from_secs(30)),
+        ..Default::default()
+    };
+    let client = connect(&format!("openai/{model}"), options)?;
+
+    let turn = Turn {
+        instructions: "Explain the log in one sentence. Include the URL.".into(),
+        ..Turn::new([user("Port 4173 in use. Listening at http://localhost:4174")])
+    };
+    let mut stream = client.stream(turn);
+    while let Some(event) = stream.next().await {
+        match event? {
+            StreamEvent::Text(text) => {
+                print!("{text}");
+                std::io::stdout().flush()?;
+            }
+            StreamEvent::Reply(reply) => {
+                println!();
+                if reply.outcome != Outcome::Text {
+                    return Err(reply.outcome.as_str().into());
+                }
+                if let Some(usage) = reply.usage {
+                    println!("{usage:?}");
+                }
+            }
+        }
+    }
+    Ok(())
+}
+```
+
+Run `bun preview.mts`, `node preview.mts`, `go run .` or `cargo run`. Expect something like
 "Port 4173 was busy, so your preview is running at `http://localhost:4174`."
 The wording and token counts depend on your model. To use Claude instead,
 [change the connection](providers.md#openai-and-anthropic).
@@ -127,7 +188,7 @@ The wording and token counts depend on your model. To use Claude instead,
 ## Read the result
 
 The loop gives you each new piece of text. The completed reply comes last, from
-`stream.reply` in TypeScript and the final event in Go. Its `text` is the whole
+`stream.reply` in TypeScript and the final event in Go and Rust. Its `text` is the whole
 answer, so printing both would show it twice.
 
 A stream can fail after the first words arrive. Use the pieces for display, and

@@ -12,17 +12,18 @@
   <a href="examples/README.md">Examples</a> ·
   <a href="https://www.npmjs.com/package/@arocomputer/ai">npm</a> ·
   <a href="go/README.md">Go</a> ·
+  <a href="rust/README.md">Rust</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-Ai is a toolkit for building AI-powered software, in TypeScript and Go.
+Ai is a toolkit for building AI-powered software, in TypeScript, Go and Rust.
 Stream a reply, let a model request data from your app through tools, or turn
 an answer into a value your code can use.
 
 Use the same interface with OpenAI, Anthropic and compatible local servers.
 Your app keeps the conversation and decides which tools can run.
 
-**Bun, Node.js 24+ and Go 1.27+** · **Zero runtime dependencies** · **Apache 2.0**
+**Bun, Node.js 24+, Go 1.27+ and Rust 1.85+** · **Zero runtime dependencies in TypeScript and Go** · **Apache 2.0**
 
 > [!IMPORTANT]
 > **Ai is pre-1.0 and its API is still changing.** Any release can include
@@ -39,18 +40,23 @@ bun add --exact @arocomputer/ai
 go get aro.computer/ai
 ```
 
-For npm, run `npm install --save-exact @arocomputer/ai`. To try Ai without a key,
+```sh
+cargo add aroai
+```
+
+For npm, run `npm install --save-exact @arocomputer/ai`. The Rust crate is `aroai`
+and its library is `ai`. To try Ai without a key,
 [run it offline](docs/first.md#run-it-offline). [The docs](docs/README.md) show
-every example in both languages.
+every example in all three languages.
 
 ## Stream a reply
 
 A preview server started on a different port. Give the model the log and
 stream a short explanation to the developer.
 
-Save this as `preview.mts`, or `main.go` in Go, and set `MODEL` and
-`OPENAI_API_KEY` in your environment. Run `bun preview.mts`, `node preview.mts` or
-`go run .` to make one billable request.
+Save this as `preview.mts`, `main.go` in Go or `src/main.rs` in Rust, and set
+`MODEL` and `OPENAI_API_KEY` in your environment. Run `bun preview.mts`,
+`node preview.mts`, `go run .` or `cargo run` to make one billable request.
 
 ```ts
 import { connect, user } from "@arocomputer/ai"
@@ -116,6 +122,53 @@ func main() {
 
 </details>
 
+<details>
+<summary>In Rust</summary>
+
+```rs
+use std::io::Write;
+use std::time::Duration;
+
+use ai::{Options, Outcome, StreamEvent, Timeout, Turn, connect, user};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let model = std::env::var("MODEL")?;
+    let options = Options {
+        key: std::env::var("OPENAI_API_KEY")?.into(),
+        timeout: Timeout::total(Duration::from_secs(30)),
+        ..Default::default()
+    };
+    let client = connect(&format!("openai/{model}"), options)?;
+
+    let turn = Turn {
+        instructions: "Explain the log in one sentence. Include the URL.".into(),
+        ..Turn::new([user("Port 4173 in use. Listening at http://localhost:4174")])
+    };
+    let mut stream = client.stream(turn);
+    while let Some(event) = stream.next().await {
+        match event? {
+            StreamEvent::Text(text) => {
+                print!("{text}");
+                std::io::stdout().flush()?;
+            }
+            StreamEvent::Reply(reply) => {
+                println!();
+                if reply.outcome != Outcome::Text {
+                    return Err(reply.outcome.as_str().into());
+                }
+                if let Some(usage) = reply.usage {
+                    println!("{usage:?}");
+                }
+            }
+        }
+    }
+    Ok(())
+}
+```
+
+</details>
+
 Here's one possible reply.
 
 > Port 4173 was busy, so your preview is running at `http://localhost:4174`.
@@ -124,7 +177,7 @@ Here's one possible reply.
 
 Your app needs the port itself, not a sentence about it. Pass `parse` a schema. Ai
 sends it to the model, checks the answer and gives it a type. In TypeScript, run
-`bun add zod` first.
+`bun add zod` first. In Rust, run `cargo add serde schemars --features serde/derive`.
 
 ```ts
 import { connect, user } from "@arocomputer/ai"
@@ -180,6 +233,40 @@ func main() {
 
 </details>
 
+<details>
+<summary>In Rust</summary>
+
+```rs
+use std::time::Duration;
+
+use ai::{Json, Options, Timeout, Turn, connect, user};
+use schemars::JsonSchema;
+use serde::Deserialize;
+
+#[derive(Deserialize, JsonSchema)]
+struct Preview {
+    port: u16,
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let model = std::env::var("MODEL")?;
+    let options = Options {
+        key: std::env::var("OPENAI_API_KEY")?.into(),
+        timeout: Timeout::total(Duration::from_secs(30)),
+        ..Default::default()
+    };
+    let client = connect(&format!("openai/{model}"), options)?;
+
+    let turn = Turn::new([user("Port 4173 in use. Listening at http://localhost:4174")]);
+    let (preview, _) = client.parse(turn, Json::<Preview>::derive()).await?;
+    println!("{}", preview.port);
+    Ok(())
+}
+```
+
+</details>
+
 Expect `4174`, as a number. In TypeScript,
 [ArkType and Valibot](docs/structured.md#choose-a-validator) work too, and Ai
 depends on none of them.
@@ -207,7 +294,7 @@ API key. With a local model, [chat with memory](examples/chat.ts),
 [look up an order](examples/orders.ts) or [route support tickets](examples/triage.ts).
 
 See the [client reference](docs/reference.md), [Go packages](go/README.md)
-and [Rust bridge example](test/consumer/README.md#rust).
+and [Rust crate](rust/README.md).
 
 ## Project
 

@@ -73,6 +73,17 @@ checkout to check that the package compiles outside its own module.
   x64 with Go 1.26 a turn took about 40 µs and 60 KiB across 260 to 400
   allocations. Use that for scale only.
 
+## Check the Rust client
+
+With Rust installed, use `bun run rust` to run the tests on the
+[portable fixtures](../fixtures/README.md) with every feature and with none.
+The script packages the crate, then builds
+[a small application](../test/consumer/rust/main.rs) and every Rust sample in
+the guides against that package from a separate crate, and runs one offline
+tool turn. `cargo test` in `rust/` also damages each protocol's stream in 400
+reproducible ways. A turn
+must fail with a typed error or be complete.
+
 ## Compare releases
 
 Use trusted source trees and tarballs. The following commands build a

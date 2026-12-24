@@ -97,6 +97,49 @@ func main() {
 }
 ```
 
+```rs
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use ai::providers::opencode::usage;
+use ai::{Options, Outcome, Timeout, Turn, connect, user};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let key = std::env::var("OPENCODE_API_KEY")?;
+    let options = Options {
+        key: key.as_str().into(),
+        app: "preview-reviewer/1.0".into(),
+        timeout: Timeout::total(Duration::from_secs(30)),
+        ..Default::default()
+    };
+    let client = connect(&format!("opencode-go/{}", std::env::var("MODEL")?), options)?;
+
+    let windows = usage(key.into(), None).await?;
+    for meter in [&windows.rolling, &windows.weekly, &windows.monthly] {
+        if meter.status == "rate-limited" {
+            return Err("Check Go usage before continuing".into());
+        }
+    }
+
+    // Any opaque ID works. Generate it once per conversation.
+    let session = format!(
+        "preview-{}",
+        SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos()
+    );
+    let turn = Turn {
+        session,
+        ..Turn::new([user(
+            "Explain why JSON.stringify({ port: undefined }) drops the port.",
+        )])
+    };
+    let reply = client.generate(turn).await?;
+    if reply.outcome == Outcome::Text {
+        println!("{}", reply.text);
+    }
+    Ok(())
+}
+```
+
 ## Reuse a saved key
 
 Supply the same [credential function](providers.md#renew-a-credential)
@@ -206,15 +249,45 @@ func Authorize(ctx context.Context, redirect func(url string) (string, error), m
 }
 ```
 
+```rs
+use std::error::Error;
+
+use ai::providers::openrouter::{self, begin};
+use ai::{Client, Options, connect};
+
+/// Opens the sign-in page with `redirect`, which returns the address the
+/// browser came back to.
+pub async fn authorize<F>(redirect: F, model: &str) -> Result<Client, Box<dyn Error>>
+where
+    F: AsyncFnOnce(&str) -> Result<String, Box<dyn Error>>,
+{
+    let attempt = begin(openrouter::Options {
+        callback_url: "https://example.com/auth/openrouter".into(),
+        label: "Preview".into(),
+        ..Default::default()
+    })?;
+    let address = redirect(&attempt.url).await?;
+    let key = attempt.finish(&address).await?;
+    Ok(connect(
+        &format!("openrouter/{model}"),
+        Options {
+            key: key.into(),
+            ..Default::default()
+        },
+    )?)
+}
+```
+
 Use your own HTTPS callback or an HTTP localhost listener. Ai checks the
 callback origin, path and state before exchanging the code. Start a fresh
-attempt if the exchange fails. Your application owns the callback server,
+attempt if the exchange fails. In Rust, the sign-in needs the `openrouter` feature. Your application owns the callback server,
 browser launch, cancellation and secure storage of the issued key.
 
 ## Check a key before saving it
 
 In Go, `credentials.Verify(ctx, provider, key)` from `aro.computer/ai/credentials`
-checks a key without sending a prompt. The TypeScript client has no equivalent yet.
+checks a key without sending a prompt. In Rust, it's
+`ai::credentials::verify(provider, key)`. The TypeScript client has no equivalent yet.
 It sends HTTPS GET requests to fixed addresses, refuses redirects and stops after
 15 seconds or your context's earlier deadline.
 
@@ -226,7 +299,8 @@ It sends HTTPS GET requests to fixed addresses, refuses redirects and stops afte
 
 Use `errors.Is(err, credentials.ErrRejected)` to offer another try after a 401.
 `credentials.ErrUnsupported` means the key is unverified, and a restricted key may
-not be allowed to list models. Success confirms only the checked operation, not
+not be allowed to list models. In Rust, these are `VerifyError::Rejected` and
+`VerifyError::Unsupported`. Success confirms only the checked operation, not
 model access, billing or tool support.
 
 ## Gemini and Claude

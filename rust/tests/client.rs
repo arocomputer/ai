@@ -1177,3 +1177,101 @@ async fn probes_replay_tool_output_and_keep_request_errors_private() {
     );
     assert!(!format!("{got:?}").contains("private"));
 }
+
+/// A short tool turn in each protocol, as its stream.
+fn tool_turns() -> [(Protocol, String); 3] {
+    let call = json!({"type": "function_call", "call_id": "c1", "name": "lookup", "arguments": "{\"port\":4173}"});
+    let said = json!({"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": "Héllo 👋"}]});
+    let responses = [
+        json!({"type": "response.output_text.delta", "delta": "Héllo 👋"}),
+        json!({"type": "response.completed", "response": {"status": "completed", "output": [said, call], "usage": {"input_tokens": 3, "output_tokens": 2}}}),
+    ];
+    let function = json!({"name": "lookup", "arguments": "{\"port\":4173}"});
+    let chat = [
+        json!({"choices": [{"delta": {"content": "Héllo 👋", "tool_calls": [{"index": 0, "id": "c1", "type": "function", "function": function}]}}]}),
+        json!({"choices": [{"delta": {}, "finish_reason": "tool_calls"}], "usage": {"prompt_tokens": 3, "completion_tokens": 2}}),
+    ];
+    let anthropic = [
+        json!({"type": "content_block_start", "index": 0, "content_block": {"type": "tool_use", "id": "c1", "name": "lookup", "input": {}}}),
+        json!({"type": "content_block_delta", "index": 0, "delta": {"type": "input_json_delta", "partial_json": "{\"port\":4173}"}}),
+        json!({"type": "content_block_stop", "index": 0}),
+        json!({"type": "message_delta", "delta": {"stop_reason": "tool_use"}, "usage": {"input_tokens": 3, "output_tokens": 2}}),
+        json!({"type": "message_stop"}),
+    ];
+    let wire = |events: &[Value]| {
+        events
+            .iter()
+            .map(|event| format!("data: {event}\n\n"))
+            .collect::<String>()
+    };
+    [
+        (Protocol::Responses, wire(&responses)),
+        (Protocol::Chat, wire(&chat) + "data: [DONE]\n\n"),
+        (Protocol::Anthropic, wire(&anthropic)),
+    ]
+}
+
+#[tokio::test]
+async fn a_damaged_stream_fails_or_is_a_complete_turn() {
+    for (protocol, stream) in tool_turns() {
+        let whole = scripted(protocol, {
+            let stream = stream.clone();
+            move |_| {
+                let response = reply(200, &stream);
+                async move { Ok(response) }
+            }
+        });
+        let intact = whole.generate(hello()).await.unwrap();
+        assert_eq!(
+            (intact.outcome, intact.calls.len()),
+            (Outcome::Tools, 1),
+            "{protocol:?}"
+        );
+        for seed in 1..=400u64 {
+            // A small generator, so a failing seed reproduces.
+            let mut state = seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1;
+            let mut next = move |below: usize| {
+                state ^= state << 13;
+                state ^= state >> 7;
+                state ^= state << 17;
+                (state % below as u64) as usize
+            };
+            let mut bytes = stream.clone().into_bytes();
+            for _ in 0..=next(3) {
+                let at = next(bytes.len());
+                match next(4) {
+                    0 => bytes[at] = next(256) as u8,
+                    1 => drop(bytes.remove(at)),
+                    2 => bytes.insert(at, next(256) as u8),
+                    _ => bytes.truncate(at),
+                }
+                if bytes.is_empty() {
+                    break;
+                }
+            }
+            let client = scripted(protocol, move |_| {
+                let response = Response::new(200, bytes.clone());
+                async move { Ok(response) }
+            });
+            let got = tokio::time::timeout(Duration::from_secs(5), client.generate(hello())).await;
+            let Ok(turn) =
+                got.unwrap_or_else(|_| panic!("{protocol:?} seed {seed} never finished"))
+            else {
+                continue;
+            };
+            // Whatever survived the damage must still be a turn an application can act on.
+            assert_eq!(
+                turn.calls.is_empty(),
+                turn.outcome != Outcome::Tools,
+                "{protocol:?} seed {seed}"
+            );
+            for call in &turn.calls {
+                let arguments = serde_json::from_str::<Value>(&call.arguments);
+                assert!(
+                    !call.name.is_empty() && arguments.is_ok_and(|value| value.is_object()),
+                    "{protocol:?} seed {seed}: {call:?}"
+                );
+            }
+        }
+    }
+}

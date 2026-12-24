@@ -3,11 +3,11 @@
 Turn an answer into a value your code can use. Give `parse` a schema and Ai sends
 it to the model, checks the answer and gives you the result with its type. In
 TypeScript the schema can come from a library such as Zod. In Go the answer is
-decoded into your struct.
+decoded into your struct. In Rust the schema comes from your type.
 
 ## Extract a port
 
-For TypeScript, run `bun add zod`. Save this as `port.mts` or `main.go` in [your project](install.md). Choose a model with
+For TypeScript, run `bun add zod`. Save this as `port.mts`, `main.go` or `src/main.rs` in [your project](install.md). Choose a model with
 [native structured output](catalog.md#check-a-model) and set the
 [OpenAI environment variables](first.md#stream-a-live-reply). The example
 makes one billable request.
@@ -67,11 +67,46 @@ func main() {
 }
 ```
 
-Run `bun port.mts`, `node port.mts` or `go run .`. Expect `4174`, followed by token
+```rs
+use std::time::Duration;
+
+use ai::{Json, Options, Timeout, Turn, connect, user};
+use schemars::JsonSchema;
+use serde::Deserialize;
+
+#[derive(Deserialize, JsonSchema)]
+struct Preview {
+    port: u16,
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let model = std::env::var("MODEL")?;
+    let options = Options {
+        key: std::env::var("OPENAI_API_KEY")?.into(),
+        timeout: Timeout::total(Duration::from_secs(30)),
+        ..Default::default()
+    };
+    let client = connect(&format!("openai/{model}"), options)?;
+
+    let turn = Turn::new([user(
+        "Find the active port. Port 4173 busy. Listening on 4174.",
+    )]);
+    let (preview, reply) = client.parse(turn, Json::<Preview>::derive()).await?;
+    println!("{}", preview.port);
+    if let Some(usage) = reply.usage {
+        println!("{usage:?}");
+    }
+    Ok(())
+}
+```
+
+Run `bun port.mts`, `node port.mts`, `go run .` or `cargo run`. Expect `4174`, followed by token
 counts if the provider reports them.
 
 Both reject `{"port":"4174"}`, and the Zod schema also rejects `{"port":70000}`.
-In Go, [add your own check](#check-the-value-yourself) for ranges. A valid number
+In Go, [add your own check](#check-the-value-yourself) for ranges. In Rust, the
+type rejects `70000` because the port is a `u16`. A valid number
 can still be the wrong port. Confirm it belongs to the user's project
 before connecting to it.
 
@@ -93,6 +128,8 @@ Providers accept only part of JSON Schema:
 You can also write the JSON Schema by hand and check the answer in a `parse`
 function. Ai sends your schema unchanged, so follow the provider's limits above.
 In Go, leave `Parse` out to decode into your type and reject unknown fields.
+In Rust, `Json::schema` does the same with serde, and `Json::with` takes your
+own check.
 
 ```ts
 import type { Client } from "@arocomputer/ai"
@@ -148,19 +185,51 @@ func Port(ctx context.Context, client *ai.Client, log string) (int, error) {
 }
 ```
 
+```rs
+use ai::{Client, Error, Json, Turn, user};
+use serde::Deserialize;
+use serde_json::json;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Preview {
+    port: i64,
+}
+
+pub async fn port(client: &Client, log: &str) -> Result<u16, Error> {
+    let schema = json!({
+        "type": "object",
+        "properties": {"port": {"type": "integer"}},
+        "required": ["port"],
+        "additionalProperties": false,
+    });
+    let want = Json::with(schema, |answer| {
+        let preview: Preview = serde_json::from_str(answer)?;
+        match u16::try_from(preview.port) {
+            Ok(port) if port > 0 => Ok(port),
+            _ => Err(format!("port {} is out of range", preview.port).into()),
+        }
+    });
+    let turn = Turn::new([user(format!("Find the active port. {log}"))]);
+    let (port, _) = client.parse(turn, want).await?;
+    Ok(port)
+}
+```
+
 ## Choose how to request JSON
 
 The default `mode` is `"native"`. Ai requests strict JSON Schema on
 Responses and Chat Completions, or `output_config.format` on Anthropic
 Messages. Check [model support](catalog.md) first.
 
-For a model that only follows text instructions, set `mode: "prompt"`, or
-`Prompt: true` in Go.
+For a model that only follows text instructions, set `mode: "prompt"`,
+`Prompt: true` in Go or `.prompt()` on the `Json` in Rust.
 Ai includes the schema in the instructions. Both modes reject incomplete
 turns, tool calls, invalid JSON and duplicate keys before your validator
 runs. A rejected answer throws an `AnswerError` whose message names the
 fields that failed. Its `reply` still carries the text and its usage. In Go,
-`Parse` returns the rejected `Reply` beside the error.
+`Parse` returns the rejected `Reply` beside the error. In Rust, `Error::Answer`
+holds it.
 
 For a second example, [route a support ticket](../examples/triage.ts).
 The app checks a proposed queue against a list and verifies the model's

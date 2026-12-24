@@ -6,9 +6,9 @@ the [chat example](../examples/README.md#chat-with-memory).
 
 ## Display the text
 
-Save this as `stream.mts` or `main.go` in [your project](install.md).
+Save this as `stream.mts`, `main.go` or `src/main.rs` in [your project](install.md).
 Set the [OpenAI environment variables](first.md#stream-a-live-reply).
-Run `bun stream.mts`, `node stream.mts` or `go run .`. Each attempt may incur charges.
+Run `bun stream.mts`, `node stream.mts`, `go run .` or `cargo run`. Each attempt may incur charges.
 
 ```ts
 import { connect, user } from "@arocomputer/ai"
@@ -76,6 +76,57 @@ func main() {
 }
 ```
 
+```rs
+use std::io::Write;
+use std::time::Duration;
+
+use ai::{Callback, Options, Outcome, RetryEvent, StreamEvent, Timeout, Turn, connect, user};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let model = std::env::var("MODEL")?;
+    let options = Options {
+        key: std::env::var("OPENAI_API_KEY")?.into(),
+        timeout: Timeout {
+            total: Some(Duration::from_secs(30)),
+            first_byte: Some(Duration::from_secs(10)),
+            idle: Some(Duration::from_secs(5)),
+        },
+        retries: 1,
+        ..Default::default()
+    };
+    let client = connect(&format!("openai/{model}"), options)?;
+
+    let turn = Turn {
+        on_retry: Some(Callback::new(|e: &RetryEvent| {
+            eprintln!("Retry after attempt {} in {:?}", e.attempt, e.wait)
+        })),
+        ..Turn::new([user(
+            "Port 4173 busy. Listening on 4174. Which port do I open?",
+        )])
+    };
+    let mut stream = client.stream(turn);
+    while let Some(event) = stream.next().await {
+        match event? {
+            StreamEvent::Text(text) => {
+                print!("{text}");
+                std::io::stdout().flush()?;
+            }
+            StreamEvent::Reply(reply) => {
+                println!();
+                if reply.outcome != Outcome::Text {
+                    return Err(reply.outcome.as_str().into());
+                }
+                if let Some(usage) = reply.usage {
+                    println!("{usage:?}");
+                }
+            }
+        }
+    }
+    Ok(())
+}
+```
+
 You should see a reply mentioning `4174`. Each step of the loop gives you the text
 that arrived since the last one, so a slow consumer can receive several
 fragments together.
@@ -84,6 +135,8 @@ fragments together.
   resolves to the same reply as `generate()`.
 - **In Go**, the request starts with the loop. The last event has a `Reply` and no
   text.
+- **In Rust**, the request starts with the first `next()`. The last event is
+  `StreamEvent::Reply`.
 
 The reply holds the whole text, so printing it again would duplicate the answer.
 
@@ -91,7 +144,8 @@ The reply holds the whole text, so printing it again would duplicate the answer.
 
 Text is provisional. If the loop fails after some text, mark that reply
 incomplete. In TypeScript `stream.reply` rejects with the same error, so you only
-need to handle it once. In Go the error is the last thing the loop yields. After you receive text, Ai never retries that request
+need to handle it once. In Go the error is the last thing the loop yields, and in Rust the last thing
+`next()` returns. After you receive text, Ai never retries that request
 automatically.
 
 Once you have the reply, the provider finished the exchange. Check the
@@ -103,5 +157,5 @@ A refusal or output limit can also end the exchange.
 
 Use `break` to cancel a running stream from inside the loop. To cancel
 while waiting for text, pass an `AbortController` signal and call `abort()` from
-your stop handler. In Go, cancel the context you passed to `Stream`.
+your stop handler. In Go, cancel the context you passed to `Stream`. In Rust, drop the stream.
 You can also [set timeouts](limits.md#set-a-deadline).

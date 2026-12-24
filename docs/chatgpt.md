@@ -11,8 +11,8 @@ user connects an account. Pass the returned account and a model ID to
 
 ## Start a local sign-in
 
-Import the helpers from `@arocomputer/ai/chatgpt`, or `aro.computer/ai/chatgpt` in
-Go. Your application supplies its display name, a persistent opaque ID
+Import the helpers from `@arocomputer/ai/chatgpt`, `aro.computer/ai/chatgpt` in
+Go or `ai::providers::chatgpt` in Rust, where they need the `chatgpt` feature. Your application supplies its display name, a persistent opaque ID
 for this installation and a way to open the system browser. Pass the
 previous account when the same user signs in again.
 
@@ -62,11 +62,35 @@ func SignIn(ctx context.Context, hostID string, openBrowser func(url string) err
 }
 ```
 
+```rs
+use std::error::Error;
+
+use ai::providers::chatgpt::{Account, Options, begin};
+
+pub async fn sign_in(
+    host_id: &str,
+    open_browser: impl FnOnce(&str) -> std::io::Result<()>,
+    previous: Option<Account>,
+) -> Result<Account, Box<dyn Error>> {
+    let options = Options {
+        app: "Preview".into(),
+        host_id: host_id.into(),
+        previous,
+        ..Default::default()
+    };
+    let attempt = begin(options).await?;
+    open_browser(&attempt.url)?;
+    let address = attempt.callback().await?;
+    Ok(attempt.finish(&address).await?)
+}
+```
+
 `begin` opens a temporary loopback listener. The browser returns to
 `127.0.0.1` after approval. If your app offers a manual fallback, pass
 the complete callback address to `finish` on the same attempt. In Go, a
 `*chatgpt.CallbackError` means the attempt is still active and the user can correct
-the address. Keep
+the address. In Rust, that is `Error::Callback`. The Rust listener answers the
+browser only while `callback()` is awaited, and dropping the attempt closes it. Keep
 both URLs private. Give users a way to cancel a pending sign-in and
 close the listener when they leave.
 
@@ -118,6 +142,30 @@ func ForAccount(ctx context.Context, account chatgpt.Account, model string) (*ai
 }
 ```
 
+```rs
+use std::error::Error;
+
+use ai::providers::chatgpt::{Account, models};
+use ai::{Client, Options, connect};
+
+pub async fn for_account(account: &Account, model: &str) -> Result<Client, Box<dyn Error>> {
+    let key = account.access_token.as_str();
+    if key.is_empty() {
+        return Err("sign in to ChatGPT".into());
+    }
+    let available = models(key, None).await?;
+    if !available.iter().any(|listed| listed.slug == model) {
+        return Err("choose a model available to this account".into());
+    }
+    let options = Options {
+        key: key.into(),
+        namespace: "preview".into(),
+        ..Default::default()
+    };
+    Ok(connect(&format!("chatgpt/{model}"), options)?)
+}
+```
+
 Use an app-specific tool namespace. ChatGPT requires the public Responses
 endpoint and sets its own output limit, so leave out `maxTokens`.
 Keep tokens within the application that obtained them.
@@ -129,8 +177,8 @@ both languages. Serialize `refresh(account)` calls
 per account. Persist the returned account, including the rotated refresh
 token, before releasing the lock. Rebuild a client that captured a static
 access token or use a [credential function](providers.md#renew-a-credential).
-If OpenAI refuses, `refresh` fails with a `SignInError`, or a `*chatgpt.Error` in Go,
-whose `code`, such as
+If OpenAI refuses, `refresh` fails with a `SignInError`, a `*chatgpt.Error` in Go or
+`Error::Refused` in Rust, whose `code`, such as
 `invalid_grant`, gives the reason. Its message is safe to log, but `detail` isn't.
 
 On sign-out call `revoke(account)`. A `false` result means the service
@@ -138,4 +186,5 @@ couldn't confirm revocation. Clear local credentials even if revocation
 fails. Keep registration details separate from tokens.
 
 To send these requests through a proxy, pass your own `fetch`. In Go, pass a context
-from `chatgpt.WithHTTPClient`.
+from `chatgpt.WithHTTPClient`. In Rust, set `transport` on the options and pass
+it to `refresh`, `revoke` and `models`.

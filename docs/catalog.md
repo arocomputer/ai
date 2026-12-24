@@ -9,7 +9,7 @@ the token counts. Your app decides when to download and cache the catalog.
 To list models on a trusted OpenAI-compatible server, use the same API
 root you would pass to [connect](providers.md#custom-endpoints). With a
 [local llama.cpp server](providers.md#local-servers) running, save this
-as `discover.mts` or `main.go` and run `node discover.mts`, `bun discover.mts` or `go run .`.
+as `discover.mts`, `main.go` or `src/main.rs` and run `node discover.mts`, `bun discover.mts`, `go run .` or `cargo run`.
 
 ```ts
 import * as models from "@arocomputer/ai/models"
@@ -44,6 +44,27 @@ func main() {
 		}
 		fmt.Println(model.ID, *model.Context)
 	}
+}
+```
+
+```rs
+use ai::Endpoint;
+use ai::models::discover;
+
+#[tokio::main]
+async fn main() -> Result<(), ai::Error> {
+    let endpoint = Endpoint {
+        base_url: "http://127.0.0.1:8080/v1".into(),
+        ..Default::default()
+    };
+    let server = discover(endpoint).await?;
+    for model in server.models {
+        match model.limits.context {
+            Some(context) => println!("{} {context}", model.id),
+            None => println!("{} context unknown", model.id),
+        }
+    }
+    Ok(())
 }
 ```
 
@@ -96,19 +117,38 @@ func main() {
 }
 ```
 
-This prints `true 656 656`. Input and output share the remaining 656 tokens.
+```rs
+use ai::models::{TokenLimits, TokenNeed};
+
+fn main() -> Result<(), ai::Error> {
+    let limits = TokenLimits {
+        context: Some(8192),
+        output: Some(2048),
+        ..Default::default()
+    };
+    let room = limits.budget(&TokenNeed {
+        input: Some(6000),
+        output: 1024,
+        reserve: 512,
+    })?;
+    println!("{:?} {:?} {:?}", room.fits, room.input, room.output);
+    Ok(())
+}
+```
+
+This prints `true 656 656`, each inside `Some(…)` in Rust. Input and output share the remaining 656 tokens.
 `reserve` keeps space available for later work. Ai never trims messages
 or changes a turn's output limit for you.
 
 If the request exceeds any known limits, `fits` is false and `exceeded`
-lists those limits. Otherwise, `fits` is unknown, so absent in TypeScript and `nil`
-in Go, if the context window
+lists those limits. Otherwise, `fits` is unknown, so absent in TypeScript, `nil`
+in Go and `None` in Rust, if the context window
 or input count is unknown. A true result covers only the limits you
 supplied. A server can still reject the request.
 
 ## Check a model
 
-Save this as `model.mts` or `main.go` in [your project](install.md) and set `MODEL` to
+Save this as `model.mts`, `main.go` or `src/main.rs` in [your project](install.md) and set `MODEL` to
 an OpenAI model ID. The example downloads the public catalog without
 sending a prompt. It checks for tool support, an 8,192-token context
 window and an output limit of at least 1,024 tokens.
@@ -158,7 +198,27 @@ func main() {
 }
 ```
 
-Run `bun model.mts`, `node model.mts` or `go run .`. You'll see the model ID and a
+```rs
+use std::time::Duration;
+
+use ai::models::{Requirements, load};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let catalog = tokio::time::timeout(Duration::from_secs(10), load(None)).await??;
+    let model = catalog.find(&format!("openai/{}", std::env::var("MODEL")?))?;
+    let needs = Requirements {
+        tools: true,
+        context: 8192,
+        output: 1024,
+        ..Default::default()
+    };
+    println!("{} {:?}", model.id, model.unsupported(&needs)?);
+    Ok(())
+}
+```
+
+Run `bun model.mts`, `node model.mts`, `go run .` or `cargo run`. You'll see the model ID and a
 list of unmet or unknown requirements. An empty list means the
 catalog reports support for every requested feature. A reason like
 `tools unknown` means the catalog lacks evidence.
@@ -182,6 +242,7 @@ tool-enabled turns and lists the lowest priced matches.
 
 Load the public catalog, or pass a saved document to `parse`. The download has a 32 MiB limit and
 a 30-second default timeout. Supply your own `signal` to change the deadline.
+In Rust, `load(None)` uses the default HTTP client.
 
 ```ts
 import * as models from "@arocomputer/ai/models"
@@ -225,6 +286,29 @@ func main() {
 }
 ```
 
+```rs
+use ai::models::{Filter, Requirements, load};
+
+#[tokio::main]
+async fn main() -> Result<(), ai::Error> {
+    let catalog = load(None).await?;
+    let filter = Filter {
+        provider: "google".into(),
+        needs: Requirements {
+            tools: true,
+            input: 6000,
+            output: 1024,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    for model in catalog.list(&filter)? {
+        println!("{}", model.id);
+    }
+    Ok(())
+}
+```
+
 `input` is your estimate, including conversation history and tools. Ai checks
 any separate input limit, the output limit and room for both in the context
 window. Even an output-only requirement must fit the context window.
@@ -237,7 +321,7 @@ Selecting a model never sends a request.
 ## Estimate a turn
 
 Pass `cost` the completed reply and the catalog entry for the
-model that served the request. In Go, it's a method on the model.
+model that served the request. In Go and Rust, it's a method on the model.
 
 ```ts
 import { type Reply } from "@arocomputer/ai"
@@ -268,6 +352,18 @@ func Price(model models.Model, reply ai.Reply) string {
 }
 ```
 
+```rs
+use ai::Reply;
+use ai::models::Model;
+
+pub fn price(model: &Model, reply: &Reply) -> String {
+    match model.cost(reply) {
+        Some(cost) => format!("${:.6}", cost.total),
+        None => "Price unknown".into(),
+    }
+}
+```
+
 The estimate uses USD rates per million text tokens. For example,
 1,000 uncached input tokens at $2 per million and 100 output tokens at
 $10 per million add up to $0.003. Cache reads and writes are already part
@@ -280,7 +376,7 @@ tokens, including cached tokens. The legacy 200k threshold applies only
 when the catalog supplies no tiers.
 
 A known free turn returns zero. Missing usage, missing applicable rates,
-unsupported tiers and distinct reasoning prices return `undefined`, or `false` as
-Go's second value.
+unsupported tiers and distinct reasoning prices return `undefined`, `false` as
+Go's second value or `None` in Rust.
 Keep unknown prices visible. These estimates describe text tokens at
 catalog prices. Check your provider for plan credits, discounts and fees.

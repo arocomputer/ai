@@ -32,8 +32,24 @@
       "description": "Go: provider endpoints, account sign-in and key checks",
       "paths": ["go/endpoints.go", "go/internal/gokey/**", "go/opencode/**", "go/openrouter/**", "go/chatgpt/**", "go/credentials/**"]
     },
+    "rust: client": {
+      "description": "Rust: connect, streaming, retries, typed tools and probes",
+      "paths": ["rust/src/lib.rs", "rust/src/connect.rs", "rust/src/turn.rs", "rust/src/error.rs", "rust/src/retry.rs", "rust/src/stream.rs", "rust/src/tools.rs", "rust/src/schema.rs", "rust/src/probe.rs", "rust/src/testing.rs", "rust/Cargo.toml"]
+    },
+    "rust: protocols": {
+      "description": "Rust: the three protocols and their transport",
+      "paths": ["rust/src/responses.rs", "rust/src/chat.rs", "rust/src/anthropic.rs", "rust/src/result.rs", "rust/src/send.rs", "rust/src/fetch.rs", "rust/src/http.rs", "rust/src/js.rs", "rust/src/url.rs"]
+    },
+    "rust: models": {
+      "description": "Rust: catalog, cost, budgets and discovery",
+      "paths": ["rust/src/models/**"]
+    },
+    "rust: accounts": {
+      "description": "Rust: provider endpoints, account sign-in and key checks",
+      "paths": ["rust/src/endpoints.rs", "rust/src/providers/**", "rust/src/credentials.rs"]
+    },
     "fixtures": {
-      "description": "The portable fixtures both clients run",
+      "description": "The portable fixtures every client runs",
       "paths": ["fixtures/**"]
     },
     "examples": {

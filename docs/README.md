@@ -1,10 +1,10 @@
 # Ai docs
 
-Build AI-powered software in TypeScript or Go. Every guide shows both. Start at
-the top if you're new, or pick the task you need.
+Build AI-powered software in TypeScript, Go or Rust. Every guide shows all three.
+Start at the top if you're new, or pick the task you need.
 
-- [What is Ai?](overview.md) — See what it does and how the two clients compare.
-- [Install Ai](install.md) — Add it to a TypeScript or Go project.
+- [What is Ai?](overview.md) — See what it does and how the three clients compare.
+- [Install Ai](install.md) — Add it to a TypeScript, Go or Rust project.
 - [Get your first reply](first.md) — Run it offline, then stream a live reply.
 
 ## Build with Ai
@@ -30,3 +30,4 @@ the top if you're new, or pick the task you need.
 - [Client reference](reference.md) — Look up settings, message types and reply fields.
 - [Move to the short names](migrate.md) — Update code written for 0.1.1.
 - [Go packages](https://pkg.go.dev/aro.computer/ai) — Every exported Go type and function.
+- [Rust crate](https://docs.rs/aroai/latest/ai/) — Every public Rust item.

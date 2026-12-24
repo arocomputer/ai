@@ -1,7 +1,7 @@
 # Troubleshoot a request
 
 Start with what happened when you called `generate`. A `ProviderError` in this
-guide is an `*ai.Error` in Go.
+guide is an `*ai.Error` in Go and `Error::Provider` in Rust.
 
 - **It returned a reply.** Check `outcome` for [missing text](#the-reply-is-empty-or-stops-early) or [missing tool calls](#a-tool-call-is-missing).
 - **It failed with an error.** Check for cancellation, then [inspect the status and error code](#the-provider-rejected-a-request).
@@ -88,6 +88,28 @@ func Explain(err error) string {
 }
 ```
 
+```rs
+use ai::{Error, overflowed};
+
+pub fn explain(error: &Error) -> &'static str {
+    if overflowed(error) {
+        return "Shorten the conversation";
+    }
+    match error {
+        Error::Deadline => "Request timed out",
+        Error::Provider(failure) if failure.status == 401 => {
+            "Check the credential for this provider"
+        }
+        Error::Provider(failure) if failure.status == 429 => "Check provider rate limits and quota",
+        Error::Provider(failure) if failure.code == "invalid_turn" => {
+            "Check the provider response format"
+        }
+        Error::Provider(_) => "Check the request and provider status",
+        _ => "Check the application error",
+    }
+}
+```
+
 `overflowed` recognizes common context-window errors. Shorten the
 transcript before trying again. For `request_limit`, `response_limit`,
 `event_limit` or `error_limit`, review the [byte limits](limits.md#bound-the-data).
@@ -98,7 +120,8 @@ These limits measure bytes independently of the model's context window.
 Check that the model supports the requested schema. Ask the model
 for plain JSON when using `parse`. Markdown fences and duplicate keys
 can cause Ai to reject an answer before your validator runs. In Go, `Parse`
-returns the rejected `Reply` with the error. In TypeScript, you get an
+returns the rejected `Reply` with the error. In Rust, `Error::Answer` holds the
+reply, and its source is your parser's error. In TypeScript, you get an
 `AnswerError`. Its `reply` holds the rejected reply and the tokens it
 used. The message names each field your schema rejected. If your own `parse`
 threw, `cause` holds its error. Test it with a known valid value and a value

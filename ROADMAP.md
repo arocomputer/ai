@@ -17,7 +17,7 @@ permission checks, persistence and interface.
   that distinguish missing usage or prices from a free turn.
 - [Portable fixtures](fixtures/README.md) for complete and truncated turns
   on all three protocols.
-- A [Rust example](test/consumer/README.md#rust) using Node over standard
+- A [Rust example](test/consumer/README.md#bridge) using Node over standard
   input and output. It demonstrates the process boundary only.
 
 ## Verification on dev
@@ -57,11 +57,12 @@ releases on its own version, 0.x until an application runs on it. Before
 adopting it in a review harness, compare end-to-end
 reviews for replay fidelity, errors, startup, peak memory and cancellation.
 
-**Rust when there is a Rust consumer.** Validate the same fixtures through an
-async client and evaluate [async-openai](https://github.com/64bit/async-openai)
-for Responses. Test dropping a stream, preserving raw arguments and propagating
-errors before selecting a runtime for the public API. Keep a C ABI or WebAssembly
-distribution deferred until a host needs one.
+**Rust.** The [native crate](rust/README.md) covers the same ground on Tokio:
+all three protocols, retries, streaming, structured answers, typed tools,
+probes, the catalog, discovery and account sign-in. It runs the same portable
+fixtures, and dropping a future or a stream cancels its request. It is
+unreleased, and its first release waits for an application to try it. Keep a
+C ABI or WebAssembly distribution deferred until a host needs one.
 
 Require the portable replay, cancellation, usage and failure cases before
 calling a port compatible. A behavior change lands in every client with a

@@ -1,5 +1,26 @@
 # Ai releases
 
+## rust/Unreleased
+
+Ai for Rust
+
+A native Rust client that does what the TypeScript and Go clients do, on Tokio.
+Add the crate `aroai` and write `use ai::connect`.
+[Get started](rust/README.md).
+
+### Highlights
+
+- **All three protocols.** Stream a reply, wait for one or parse it into your own type over Responses, Chat Completions and Anthropic Messages.
+- **Tools and answers from your types.** `ai::tool` and `Json::derive` take the JSON Schema from a struct, and `decode` checks a whole batch of calls before you run one.
+- **Cancel by dropping.** Ai starts no tasks, so dropping a future or a stream stops its request.
+- **Tests without a model.** `ai::testing::script` plays back the replies, tool calls and failures you write. [Write a test](docs/testing.md).
+
+### New
+
+- `ai::models` loads the models.dev catalog, checks what a model supports, plans a token budget and estimates what a turn costs.
+- `ai::credentials::verify` checks a key without sending a prompt.
+- `ai::providers` signs in with ChatGPT and OpenRouter and reads OpenCode Go usage.
+- `client.probe` measures streaming, tool use and recovery on the model you connect to.
 ## go/Unreleased
 
 Retries stop when your ChatGPT plan runs out

@@ -1,25 +1,29 @@
 # Client reference
 
-The client, its helpers and types come from `@arocomputer/ai`, or
-`aro.computer/ai` in Go. Everything else has its own import. This page uses the
-TypeScript names. [Names in Go](#names-in-go) lists the ones that differ.
+The client, its helpers and types come from `@arocomputer/ai`,
+`aro.computer/ai` in Go or `ai` in Rust. Everything else has its own import. This
+page uses the TypeScript names. [Names in Go](#names-in-go) and
+[names in Rust](#names-in-rust) list the ones that differ.
 
 | Add to the import | What it has |
 | --- | --- |
 | `/models` | [Catalog, costs, token budgets and discovery](catalog.md) |
-| `/protocols` | [Protocol clients](#protocol-clients) and `retry`. In Go these are in the main package. |
+| `/protocols` | [Protocol clients](#protocol-clients) and `retry`. In Go these are in the main package. In Rust, `retry` is too. |
 | `/openrouter` | [`begin` an OpenRouter sign-in](accounts.md#sign-in-with-openrouter) |
 | `/opencode` | [Read OpenCode Go `usage`](accounts.md#use-opencode-go) |
 | `/chatgpt` | [ChatGPT sign-in](chatgpt.md) |
-| `/test` | [`script` a model's replies](testing.md) in your tests. In Go it's `/aitest`. |
-| `/credentials` | [Check a key](accounts.md#check-a-key-before-saving-it), in Go only |
+| `/test` | [`script` a model's replies](testing.md) in your tests. In Go it's `/aitest`, in Rust `ai::testing`. |
+| `/credentials` | [Check a key](accounts.md#check-a-key-before-saving-it), in Go and Rust only |
 
 In TypeScript, import a topic as a namespace, such as
 `import * as models from "@arocomputer/ai/models"`, so short names like
 `models.load` stay clear. See the
 [public exports](../ts/index.ts), [client options](../ts/client/connect.ts)
 and [turn types](../ts/turn.ts) for the TypeScript definitions, or
-[every exported Go type](https://pkg.go.dev/aro.computer/ai). If you wrote
+[every exported Go type](https://pkg.go.dev/aro.computer/ai) and
+[every public Rust item](https://docs.rs/aroai/latest/ai/). In Rust a topic is a
+module, such as `ai::models`, and the sign-in helpers are under `ai::providers`.
+If you wrote
 code for 0.1.1, [move to the short names](migrate.md).
 
 ## Names in Go
@@ -45,6 +49,33 @@ Capitalize a TypeScript name to get the Go one, so `maxTokens` is `MaxTokens` an
 | `models.find(catalog, name)` | `catalog.Find(name)` |
 | `models.cost(model, reply)` | `model.Cost(reply)` |
 | `models.budget(limits, need)` | `limits.Budget(need)` |
+
+## Names in Rust
+
+Write a TypeScript name in snake case to get the Rust one, so `maxTokens` is
+`max_tokens` and `baseURL` is `base_url`. Settings are struct fields, so end a
+struct with `..Default::default()`. These differ.
+
+| TypeScript | Rust |
+| --- | --- |
+| `key` as a function | `Key::supply(async closure)` |
+| `key: ""` | Leave `key` out |
+| `signal` | Drop the future or the stream |
+| `fetch` | `transport`, an `ai::http::Transport` |
+| `timeout: 30_000` | `timeout: Timeout::total(Duration::from_secs(30))` |
+| `messages: [user("…")]` alone | `Turn::new([user("…")])` |
+| `stream.reply` | `StreamEvent::Reply`, the last event of `client.stream` |
+| `schema`, `parse` and `mode` for `parse` | `Json::derive()`, `Json::schema(…)`, `Json::with(…, parse)` and `.prompt()` |
+| `tool({ ... })` | `ai::tool::<T>(name, description)` or `Tool::typed::<T>(…)` |
+| `call.args` after `decode` | `call.args::<T>()` |
+| `{ name: "lookup" }` as a choice | `Some(Choice::Named("lookup".into()))` |
+| `"tools"` as an outcome | `Outcome::Tools` |
+| `ProviderError` | `Error::Provider(ProviderError)` |
+| `AnswerError` | `Error::Answer`, which holds the rejected `Reply` |
+| A callback such as `onRetry` | `Some(Callback::new(closure))` |
+| `models.find(catalog, name)` | `catalog.find(name)` |
+| `models.cost(model, reply)` | `model.cost(&reply)` |
+| `models.budget(limits, need)` | `limits.budget(&need)` |
 
 ## connect
 

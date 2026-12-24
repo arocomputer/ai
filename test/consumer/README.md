@@ -33,9 +33,15 @@ the Go tests and expects `tools port preview 12`.
 
 ## Rust
 
+[The Rust consumer](rust/main.rs) imports the native client from a separate
+crate and runs one offline tool turn. `bun run rust` builds it against the
+packaged crate after the Rust tests and expects `tools port preview 12`.
+
+## Bridge
+
 [The Rust caller](bridge/main.rs) sends a prompt to the same TypeScript program
-over a pipe, using only the standard library. Go has a [native client](../../go/README.md)
-and needs no bridge. Install Node.js 24+ on PATH. Run from a trusted checkout.
+over a pipe, using only the standard library. Go and Rust have native clients
+([Go](../../go/README.md), [Rust](../../rust/README.md)) and need no bridge. Install Node.js 24+ on PATH. Run from a trusted checkout.
 
 ```sh
 out=$(mktemp -d)

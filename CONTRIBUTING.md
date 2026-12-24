@@ -31,13 +31,30 @@ sample in the guides from a separate module. CI runs the script on Linux, macOS 
 
 TypeScript is the reference. Each Go file ports one module under `ts/`, so
 change both in the same pull request and pin the behavior in a
-[fixture](fixtures/README.md) that both clients run. Keep the module on the
+[fixture](fixtures/README.md) that every client runs. Keep the module on the
 standard library. After changing a decoder, fuzz it for a minute with
 `cd go && go test -run '^$' -fuzz FuzzStream -fuzztime 60s`, and commit any
 failing input Go writes under `go/testdata/` with the fix.
 
-[AGENTS.md](AGENTS.md) maps the source tree. Keep runtime dependencies at zero
-and preserve both public entry points. Keep application policy, credential
+## Work on the Rust client
+
+The crate is `aroai` and its library is `ai`. Versions are tagged `rust/vX.Y.Z`,
+and the crate stays at `0.0.0` in the repository. Use Rust 1.85 or newer.
+`./x rust` runs [rust.sh](.github/ci/rust.sh). With only Rust and a POSIX shell,
+you can run `sh .github/ci/rust.sh` without Node or Bun. The script checks
+formatting, runs Clippy, and tests the shared fixtures with every feature and
+with none. It then packages the crate and builds
+[a consumer](test/consumer/rust/main.rs) and every Rust sample in the guides
+against that package. CI runs the script on Linux, macOS and Windows.
+
+Each Rust file ports one module under `ts/`, like Go's. Change all three clients
+in the same pull request and pin the behavior in a fixture. The crate runs on
+Tokio and sends requests with reqwest. It starts no tasks, so dropping a future
+cancels its request. Add a dependency only when the alternative is writing
+cryptography or HTTP by hand.
+
+[AGENTS.md](AGENTS.md) maps the source tree. Keep the TypeScript and Go clients'
+runtime dependencies at zero and preserve every public entry point. Keep application policy, credential
 storage and tool execution in the caller.
 
 ## Check an upgrade
