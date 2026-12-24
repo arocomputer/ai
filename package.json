@@ -23,7 +23,7 @@
     "prebuild": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
     "build": "tsc -p build.json",
     "check": "bun check",
-    "lint": "bun lint --no-script --max-warnings=0 && actionlint && shellcheck .github/*/*.sh test/integration/*.sh && jq -e . .github/rulesets/*.json > /dev/null",
+    "lint": "bun lint --no-script --max-warnings=0 && actionlint && shellcheck x .github/*/*.sh test/integration/*.sh && jq -e . .github/rulesets/*.json > /dev/null",
     "test": "node --test 'test/*.test.ts' && bun test ./test/",
     "verify": "bun run build && sh .github/ci/package.sh",
     "bench": "bun run build && node bench/stream.ts && bun bench/stream.ts",
