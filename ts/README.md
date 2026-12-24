@@ -55,4 +55,4 @@ For npm, run `npm install --save-exact @arocomputer/ai`. Then
 | `schema.ts`, `script.ts` | Validator schemas and the scripted test model |
 
 See the [client reference](../docs/reference.md). To change the client, read
-[contributing](../CONTRIBUTING.md).
+[contributing](../.github/CONTRIBUTING.md).

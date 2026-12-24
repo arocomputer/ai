@@ -36,7 +36,7 @@ on the old workflow after merging the CI change.
 
 Keep the default workflow token read-only, disable Actions PR approvals and
 require full SHA pins. Keep secret scanning, push protection, private reporting,
-Dependabot alerts and security updates enabled. See [SECURITY.md](../SECURITY.md)
+Dependabot alerts and security updates enabled. See [SECURITY.md](SECURITY.md)
 for private reports.
 
 [Dependabot](dependabot.yml) checks weekly for updates. It groups Aro’s

@@ -299,6 +299,6 @@ and [Rust crate](rust/README.md).
 
 ## Project
 
-[Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) ·
+[Contributing](.github/CONTRIBUTING.md) · [Security](.github/SECURITY.md) ·
 [Brand assets](.github/brand) · [License](LICENSE) · [Notices](NOTICE) ·
 [Trademarks](TRADEMARKS.md)
