@@ -34,7 +34,7 @@
     },
     "rust: client": {
       "description": "Rust: connect, streaming, retries, typed tools and probes",
-      "paths": ["rust/client/**", "rust/lib.rs", "rust/turn.rs", "rust/error.rs", "rust/schema.rs", "rust/test.rs", "rust/Cargo.toml"]
+      "paths": ["rust/client/**", "rust/lib.rs", "rust/turn.rs", "rust/error.rs", "rust/schema.rs", "rust/script.rs", "rust/Cargo.toml"]
     },
     "rust: protocols": {
       "description": "Rust: the three protocols and their transport",

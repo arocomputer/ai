@@ -43,7 +43,7 @@ Each client has the same parts. Find one by its row.
 | Catalog, cost, budgets and discovery | `ts/models/` | `go/models/` | `rust/models/` |
 | Key checks | None yet | `go/credentials/` | `rust/credentials.rs` |
 | Schemas from a validator or a type | `ts/schema.ts` | `go/tools.go` | `rust/schema.rs` |
-| The scripted test model | `ts/script.ts` | `go/test/` | `rust/test.rs` |
+| The scripted test model | `ts/script.ts` | `go/test/` | `rust/script.rs` |
 | Tests | `test/` | `go/*_test.go` | `rust/tests/`, and beside the code |
 
 Rust's folders match TypeScript's, and its source sits in `rust/` itself, with

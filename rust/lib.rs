@@ -33,6 +33,7 @@ pub mod providers;
 #[cfg(feature = "schema")]
 mod schema;
 #[cfg(feature = "test")]
+#[path = "script.rs"]
 pub mod test;
 mod transport;
 mod turn;
