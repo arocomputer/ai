@@ -199,7 +199,7 @@ jobs:
         uses: arocomputer/actions/release/notes@ccf6e77d85a53c09f4c5f303b190362952d9af75 # release/notes/v1.2.0
         with:
           tag: ${{ github.ref_name }}
-      - uses: arocomputer/actions/release/publish@d7b94135aeb94882e133a0ddfce05d583f95c29a # release/publish/v1.2.0
+      - uses: arocomputer/actions/release/publish@1a6add9ea6695b4cca2f055d152df0edb9db7cfe # release/publish/v1.2.1
         with:
           tag: ${{ github.ref_name }}
           title: ${{ steps.package.outputs.title }}
@@ -252,7 +252,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go/go.mod
           cache: false
@@ -282,7 +282,7 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: echo "title=Go ${TAG#go/}" >> "$GITHUB_OUTPUT"
-      - uses: arocomputer/actions/release/publish@d7b94135aeb94882e133a0ddfce05d583f95c29a # release/publish/v1.2.0
+      - uses: arocomputer/actions/release/publish@1a6add9ea6695b4cca2f055d152df0edb9db7cfe # release/publish/v1.2.1
         with:
           tag: ${{ github.ref_name }}
           title: ${{ steps.title.outputs.title }}
@@ -303,7 +303,7 @@ jobs:
         with:
           sparse-checkout: go/go.mod
           persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go/go.mod
           cache: false
