@@ -81,4 +81,4 @@ loop cancels the request.
 
 See [every exported type](https://pkg.go.dev/aro.computer/ai) and the
 [runnable examples](example_test.go). To change the client, read
-[contributing](../CONTRIBUTING.md#work-on-the-go-client).
+[contributing](../.github/CONTRIBUTING.md#work-on-the-go-client).

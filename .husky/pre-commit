@@ -16,6 +16,14 @@ if command -v gofmt > /dev/null; then
   fi
 fi
 
+# Stop unformatted Rust, as CI's rust job would.
+if command -v rustfmt > /dev/null; then
+  unformatted=$(git diff --cached --name-only --diff-filter=ACMR -z -- 'rust/*.rs' | xargs -0 -r rustfmt --check --edition 2024 -l 2> /dev/null || true)
+  if [ -n "$unformatted" ]; then
+    printf '%s\npre-commit: run cargo fmt in rust/.\n' "$unformatted" >&2
+    exit 1
+  fi
+fi
 # Stop leftover merge conflict markers in staged files.
 markers=$(git diff --cached --name-only --diff-filter=ACMR -z | xargs -0 -r git grep --cached -nE '^(<{7}|>{7})( |$)' -- || true)
 if [ -n "$markers" ]; then

@@ -168,7 +168,7 @@ CI only when asked.
   values and never paste credentials or private transcripts.
 - A feature idea says what the application is trying to do, what it uses today
   and what a successful turn looks like.
-- Report vulnerabilities privately, as [SECURITY.md](SECURITY.md) says.
+- Report vulnerabilities privately, as [SECURITY.md](.github/SECURITY.md) says.
 
 ## Releases
 
