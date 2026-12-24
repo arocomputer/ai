@@ -3,7 +3,7 @@
 Choose where to send requests, then call `connect` with `provider/model`
 and a key for that provider. Your app reads the environment variables.
 You can reuse the client across conversations. Where this guide passes
-`key: ""`, leave `Key` out in Go.
+`key: ""`, leave `Key` out in Go and `key` out in Rust.
 
 | Provider | Default API | Supply |
 | --- | --- | --- |
@@ -53,6 +53,22 @@ func Connect() (*ai.Client, error) {
 }
 ```
 
+```rs
+use ai::{Client, Error, Options, connect};
+
+pub fn claude() -> Result<Client, Error> {
+    let model = std::env::var("MODEL").unwrap_or_default();
+    let key = std::env::var("ANTHROPIC_API_KEY").unwrap_or_default();
+    connect(
+        &format!("anthropic/{model}"),
+        Options {
+            key: key.into(),
+            ..Default::default()
+        },
+    )
+}
+```
+
 Keep keys on the server or in a local user's secure store. For ChatGPT plan
 access, [add ChatGPT sign-in](chatgpt.md). The Anthropic connection requires
 an API key. Claude subscription tokens are unsupported.
@@ -77,7 +93,7 @@ alias so your app can refer to it by name.
 llama-server -m /path/to/model.gguf --alias local --host 127.0.0.1 --port 8080
 ```
 
-Save this as `local.mts` or `main.go`. The preset uses
+Save this as `local.mts`, `main.go` or `src/main.rs`. The preset uses
 `http://127.0.0.1:8080/v1` and streaming Chat Completions by default.
 An empty key sends no authorization header.
 
@@ -127,9 +143,33 @@ func main() {
 }
 ```
 
-Run `bun local.mts`, `node local.mts` or `go run .`. If you changed the port, pass
+```rs
+use std::time::Duration;
+
+use ai::{Options, Outcome, Timeout, Turn, connect, user};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let options = Options {
+        timeout: Timeout::total(Duration::from_secs(60)),
+        ..Default::default()
+    };
+    let client = connect("llama.cpp/local", options)?;
+
+    let turn = Turn::new([user("Explain what a preview server does in one sentence.")]);
+    let reply = client.generate(turn).await?;
+    if reply.outcome != Outcome::Text {
+        return Err(reply.outcome.as_str().into());
+    }
+    println!("{}", reply.text);
+    Ok(())
+}
+```
+
+Run `bun local.mts`, `node local.mts`, `go run .` or `cargo run`. If you changed the port, pass
 `baseURL: "http://127.0.0.1:9000/v1"` with your port. If you enabled
 authentication, pass the server key as `key`. In Go, set `BaseURL` and `Key`.
+In Rust, set `base_url` and `key`.
 
 For tool calls, choose a model and chat template that support them.
 On llama.cpp builds with a Responses endpoint, set `protocol: "responses"`
@@ -162,6 +202,19 @@ func Connect() (*ai.Client, error) {
 		BaseURL:  "http://127.0.0.1:1234/v1",
 		Protocol: ai.ProtocolChat,
 	})
+}
+```
+
+```rs
+use ai::{Client, Error, Options, Protocol, connect};
+
+pub fn custom() -> Result<Client, Error> {
+    let options = Options {
+        base_url: "http://127.0.0.1:1234/v1".into(),
+        protocol: Some(Protocol::Chat),
+        ..Default::default()
+    };
+    connect("custom/your-model-id", options)
 }
 ```
 
@@ -198,7 +251,7 @@ before supplying a key. For a different compatible gateway use `custom`.
 For expiring credentials, pass an async function as `key`. Ai calls
 it with `false` for the first request. After an HTTP 401, Ai calls it
 with `true` and tries once more. In Go, set `KeyFunc` instead of `Key`. It also
-receives the request's context. Return the refreshed key or throw. If
+receives the request's context. In Rust, pass `Key::supply` an async closure. Return the refreshed key or throw. If
 a service rotates refresh tokens, serialize renewal per account and
 persist the replacement before handing it to another request.
 
@@ -209,4 +262,7 @@ Select trusted endpoints in application code. If you use a URL from a user or
 wrong host. Use HTTPS for remote providers. Ai rejects redirects. If
 you supply a custom `fetch`, enforce the same redirect policy and honor
 the request's abort signal. In Go, `HTTPClient` replaces the default client. Ai
-still refuses redirects, and its transport must honor cancellation.
+still refuses redirects, and its transport must honor cancellation. In Rust,
+`transport` takes anything that implements `ai::http::Transport`. It must not
+follow redirects, and dropping its future or the response body must stop the
+transfer.

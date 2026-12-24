@@ -7,7 +7,7 @@ model list for availability.
 ## Run a check
 
 Start a [local server](providers.md#local-servers) with the alias `local`,
-then save this as `check.mts` or `main.go`.
+then save this as `check.mts`, `main.go` or `src/main.rs`.
 
 ```ts
 import { connect } from "@arocomputer/ai"
@@ -55,7 +55,36 @@ func main() {
 }
 ```
 
-Run `node check.mts`, `bun check.mts` or `go run .`. This example sends up to four
+```rs
+use std::time::Duration;
+
+use ai::{Options, ProbeOptions, Timeout, connect};
+
+#[tokio::main]
+async fn main() -> Result<(), ai::Error> {
+    let options = Options {
+        timeout: Timeout::total(Duration::from_secs(60)),
+        ..Default::default()
+    };
+    let client = connect("llama.cpp/local", options)?;
+
+    let checks = ProbeOptions {
+        streaming: true,
+        tools: true,
+        recovery: true,
+        ..Default::default()
+    };
+    for (name, result) in client.probe(checks).await? {
+        println!(
+            "{name:?} {:?} {:?} {:?}",
+            result.status, result.reason, result.elapsed
+        );
+    }
+    Ok(())
+}
+```
+
+Run `node check.mts`, `bun check.mts`, `go run .` or `cargo run`. This example sends up to four
 model turns. Creating a client sends none. Probes use synthetic inputs
 and never execute tools or read your conversations. They use the client's
 credential, timeout and retry settings. Retries and credential renewal
@@ -88,7 +117,7 @@ the server reported.
   endpoint, credentials and timeout. An HTTP status is included when available.
 
 Omitted checks have no result. Cancelling the signal or context stops the run
-with an error. A check reports its turn count and elapsed time. `firstText` measures time from the start of that check to
+with an error. In Rust, drop the future. A check reports its turn count and elapsed time. `firstText` measures time from the start of that check to
 the first text delta. Tool-only replies may have none. Input and output
 counts are totals across the check when all turns reported usage.
 

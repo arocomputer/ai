@@ -416,6 +416,16 @@ pub struct Turn {
     pub on_stats: Option<Callback<Stats>>,
 }
 
+impl Turn {
+    /// A turn with these messages and nothing else set.
+    pub fn new(messages: impl Into<Vec<Message>>) -> Turn {
+        Turn {
+            messages: messages.into(),
+            ..Turn::default()
+        }
+    }
+}
+
 /// A turn bound to a model, as a [`Provider`] receives it.
 #[derive(Clone, Debug, Default)]
 pub struct Request {

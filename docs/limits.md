@@ -11,6 +11,8 @@ Set `timeout` on `connect` to a number of milliseconds for the whole turn, or
 limit each phase with `timeout: { total: 30_000, firstByte: 10_000, idle: 5_000 }`.
 Use positive integers. In Go, write
 `Timeout: ai.Timeout{Total: 30 * time.Second, FirstByte: 10 * time.Second}`.
+In Rust, write `timeout: Timeout::total(Duration::from_secs(30))`, or set the
+`first_byte` and `idle` fields of `Timeout` as well.
 There's no timeout by default.
 
 | Field | Stops the request when |
@@ -21,14 +23,15 @@ There's no timeout by default.
 
 A heartbeat resets the idle timer. Keep a total deadline when a provider
 can keep a connection open without sending an answer. The total deadline
-raises `TimeoutError`, or `context.DeadlineExceeded` in Go. A first-byte or idle
+raises `TimeoutError`, `context.DeadlineExceeded` in Go or `Error::Deadline` in Rust. A first-byte or idle
 timeout raises `ProviderError` with code `first_byte_timeout` or `idle_timeout`.
 
 Pass `signal: AbortSignal.timeout(30_000)` to `generate` for a 30-second
 deadline. To support a Cancel button, pass an `AbortController`'s signal
 and call `controller.abort()` when the user cancels. Combine signals with
 `AbortSignal.any` when either event should stop the request. In Go, use the
-context for both.
+context for both. In Rust, drop the future to cancel, or wrap it in
+`tokio::time::timeout`.
 
 Set `maxTokens` to a positive integer to limit the tokens a reply can use.
 Chat Completions and Messages send `max_tokens`. On Claude it covers thinking
@@ -40,7 +43,8 @@ spending limits in your application.
 
 Set `limits` on `connect` in bytes. For example, `limits: { event: 524288 }`
 caps a single server-sent event at 512 KiB. In Go, that's
-`Limits: ai.Limits{Event: 512 << 10}`. Other limits keep their defaults.
+`Limits: ai.Limits{Event: 512 << 10}`, and in Rust
+`limits: Limits { event: 512 << 10, ..Default::default() }`. Other limits keep their defaults.
 
 | Key | Default | What it counts |
 | --- | --- | --- |
@@ -66,8 +70,8 @@ lower-level provider such as `chat`, `responses` or `anthropic` with
 `retry`.
 
 To try this with a [local server](providers.md#local-servers), save the
-example as `retry.mts` or `main.go`, set `MODEL` and adjust the URL and key for your
-server. Run `bun retry.mts`, `node retry.mts` or `go run .`. The reply goes to standard
+example as `retry.mts`, `main.go` or `src/main.rs`, set `MODEL` and adjust the URL and key for your
+server. Run `bun retry.mts`, `node retry.mts`, `go run .` or `cargo run`. The reply goes to standard
 output and each attempt's timing goes to standard error.
 
 ```ts
@@ -132,6 +136,47 @@ func main() {
 	if reply.Outcome != ai.OutcomeText {
 		log.Fatal(reply.Outcome)
 	}
+}
+```
+
+```rs
+use std::io::Write;
+use std::time::Duration;
+
+use ai::protocols::chat;
+use ai::{Callback, Endpoint, Outcome, Request, RetryPolicy, Stats, Turn, retry, user};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let local = chat(Endpoint {
+        base_url: "http://127.0.0.1:11434/v1".into(),
+        ..Default::default()
+    });
+    let policy = RetryPolicy {
+        attempts: 2,
+        budget: Duration::from_secs(10),
+        slow: Duration::from_secs(3),
+    };
+    let client = retry(local, policy);
+
+    let request = Request {
+        model: std::env::var("MODEL")?,
+        turn: Turn {
+            on_stats: Some(Callback::new(|s: &Stats| {
+                eprintln!("{} {:?} {:?}", s.requests, s.first_text, s.elapsed)
+            })),
+            ..Turn::new([user("What does port in use mean?")])
+        },
+        on_text: Some(Callback::new(|text: &str| {
+            print!("{text}");
+            let _ = std::io::stdout().flush();
+        })),
+    };
+    let reply = tokio::time::timeout(Duration::from_secs(12), client.generate(request)).await??;
+    if reply.outcome != Outcome::Text {
+        return Err(reply.outcome.as_str().into());
+    }
+    Ok(())
 }
 ```
 

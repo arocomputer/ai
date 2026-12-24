@@ -1,6 +1,6 @@
 # Install Ai
 
-Add Ai to a TypeScript or Go project. Use it where you can keep provider
+Add Ai to a TypeScript, Go or Rust project. Use it where you can keep provider
 credentials private, such as a server or a local app.
 
 ## TypeScript
@@ -33,9 +33,30 @@ Go records the exact version in `go.mod`, and it changes only when you ask. Save
 each example as `main.go` in a directory of its own. Files that start with
 `package preview` are functions to copy into your own package.
 
+## Rust
+
+You need Rust 1.85 or newer. In an empty directory, run `cargo init` first.
+
+```sh
+cargo add aroai --features testing
+cargo add tokio --features macros,rt-multi-thread,time
+cargo add serde --features derive
+cargo add serde_json schemars
+```
+
+The crate is `aroai` and the library in it is `ai`, so the guides write
+`use ai::connect`. Ai runs on [Tokio](https://tokio.rs). The `testing` feature
+adds the scripted model, and the guides use `serde`, `serde_json` and `schemars`
+for typed answers and tools. Save each example as `src/main.rs`. Files without a
+`main` function are functions to copy into your own crate.
+
+If your project also uses the unrelated `ai` crate, rename this one in
+`Cargo.toml` with `preview = { package = "aroai", version = "…" }` and write
+`use preview::connect`.
+
 ## Check the import
 
-Save this as `check.mts` or `main.go`.
+Save this as `check.mts`, `main.go` or `src/main.rs`.
 
 ```ts
 import { user } from "@arocomputer/ai"
@@ -57,8 +78,14 @@ func main() {
 }
 ```
 
-Run `bun check.mts`, `node check.mts` or `go run .`. You should see `user`. This
-sends no request and reads no key. Next, [get your first reply](first.md).
+```rs
+fn main() {
+    println!("{:?}", ai::user("Ready"));
+}
+```
+
+Run `bun check.mts`, `node check.mts`, `go run .` or `cargo run`. You should see `user`, or
+`User { text: "Ready" }` in Rust. This sends no request and reads no key. Next, [get your first reply](first.md).
 
 ## Work from a checkout
 
@@ -78,6 +105,4 @@ The last command prints `Preview port 4173` without a key or a network request.
 To try an unreleased change in your own TypeScript project, run `bun pm pack` in
 the checkout, then `bun add /path/to/arocomputer-ai-VERSION.tgz` in the project.
 In a Go project, run `go mod edit -replace aro.computer/ai=/path/to/ai/go`.
-
-For Rust, the [bridge example](../test/consumer/README.md#rust) runs the
-TypeScript client in a Node process.
+In a Rust project, run `cargo add aroai --path /path/to/ai/rust`.

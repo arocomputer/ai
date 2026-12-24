@@ -15,9 +15,10 @@ model access or particular programming language is required.
 5. Repeat without the final event. The turn must fail even though the tool call
    looks complete. No call may be executed.
 
-The [TypeScript runner](../test/contract.test.ts) and [native Go client](../go/README.md)
-read these files directly. Add a portable fixture for each newly supported
-behavior, and keep both clients passing it. When the clients disagree,
+The [TypeScript runner](../test/contract.test.ts), [native Go client](../go/README.md)
+and [native Rust client](../rust/README.md) read these files directly. Add a
+portable fixture for each newly supported behavior, and keep every client
+passing it. When the clients disagree,
 TypeScript is the reference.
 
 ## Failure and replay cases

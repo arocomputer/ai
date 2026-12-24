@@ -1,9 +1,11 @@
 # Working on Ai
 
-Ai streams one model turn from TypeScript, on Node.js 24+ and Bun, and from Go.
+Ai streams one model turn from TypeScript, on Node.js 24+ and Bun, from Go and
+from Rust.
 Applications own the
 conversation, credentials, permissions, tool execution and decision to continue.
-Keep both clients free of runtime dependencies.
+Keep the TypeScript and Go clients free of runtime dependencies, and the Rust
+client's few.
 
 ## Commands
 
@@ -18,11 +20,12 @@ Use the Bun version in [.bun-version](.bun-version). Run commands from the root.
 | `./x bench` | Short-turn latency and throughput against loopback fetch |
 | `./x stress` | Retained memory and handles over 10,000 turns on Node |
 | `./x go` | Format-check, vet and race-test the native Go client against portable fixtures, then build a consumer and the guides' Go samples from a separate module |
+| `./x rust` | Format-check, lint and test the native Rust client against portable fixtures, then build a consumer and the guides' Rust samples against the packaged crate |
 | `./x bridge` | Rust caller using the Node bridge |
 | `./x lint` | TypeScript with `bun lint` (rules in `bunfig.toml`); actions, shell scripts and ruleset JSON with actionlint, ShellCheck and jq |
 | `sh .github/rulesets/check.sh` | Compare live GitHub rulesets with the repository using authenticated `gh` and jq |
 
-Run check, test and verify before review. Run `./x go` for Go or shared fixture changes. Run bridge for example, package
+Run check, test and verify before review. Run `./x go` for Go or shared fixture changes and `./x rust` for Rust or shared fixture changes. Run bridge for example, package
 or bridge changes and lint for infrastructure changes. Report skipped checks
 and missing tools. Keep provider accounts, live calls and operator credentials
 out of tests. Run hosted checks only by explicit request outside CI.
@@ -33,13 +36,14 @@ See [verification](bench/README.md) for commands and scope.
 | Task | Start here |
 | --- | --- |
 | Native Go client, one file per `ts/` module | `go/`, its topic packages and `fixtures/` |
+| Native Rust client, one file per `ts/` module | `rust/src/`, its topic modules and `fixtures/` |
 | Public exports and shared types | `ts/index.ts`, `ts/turn.ts` |
 | Client setup, streaming, retries and typed tools | `ts/client/` |
 | models.dev discovery and cost estimates | `ts/models/catalog.ts`, `ts/models/cost.ts` |
 | Protocol encoders, decoders and turn validation | `ts/protocols/` |
 | Trusted endpoints and account connections | `ts/providers/` |
 | HTTP, SSE, JSON, deadlines and byte limits | `ts/transport/` |
-| Validator schemas and the scripted test model | `ts/schema.ts`, `ts/script.ts`, `go/aitest/` |
+| Validator schemas and the scripted test model | `ts/schema.ts`, `ts/script.ts`, `go/aitest/`, `rust/src/schema.rs`, `rust/src/testing.rs` |
 | Public guide and identity | [Docs](docs/README.md), [brand assets](.github/brand) |
 | Application examples | [Examples](examples/README.md) |
 | Protocol fixtures and packed examples | [Fixtures](fixtures/README.md), [consumer](test/consumer/README.md) |
@@ -52,7 +56,9 @@ Keep `ts/index.ts` for package exports. Internal modules import their dependenci
 directly. The topic entry points map to `ts/models/index.ts`,
 `ts/protocols/index.ts`, `ts/script.ts` for `/test`, and `openrouter.ts`,
 `opencode.ts` and `chatgpt.ts` in `ts/providers/`. Go has a package for each
-topic except protocols, and calls its test package `aitest`.
+topic except protocols, and calls its test package `aitest`. Rust has a module
+for each topic, with the sign-in helpers under `ai::providers` and the test
+module called `ai::testing`.
 
 ## Working rules
 
@@ -61,9 +67,11 @@ topic except protocols, and calls its test package `aitest`.
   Leave merging to the owner unless they explicitly authorize it.
 - Write the product name **Ai**. Keep the npm scope and imports lowercase.
   Each client installs by the product's plain name in its ecosystem's form:
-  `@arocomputer/ai` on npm, `aro.computer/ai` in Go. The language appears
-  only in folders, tags and labels (`go/`, `go/v0.2.0`, `go: client`, and
-  `ts/`, `ts/v0.2.0`, `ts: client`). Each client has its own version and
+  `@arocomputer/ai` on npm, `aro.computer/ai` in Go. On crates.io the plain
+  name belongs to someone else, so the crate is `aroai` and its library is
+  `ai`. The language appears
+  only in folders, tags and labels (`go/`, `go/v0.2.0`, `go: client`,
+  `rust/`, `rust/v0.2.0`, `rust: client`, and `ts/`, `ts/v0.2.0`, `ts: client`). Each client has its own version and
   releases on its own.
 - Preserve `@arocomputer/ai` and its topic entry points. Keep wire
   encoding and decoding together. Keep provider-specific data out of other
@@ -74,12 +82,14 @@ topic except protocols, and calls its test package `aitest`.
 - Add focused regressions using synthetic inputs. Put portable cases in
   `fixtures/`. Document public contracts and non-obvious constraints.
   Update affected examples and docs with the code.
-- TypeScript is the reference. Change behavior in both `ts/` and `go/`
-  with a fixture both clients run. Keep the Go module on the standard library.
-- Write the guides for both languages. Follow each `ts` sample in `docs/` directly
-  with its `go` one, and say in the text where Go differs. The site shows the pair
-  as one sample with a switch. Every sample is a whole file, and `./x verify` and
-  `./x go` compile them.
+- TypeScript is the reference. Change behavior in `ts/`, `go/` and `rust/`
+  with a fixture every client runs. Keep the Go module on the standard library.
+  Keep the Rust crate on Tokio and reqwest, and add a dependency only when the
+  alternative is writing cryptography or HTTP by hand.
+- Write the guides for all three languages. Follow each `ts` sample in `docs/` directly
+  with its `go` one and then its `rs` one, and say in the text where Go or Rust differs. The site shows them
+  as one sample with a switch. Every sample is a whole file, and `./x verify`,
+  `./x go` and `./x rust` compile them.
 - Pin Actions by full commit SHA. Keep PR jobs read-only. Preserve the
   `ci` check and its failure behavior. Coordinate any required check
   change with the live GitHub ruleset.
@@ -93,12 +103,12 @@ topic except protocols, and calls its test package `aitest`.
 ## Releases
 
 - Record user-visible changes in `CHANGELOG.md` under the client they reach,
-  `## ts/Unreleased` or `## go/Unreleased`, using `### New`, `### Improved`
+  `## ts/Unreleased`, `## go/Unreleased` or `## rust/Unreleased`, using `### New`, `### Improved`
   or `### Fixed`. A release with a lot in it opens with `### Highlights`: up to
   four new or improved things, each `**Short title.** One or two sentences.`,
-  and not repeated in the lists below. The site shows those and folds the rest. A change to both clients gets a line in each. Leave out
+  and not repeated in the lists below. The site shows those and folds the rest. A change to several clients gets a line in each. Leave out
   empty headings. A section with notes needs a title line above its lists.
-  Keep both Unreleased sections on top and the releases of both clients below
+  Keep the Unreleased sections on top and the releases of every client below
   them in one list, newest first, the higher version first on the same day.
 - Keep a bullet to one sentence where you can. Give it at most one link, at
   its end, and only when the reader needs the page to act. Link each page once
@@ -110,13 +120,15 @@ topic except protocols, and calls its test package `aitest`.
   version. Go's `v0.1.0` is taken: Go's module proxy cached it from a tag
   since deleted, so the first Go release is `v0.1.1` or later. Never
   choose a number, infer a bump from the changes or apply a version schedule.
+  The Rust crate stays at `0.0.0` in the repository: its release workflow sets
+  the tag's version when it packages the crate.
 - Confirm the intended action. Running the release workflow only opens the
   release pull request; merging that pull request is the release. A version
   suggestion or a successful check alone grants no release authority.
 - Follow the [release procedure](.github/operations.md#releases). Only run
   the workflow, merge its pull request, push a tag or approve the `Release` environment when the owner
-  authorizes it for the exact version. Never publish to npm from a machine:
-  the Release workflow does it.
+  authorizes it for the exact version. Never publish to npm or crates.io from
+  a machine: the Release workflow does it.
 
 ## Skills
 
@@ -136,5 +148,5 @@ The prose commands are adapted from [arocomputer/plugins](https://github.com/aro
 
 What the `/decomment` command needs to know about this repository.
 
-- **What we can't change:** Node.js, Bun, Go's toolchain and standard library, provider protocols and OAuth.
-- **Checks:** `./x check`, `./x test` and `npm pack --dry-run`, and `./x go` when Go or a fixture changed.
+- **What we can't change:** Node.js, Bun, Go's toolchain and standard library, Rust's toolchain and the crates it depends on, provider protocols and OAuth.
+- **Checks:** `./x check`, `./x test` and `npm pack --dry-run`, `./x go` when Go or a fixture changed, and `./x rust` when Rust or a fixture changed.

@@ -6,7 +6,7 @@ only the messages you include in each request.
 
 ## Ask a follow-up
 
-Save this as `chat.mts` or `main.go` in [your project](install.md). Set the
+Save this as `chat.mts`, `main.go` or `src/main.rs` in [your project](install.md). Set the
 [OpenAI environment variables](first.md#stream-a-live-reply). Both requests
 can incur charges.
 
@@ -71,7 +71,56 @@ func main() {
 }
 ```
 
-Run `bun chat.mts`, `node chat.mts` or `go run .`. The first reply should give port
+```rs
+use std::time::Duration;
+
+use ai::{Client, Message, Options, Outcome, Timeout, Turn, connect, user};
+
+async fn ask(
+    client: &Client,
+    messages: &mut Vec<Message>,
+    text: &str,
+) -> Result<String, Box<dyn std::error::Error>> {
+    let question = user(text);
+    let mut transcript = messages.clone();
+    transcript.push(question.clone());
+    let reply = client.generate(Turn::new(transcript)).await?;
+    if reply.outcome != Outcome::Text {
+        return Err(reply.outcome.as_str().into());
+    }
+    messages.extend([question, reply.message]);
+    Ok(reply.text)
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let model = std::env::var("MODEL")?;
+    let options = Options {
+        key: std::env::var("OPENAI_API_KEY")?.into(),
+        timeout: Timeout::total(Duration::from_secs(30)),
+        ..Default::default()
+    };
+    let client = connect(&format!("openai/{model}"), options)?;
+    let mut messages = Vec::new();
+
+    println!(
+        "{}",
+        ask(
+            &client,
+            &mut messages,
+            "Port 4173 busy. Listening on 4174. Which port do I open?"
+        )
+        .await?
+    );
+    println!(
+        "{}",
+        ask(&client, &mut messages, "Why did it change?").await?
+    );
+    Ok(())
+}
+```
+
+Run `bun chat.mts`, `node chat.mts`, `go run .` or `cargo run`. The first reply should give port
 `4174`. The second should explain that port `4173` was busy.
 
 The example saves only successful exchanges. Use separate histories for

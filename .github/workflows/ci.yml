@@ -80,7 +80,47 @@ jobs:
             exit 1
           fi
 
-  # The Rust example, run against the built package.
+  # The native Rust client: format, lints, tests over the shared fixtures, docs
+  # and a consumer built against the packaged crate. It needs neither Node nor
+  # Bun. Linux also builds with the oldest Rust the crate supports.
+  rust:
+    name: rust (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux, os: ubuntu-24.04 }
+          - { name: macos, os: macos-15 }
+          - { name: windows, os: windows-2025 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt
+          rustup default stable
+      - run: sh .github/ci/rust.sh
+      - name: Build with the oldest supported Rust
+        if: matrix.name == 'linux'
+        working-directory: rust
+        run: |
+          oldest=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml)
+          rustup toolchain install "$oldest" --profile minimal
+          cargo "+$oldest" check --locked --all-features
+      - name: Require a clean checkout
+        run: |
+          changes=$(git status --porcelain)
+          if [ -n "$changes" ]; then
+            printf '%s\n' "$changes"
+            exit 1
+          fi
+  # A Rust caller of the TypeScript client, run against the built package.
   e2e:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -156,11 +196,17 @@ jobs:
         run: |
           GOBIN="$RUNNER_TEMP/bin" go install golang.org/x/vuln/cmd/govulncheck@v1.9.0
           "$RUNNER_TEMP/bin/govulncheck" ./...
-
+      - name: Check the Rust client for known vulnerabilities
+        run: |
+          archive="$RUNNER_TEMP/cargo-audit.tgz"
+          curl -fsSL --retry 3 https://github.com/rustsec/rustsec/releases/download/cargo-audit%2Fv0.23.0/cargo-audit-x86_64-unknown-linux-gnu-v0.23.0.tgz -o "$archive"
+          echo "b77993532b253fcbf550996d7716465ec3d734d4e74e7f87bfb65a19add0fb59  $archive" | sha256sum -c -
+          tar -C "$RUNNER_TEMP" -xzf "$archive" --strip-components 1 cargo-audit-x86_64-unknown-linux-gnu-v0.23.0/cargo-audit
+          "$RUNNER_TEMP/cargo-audit" audit --file rust/Cargo.lock --deny warnings
   # The one check dev's ruleset requires: it passes only when every job above did.
   gate:
     name: ci
-    needs: [unit, go, e2e, lint, audit]
+    needs: [unit, go, rust, e2e, lint, audit]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

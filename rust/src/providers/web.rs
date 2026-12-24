@@ -21,6 +21,7 @@ pub(crate) fn base64url(data: &[u8]) -> String {
 }
 
 /// Decodes unpadded URL-safe base64. `None` for any other text.
+#[cfg_attr(not(feature = "chatgpt"), allow(dead_code))]
 pub(crate) fn base64url_decode(text: &str) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(text.len() * 3 / 4);
     for chunk in text.as_bytes().chunks(4) {

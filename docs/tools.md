@@ -7,7 +7,7 @@ sends the result back with the same call ID. To see an exchange without a key,
 
 ## Offer one tool
 
-Save this as `tools.mts` or `main.go` in [your project](install.md). Choose a model with
+Save this as `tools.mts`, `main.go` or `src/main.rs` in [your project](install.md). Choose a model with
 [tool support](catalog.md#check-a-model) and set the
 [OpenAI environment variables](first.md#stream-a-live-reply). The example
 makes up to two billable requests.
@@ -98,12 +98,66 @@ func main() {
 }
 ```
 
-Run `bun tools.mts`, `node tools.mts` or `go run .`. Expect a reply mentioning `4173`.
+```rs
+use std::time::Duration;
+
+use ai::{Choice, Options, Outcome, Timeout, Tool, Turn, answer, connect, user};
+use serde_json::{Map, Value, json};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let model = std::env::var("MODEL")?;
+    let options = Options {
+        key: std::env::var("OPENAI_API_KEY")?.into(),
+        timeout: Timeout::total(Duration::from_secs(30)),
+        ..Default::default()
+    };
+    let client = connect(&format!("openai/{model}"), options)?;
+
+    let port = 4173;
+    let mut messages = vec![user("Use preview_port to find my preview port.")];
+    let tools = vec![Tool::new(
+        "preview_port",
+        "Read the current preview port for this project.",
+        json!({"type": "object", "properties": {}, "additionalProperties": false}),
+    )];
+    let turn = Turn {
+        tools: tools.clone(),
+        choice: Some(Choice::Named("preview_port".into())),
+        ..Turn::new(messages.clone())
+    };
+    let first = client.generate(turn).await?;
+    let [call] = first.calls.as_slice() else {
+        return Err("Expected exactly one tool call".into());
+    };
+    let arguments: Map<String, Value> = serde_json::from_str(&call.arguments)?;
+    if first.outcome != Outcome::Tools || call.name != "preview_port" || !arguments.is_empty() {
+        return Err("Unexpected tool or arguments".into());
+    }
+
+    messages.extend([first.message.clone(), answer(call, port.to_string())]);
+
+    let turn = Turn {
+        tools,
+        choice: Some(Choice::None),
+        ..Turn::new(messages)
+    };
+    let next = client.generate(turn).await?;
+    if next.outcome != Outcome::Text {
+        return Err("Expected a final answer".into());
+    }
+    println!("{}", next.text);
+    Ok(())
+}
+```
+
+Run `bun tools.mts`, `node tools.mts`, `go run .` or `cargo run`. Expect a reply mentioning `4173`.
 In your own app, replace the fixed port with the value your tool looks up.
 
 The example accepts one tool call followed by a text answer. If the model
 answers immediately or requests another call, the example stops with an
-error. Both requests share a 30-second deadline.
+error. Both requests share a 30-second deadline. In Rust, the timeout on
+`connect` gives each request its own.
 
 ## Choose a tool
 
@@ -118,6 +172,8 @@ Set `choice` for each turn of `generate` or `stream`. For a reviewer that must r
 | `"none"` | No calls |
 
 In Go, these are `ai.Auto`, `ai.Required`, `ai.Named("preview_port")` and `ai.None`.
+In Rust, they are `Choice::Auto`, `Choice::Required`,
+`Choice::Named("preview_port".into())` and `Choice::None`, inside `Some`.
 
 Omit the field to keep the provider default and check tool names yourself.
 If a completed reply violates an explicit choice, Ai rejects it with
@@ -136,7 +192,8 @@ with a weaker choice.
 ## Parse a typed batch
 
 Wrap a tool in `tool`, or `ai.JSONTool` in Go, to have its arguments checked and
-typed. In TypeScript, with a schema from [Zod or a similar library](structured.md#choose-a-validator), one
+typed. In Rust, `ai::tool` also takes the schema from your type, and the model
+reads the type's doc comments. In TypeScript, with a schema from [Zod or a similar library](structured.md#choose-a-validator), one
 definition tells the model what to send, checks what came back and gives
 `args` its type. The TypeScript example needs `bun add zod`.
 
@@ -188,6 +245,33 @@ func Projects(calls []ai.Call) ([]string, error) {
 }
 ```
 
+```rs
+use ai::{Call, Error, Tool, decode, tool};
+use schemars::JsonSchema;
+use serde::Deserialize;
+
+/// The arguments of preview_port. The model reads these comments.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Lookup {
+    /// The project's name.
+    pub project: String,
+}
+
+/// Checks that a call's arguments decode into a `Lookup`.
+pub fn lookup() -> Tool {
+    tool::<Lookup>("preview_port", "Read a project's preview port.")
+}
+
+pub fn projects(calls: &[Call]) -> Result<Vec<String>, Error> {
+    let parsed = decode(calls, &[lookup()])?;
+    let lookups = parsed
+        .into_iter()
+        .filter_map(|call| call.into_args::<Lookup>().ok());
+    Ok(lookups.map(|lookup| lookup.project).collect())
+}
+```
+
 Offer `lookup` in `tools`. For a tools outcome, pass `reply.calls` to `projects`.
 `decode` fails on duplicate JSON keys, duplicate call IDs, unknown
 tools or arguments that don't match. Validation must be synchronous and
@@ -196,7 +280,8 @@ free of side effects. Authorize each project before running any tool.
 With plain JSON Schema in TypeScript, add a `parse` function that returns the
 arguments or throws. In Go, `JSONTool` decodes into your struct and rejects unknown
 fields, but a missing field keeps its zero value. Set `Parse` on the tool to check
-more than that.
+more than that. In Rust, serde decodes into your type and fails on a missing
+field. Add `#[serde(deny_unknown_fields)]` to reject extra ones.
 The [order lookup example](../examples/orders.ts) shows how to restrict
 a model to the requested record and keep the original status visible.
 
