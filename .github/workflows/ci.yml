@@ -33,11 +33,12 @@ jobs:
           package-manager-cache: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
-          bun-version-file: .bun-version
+          bun-version-file: ts/.bun-version
       - run: bun install --frozen-lockfile --ignore-scripts
-      - run: bun run check
-      - run: bun run test
-      - run: bun run verify
+        working-directory: ts
+      - run: ./x check
+      - run: ./x test
+      - run: ./x verify
       # Checks and builds must not leave files behind that a commit forgot.
       - name: Require a clean checkout
         run: |
@@ -129,7 +130,7 @@ jobs:
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
-          bun-version-file: .bun-version
+          bun-version-file: ts/.bun-version
       - name: Install actionlint
         run: |
           archive="$RUNNER_TEMP/actionlint.tar.gz"
@@ -139,7 +140,8 @@ jobs:
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       # The type-aware rules need Node's types.
       - run: bun install --frozen-lockfile --ignore-scripts
-      - run: bun run lint
+        working-directory: ts
+      - run: ./x lint
 
   audit:
     runs-on: ubuntu-24.04
@@ -161,8 +163,9 @@ jobs:
             --config "$RUNNER_TEMP/gitleaks.toml"
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
-          bun-version-file: .bun-version
+          bun-version-file: ts/.bun-version
       - name: Check npm dependencies for known vulnerabilities
+        working-directory: ts
         run: bun audit
       # go.mod's go line is the oldest Go the client supports, and people build
       # it with their own Go. Scan with the newest patch of that release, so

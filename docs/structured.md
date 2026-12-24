@@ -231,7 +231,7 @@ fields that failed. Its `reply` still carries the text and its usage. In Go,
 `Parse` returns the rejected `Reply` beside the error. In Rust, `Error::Answer`
 holds it.
 
-For a second example, [route a support ticket](../examples/triage.ts).
+For a second example, [route a support ticket](../ts/examples/triage.ts).
 The app checks a proposed queue against a list and verifies the model's
 quote against the original ticket.
 

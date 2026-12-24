@@ -27,4 +27,4 @@ awk -v language="$language" -v out="$out" '
     next
   }
   inside { text = text $0 "\n" }
-' README.md go/README.md rust/README.md docs/*.md
+' README.md ts/README.md go/README.md rust/README.md docs/*.md

@@ -26,7 +26,7 @@ trap 'rm -rf "$work"' EXIT
 tar -xzf target/package/aroai-*.crate -C "$work"
 mv "$work"/aroai-* "$work/aroai"
 mkdir -p "$work/consumer/src" "$work/consumer/examples" "$work/consumer/tests"
-cp ../test/consumer/rust/main.rs "$work/consumer/src/"
+cp ../consumers/rust/main.rs "$work/consumer/src/"
 # The client's lock file pins what the consumer resolves.
 cp Cargo.lock "$work/consumer/"
 samples=$(pwd)/../.github/ci/samples.sh

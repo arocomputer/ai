@@ -1,6 +1,6 @@
 # Contributing to Ai
 
-Use Node.js 24 or newer and the Bun version in [.bun-version](../.bun-version).
+Use Node.js 24 or newer and the Bun version in [.bun-version](../ts/.bun-version).
 Run these commands in a clean checkout.
 
 ```sh
@@ -25,7 +25,7 @@ Use the Go version in [go/go.mod](../go/go.mod) or newer. `./x go` runs
 [go.sh](ci/go.sh). With only Go and a POSIX shell, you can run
 `sh .github/ci/go.sh` without Node or Bun. The script checks formatting
 and module tidiness, vets the code and runs race tests on the shared
-fixtures. It also builds [a consumer](../test/consumer/go/main.go) and every Go
+fixtures. It also builds [a consumer](../consumers/go/main.go) and every Go
 sample in the guides from a separate module. CI runs the script on Linux, macOS and Windows.
 
 TypeScript is the reference. Each Go file ports one module under `ts/`, so
@@ -43,7 +43,7 @@ and the crate stays at `0.0.0` in the repository. Use Rust 1.85 or newer.
 you can run `sh .github/ci/rust.sh` without Node or Bun. The script checks
 formatting, runs Clippy, and tests the shared fixtures with every feature and
 with none. It then packages the crate and builds
-[a consumer](../test/consumer/rust/main.rs) and every Rust sample in the guides
+[a consumer](../consumers/rust/main.rs) and every Rust sample in the guides
 against that package. CI runs the script on Linux, macOS and Windows.
 
 Each Rust file ports one module under `ts/`, like Go's. Change all three clients

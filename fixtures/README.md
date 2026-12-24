@@ -15,7 +15,7 @@ model access or particular programming language is required.
 5. Repeat without the final event. The turn must fail even though the tool call
    looks complete. No call may be executed.
 
-The [TypeScript runner](../test/contract.test.ts), [native Go client](../go/README.md)
+The [TypeScript runner](../ts/test/contract.test.ts), [native Go client](../go/README.md)
 and [native Rust client](../rust/README.md) read these files directly. Add a
 portable fixture for each newly supported behavior, and keep every client
 passing it. When the clients disagree,
@@ -29,7 +29,7 @@ against the returned outcome. An `error` rejects the turn. For `cancelled`,
 cancel synchronously on the first text delta and expect cancellation. Only
 `tools` may expose calls. Compare usage when specified. A null means the reply must not report any.
 
-[The fragmentation test](../test/fragmentation.test.ts) uses 1,200 reproducible
+[The fragmentation test](../ts/test/fragmentation.test.ts) uses 1,200 reproducible
 seeds per protocol to vary line endings, chunk boundaries and the location
 of truncated or invalid UTF-8 data. A valid stream must keep the same text, tool arguments and usage.
 A cut stream must reject the turn. Add a portable case here when a seed

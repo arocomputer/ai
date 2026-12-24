@@ -54,7 +54,7 @@
     },
     "examples": {
       "description": "The examples and consumer checks",
-      "paths": ["examples/**", "test/consumer/**"]
+      "paths": ["ts/examples/**", "consumers/**"]
     }
   }
 }

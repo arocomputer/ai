@@ -1,6 +1,6 @@
 ---
 name: tests
-description: Use when writing, fixing or reviewing tests under test/, Go or Rust tests and fixtures in Ai.
+description: Use when writing, fixing or reviewing tests under ts/test/, Go or Rust tests and fixtures in Ai.
 ---
 
 # Ai's tests

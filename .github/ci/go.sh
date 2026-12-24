@@ -19,7 +19,7 @@ go test -count=1 -race ./...
 module=$(go list -m -f '{{.Dir}}')
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-cp ../test/consumer/go/main.go "$work/"
+cp ../consumers/go/main.go "$work/"
 cd "$work"
 export GOFLAGS=-mod=mod GOPROXY=off
 go mod init example.invalid/consumer 2> /dev/null

@@ -1,0 +1,40 @@
+{
+  "name": "@arocomputer/ai",
+  "version": "0.1.2",
+  "description": "The building blocks for AI. Stream text, handle tool calls and parse structured answers in TypeScript.",
+  "license": "Apache-2.0",
+  "repository": { "type": "git", "url": "git+https://github.com/arocomputer/ai.git", "directory": "ts" },
+  "homepage": "https://github.com/arocomputer/ai/tree/dev/ts#readme",
+  "keywords": ["typescript", "llm", "openai", "anthropic", "tool-calling", "structured-output", "bun", "nodejs"],
+  "type": "module",
+  "sideEffects": false,
+  "engines": { "node": ">=24" },
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./models": { "types": "./dist/models/index.d.ts", "default": "./dist/models/index.js" },
+    "./protocols": { "types": "./dist/protocols/index.d.ts", "default": "./dist/protocols/index.js" },
+    "./openrouter": { "types": "./dist/providers/openrouter.d.ts", "default": "./dist/providers/openrouter.js" },
+    "./opencode": { "types": "./dist/providers/opencode.d.ts", "default": "./dist/providers/opencode.js" },
+    "./test": { "types": "./dist/script.d.ts", "default": "./dist/script.js" },
+    "./chatgpt": { "types": "./dist/providers/chatgpt.d.ts", "default": "./dist/providers/chatgpt.js" }
+  },
+  "files": ["dist", "NOTICE"],
+  "scripts": {
+    "prebuild": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "build": "tsc -p tsconfig.build.json",
+    "check": "bun check",
+    "lint": "bun lint --no-script --max-warnings=0",
+    "test": "node --test 'test/*.test.ts' && bun test ./test/",
+    "stress": "bun run build && node --expose-gc test/stress/turns.ts",
+    "evaluate": "bun run --silent build && node examples/evaluate.ts",
+    "prepack": "cp ../LICENSE ../NOTICE . && npm run build",
+    "prepare": "cd .. && husky"
+  },
+  "publishConfig": { "access": "public" },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "husky": "9.1.7",
+    "typescript": "7.0.2",
+    "zod": "4.6.7"
+  }
+}

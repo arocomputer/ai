@@ -17,15 +17,11 @@ one pull request, with a case in `fixtures/` that every client runs.
 ## Where things live
 
 ```
-ts/  go/  rust/     the three clients
+ts/  go/  rust/     the three clients, each a whole package
 fixtures/           cases every client must pass
 docs/               the public guides, with a sample per language
-examples/           TypeScript applications
-test/               TypeScript tests
-test/consumer/      one application per language that installs the packed client
-test/integration/   loopback HTTP and upgrade checks
-test/stress/        retained memory over many turns
-bench/              latency, the model evaluation script and the verification guide
+consumers/          one application per language that installs the packed client
+bench/              benchmarks and the verification guide
 .github/ci/         the scripts behind ./x
 .github/workflows/  CI, releases, docs and triage
 x                   every command
@@ -44,7 +40,8 @@ Each client has the same parts. Find one by its row.
 | Key checks | None yet | `go/credentials/` | `rust/credentials.rs` |
 | Schemas from a validator or a type | `ts/schema.ts` | `go/tools.go` | `rust/schema.rs` |
 | The scripted test model | `ts/script.ts` | `go/test/` | `rust/script.rs` |
-| Tests | `test/` | `go/*_test.go` | `rust/tests/`, and beside the code |
+| Tests | `ts/test/` | `go/*_test.go` | `rust/tests/`, and beside the code |
+| Example applications | `ts/examples/` | `go/example_test.go` | None yet |
 
 Rust's folders match TypeScript's, and its source sits in `rust/` itself, with
 no `src/`. Go's main package stays in one folder: a Go package is one
@@ -61,33 +58,34 @@ What an application imports beyond the main package:
 | Key checks | None yet | `/credentials` | `ai::credentials` |
 
 `ts/index.ts` holds only the package's exports. Modules inside `ts/` import each
-other directly.
+other directly. The npm package is `ts/` itself: its `package.json`, lock file
+and TypeScript settings live there, beside the source, `test/` and `examples/`.
 
 The rest of the repository:
 
 | For | Read |
 | --- | --- |
 | The public guides and the brand | [Docs](docs/README.md), [brand assets](.github/brand) |
-| Example applications | [Examples](examples/README.md) |
-| Fixtures and the consumer applications | [Fixtures](fixtures/README.md), [consumer](test/consumer/README.md) |
+| Fixtures and the consumer applications | [Fixtures](fixtures/README.md), [consumer](consumers/README.md) |
 | What each check covers | [Verification](bench/README.md) |
 | Triage labels by client and part | `.github/labels.json` |
 | Repository settings and the release procedure | [Operations](.github/operations.md), [changelog](CHANGELOG.md) |
 
 ## Commands
 
-Use the Bun version in [.bun-version](.bun-version) and run from the root.
+Use the Bun version in [.bun-version](ts/.bun-version) and run from the root.
 `./x help` lists these, and CI runs the same scripts.
 
 | Command | What it checks |
 | --- | --- |
 | `./x setup` | Installs the pinned development tools and the pre-commit hook |
 | `./x check` | TypeScript contracts |
+| `./x build` | Builds the TypeScript package into `ts/dist` |
 | `./x test` | Offline tests under Node and Bun |
 | `./x verify` | The packed npm package from a separate consumer: files, declarations, examples, guide samples and loopback HTTP |
 | `./x go` | Go formatting, vet and race tests on the fixtures, then a consumer and the guides' Go samples from a separate module |
 | `./x rust` | Rust formatting, Clippy, tests on the fixtures and docs, then a consumer and the guides' Rust samples against the packaged crate |
-| `./x lint` | TypeScript with `bun lint` (rules in `bunfig.toml`), and workflows, shell scripts and ruleset JSON with actionlint, ShellCheck and jq |
+| `./x lint` | TypeScript with `bun lint` (rules in `ts/bunfig.toml`), and workflows, shell scripts and ruleset JSON with actionlint, ShellCheck and jq |
 | `./x bench` | Short-turn latency and throughput against loopback fetch |
 | `./x stress` | Retained memory and handles over 10,000 turns on Node |
 | `./x evaluate` | Runs the evaluation script against a model you name |
@@ -234,4 +232,4 @@ unslop by Lauren Tan. Their MIT license and credit are in
 What the `/decomment` command needs to know about this repository.
 
 - **What we can't change:** Node.js, Bun, Go's toolchain and standard library, Rust's toolchain and the crates it depends on, provider protocols and OAuth.
-- **Checks:** `./x check`, `./x test` and `npm pack --dry-run`, `./x go` when Go or a fixture changed, and `./x rust` when Rust or a fixture changed.
+- **Checks:** `./x check`, `./x test` and `./x verify`, `./x go` when Go or a fixture changed, and `./x rust` when Rust or a fixture changed.
