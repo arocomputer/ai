@@ -4,26 +4,25 @@ Use Node.js 24 or newer and the Bun version in [.bun-version](.bun-version).
 Run these commands in a clean checkout.
 
 ```sh
-bun install --frozen-lockfile --ignore-scripts
-bunx husky    # once per clone: the pre-commit hook
-bun run check
-bun run test
-bun run verify
+./x setup
+./x check
+./x test
+./x verify
 ```
 
-The first command installs development dependencies. The remaining commands
+The first command installs development dependencies and the pre-commit hook. The remaining commands
 work offline. Each build replaces the generated `dist/` directory.
 Verification packs the library and installs the tarball in a temporary
 consumer. It checks the types of the examples and of every TypeScript sample in
 the guides, and runs the scripts and a loopback HTTP
-server under Node and Bun. With Rust installed, run `bun run bridge` to
+server under Node and Bun. With Rust installed, run `./x bridge` to
 compile and run the Rust caller. CI runs it on Linux.
 
 ## Work on the Go client
 
 The module is `aro.computer/ai`. aro.computer answers the go command with
 this repository's `go` folder, so versions are tagged `go/vX.Y.Z`.
-Use the Go version in [go/go.mod](go/go.mod) or newer. `bun run go` runs
+Use the Go version in [go/go.mod](go/go.mod) or newer. `./x go` runs
 [go.sh](.github/ci/go.sh). With only Go and a POSIX shell, you can run
 `sh .github/ci/go.sh` without Node or Bun. The script checks formatting
 and module tidiness, vets the code and runs race tests on the shared
@@ -43,7 +42,7 @@ storage and tool execution in the caller.
 
 ## Check an upgrade
 
-Run `bun run bench` for short turns or `bun run stress` for retained
+Run `./x bench` for short turns or `./x stress` for retained
 memory. [Verification](bench/README.md) covers how to compare two
 tarballs, test Ask and Diffuse without editing either checkout, and
 check reported usage. Keep paid calls outside CI.
@@ -61,6 +60,6 @@ Use a descriptive branch from dev and open a PR. Add a note under the client's
 Unreleased heading in [CHANGELOG.md](CHANGELOG.md) for user-visible changes and update examples
 when the public contract changes. Leave version selection to the owner.
 
-For infrastructure changes run `bun run lint` with actionlint, ShellCheck and
+For infrastructure changes run `./x lint` with actionlint, ShellCheck and
 jq installed. [Repository operations](.github/operations.md) covers branch and
 tag rules, required checks and the owner-approved release procedure.

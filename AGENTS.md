@@ -7,23 +7,22 @@ Keep both clients free of runtime dependencies.
 
 ## Commands
 
-Use the Bun version in [.bun-version](.bun-version). Run commands from the root.
+Use the Bun version in [.bun-version](.bun-version). Run commands from the root. `./x help` lists the same scripts CI runs.
 
 | Command | What it checks |
 | --- | --- |
-| `bun install --frozen-lockfile --ignore-scripts` | Install the pinned development tools |
-| `bunx husky` | Install the pre-commit hook, once per clone |
-| `bun run check` | TypeScript contracts |
-| `bun run test` | Offline tests under Node and Bun |
-| `bun run verify` | Packed files, declarations, example and guide sample types, and loopback HTTP in a separate consumer |
-| `bun run bench` | Short-turn latency and throughput against loopback fetch |
-| `bun run stress` | Retained memory and handles over 10,000 turns on Node |
-| `bun run go` | Format-check, vet and race-test the native Go client against portable fixtures, then build a consumer and the guides' Go samples from a separate module |
-| `bun run bridge` | Rust caller using the Node bridge |
-| `bun run lint` | TypeScript with `bun lint` (rules in `bunfig.toml`); actions, shell scripts and ruleset JSON with actionlint, ShellCheck and jq |
+| `./x setup` | Install the pinned development tools and the pre-commit hook |
+| `./x check` | TypeScript contracts |
+| `./x test` | Offline tests under Node and Bun |
+| `./x verify` | Packed files, declarations, example and guide sample types, and loopback HTTP in a separate consumer |
+| `./x bench` | Short-turn latency and throughput against loopback fetch |
+| `./x stress` | Retained memory and handles over 10,000 turns on Node |
+| `./x go` | Format-check, vet and race-test the native Go client against portable fixtures, then build a consumer and the guides' Go samples from a separate module |
+| `./x bridge` | Rust caller using the Node bridge |
+| `./x lint` | TypeScript with `bun lint` (rules in `bunfig.toml`); actions, shell scripts and ruleset JSON with actionlint, ShellCheck and jq |
 | `sh .github/rulesets/check.sh` | Compare live GitHub rulesets with the repository using authenticated `gh` and jq |
 
-Run check, test and verify before review. Run `bun run go` for Go or shared fixture changes. Run bridge for example, package
+Run check, test and verify before review. Run `./x go` for Go or shared fixture changes. Run bridge for example, package
 or bridge changes and lint for infrastructure changes. Report skipped checks
 and missing tools. Keep provider accounts, live calls and operator credentials
 out of tests. Run hosted checks only by explicit request outside CI.
@@ -79,11 +78,17 @@ topic except protocols, and calls its test package `aitest`.
   with a fixture both clients run. Keep the Go module on the standard library.
 - Write the guides for both languages. Follow each `ts` sample in `docs/` directly
   with its `go` one, and say in the text where Go differs. The site shows the pair
-  as one sample with a switch. Every sample is a whole file, and `bun run verify`
-  and `bun run go` compile them.
+  as one sample with a switch. Every sample is a whole file, and `./x verify` and
+  `./x go` compile them.
 - Pin Actions by full commit SHA. Keep PR jobs read-only. Preserve the
   `ci` check and its failure behavior. Coordinate any required check
   change with the live GitHub ruleset.
+
+## Issues
+
+- A bug report includes the reproduction, expected and actual result, and the package version or commit, runtime version and OS. Use synthetic values and never paste credentials or private transcripts.
+- A feature idea says what the application is trying to do, what it uses today and what a successful turn looks like.
+- Report vulnerabilities privately as [SECURITY.md](SECURITY.md) says.
 
 ## Releases
 
@@ -115,25 +120,26 @@ topic except protocols, and calls its test package `aitest`.
 
 ## Skills
 
-Run a skill explicitly; none runs on its own. Use `$name` in Codex.
+Skills live in `.agents/skills/`, one `SKILL.md` each, with any scripts beside it. Codex, OpenCode, Pi and Cursor read that folder. Claude Code reads only `.claude/skills`, which this repository does not keep. `CLAUDE.md` links to this file.
 
-| Skill | When |
-| --- | --- |
-| [decomment](.agents/skills/decomment/SKILL.md) | Before review, to trim the diff's comments and check the code behind them |
-| [writing](.agents/skills/writing/SKILL.md) | To write or rewrite prose with a human voice: release notes, READMEs, docs introductions |
-| [unslop](.agents/skills/unslop/SKILL.md) | To cut AI tells from any writing. `writing` runs it last. From pstack, kept unchanged |
+Project skills:
 
-Don't edit skills here. They are copies, pinned in `.agents/skills.json`:
-`decomment` and `writing` come from
-[arocomputer/plugins](https://github.com/arocomputer/plugins) and `unslop` from
-pstack. Change a skill in its source; the weekly `skills` workflow opens a pull
-request with the new version, and CI fails when a copy differs from its pin.
-Claude Code reads skills only from `.claude/skills`, which this repository
-doesn't keep. `CLAUDE.md` links to this file.
+| Skill | Mode | Use |
+| --- | --- | --- |
+| [check](.agents/skills/check/SKILL.md) | Explicit | Run the checks and fix what they find |
+| [review](.agents/skills/review/SKILL.md) | Explicit | Review the current change before a pull request |
+| [learn](.agents/skills/learn/SKILL.md) | Explicit | Move non-obvious session findings into `AGENTS.md` |
+| [develop](.agents/skills/develop/SKILL.md) | Model | Run, debug or change the TypeScript and Go clients |
+| [tests](.agents/skills/tests/SKILL.md) | Model | Write and fix Node, Bun, Go and fixture tests |
+| [release](.agents/skills/release/SKILL.md) | Model | Changelog and release rules for each client |
+
+Run explicit-only skills by name: `$name` in Codex, `@name` in OpenCode, `/skill:name` in Pi. Model skills are offered when the description matches.
+
+Shared skills are copies pinned in `.agents/skills.json`: `writing`, `decomment` and `unslop` come from [arocomputer/plugins](https://github.com/arocomputer/plugins). `unslop` is based on pstack's unslop by Lauren Tan, under the MIT License. Don't edit shared copies here. Change a skill in its source; the weekly `skills` workflow opens a pull request with the new version, and CI fails when a copy differs from its pin.
 
 ## Decomment
 
 What the `decomment` skill needs to know about this repository.
 
 - **What we can't change:** Node.js, Bun, Go's toolchain and standard library, provider protocols and OAuth.
-- **Checks:** `bun run check`, `bun run test` and `npm pack --dry-run`, and `bun run go` when Go or a fixture changed.
+- **Checks:** `./x check`, `./x test` and `npm pack --dry-run`, and `./x go` when Go or a fixture changed.
