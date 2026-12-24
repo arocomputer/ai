@@ -71,7 +71,7 @@ impl Value {
         }
     }
 
-    fn number(&self) -> Option<f64> {
+    pub(crate) fn number(&self) -> Option<f64> {
         match self {
             Value::Number(n) => n.parse().ok(),
             _ => None,
@@ -342,7 +342,8 @@ pub(crate) fn elements(data: &str) -> Option<Vec<&str>> {
     }
 }
 
-fn members(data: &str) -> Option<Vec<(String, &str)>> {
+/// Returns each member of an object document with its text, in document order.
+pub(crate) fn members(data: &str) -> Option<Vec<(String, &str)>> {
     let mut parser = Parser {
         s: data.as_bytes(),
         i: 0,
