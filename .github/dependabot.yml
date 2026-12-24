@@ -9,7 +9,7 @@ multi-ecosystem-groups:
 updates:
   - package-ecosystem: bun
     labels: [dependencies]
-    directory: /
+    directory: /ts
     patterns: ["*"]
     multi-ecosystem-group: dependencies
   - package-ecosystem: cargo

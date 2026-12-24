@@ -1,0 +1,27 @@
+{
+  "compilerOptions": {
+    "target": "esnext",
+    "module": "nodenext",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "paths": {
+      "@arocomputer/ai": ["./index.ts"],
+      "@arocomputer/ai/models": ["./models/index.ts"],
+      "@arocomputer/ai/protocols": ["./protocols/index.ts"],
+      "@arocomputer/ai/openrouter": ["./providers/openrouter.ts"],
+      "@arocomputer/ai/opencode": ["./providers/opencode.ts"],
+      "@arocomputer/ai/test": ["./script.ts"],
+      "@arocomputer/ai/chatgpt": ["./providers/chatgpt.ts"]
+    },
+    "types": [
+      "node"
+    ],
+    "resolveJsonModule": true
+  },
+  "include": ["."],
+  "exclude": ["dist", "node_modules"]
+}

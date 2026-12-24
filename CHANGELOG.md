@@ -168,7 +168,7 @@ Streaming, model discovery and more ways to connect
 - The plan example reads saved `api_key` entries and rejects endpoint overrides.
 - Check OpenCode Go usage with the same credential function you use for turns. Missing or malformed Go keys fail locally. The plan example can select the Go key from a private multi-provider `auth.json` file.
 - Ai measures request sizes without allocating a second UTF-8 copy of the conversation.
-- The examples compare model costs, chat locally, look up orders and route tickets. The scripted ones now live in the package checks. [See the examples](examples/README.md).
+- The examples compare model costs, chat locally, look up orders and route tickets. The scripted ones now live in the package checks. [See the examples](ts/examples/README.md).
 - The preview server example covers your first request, tool calls and structured answers.
 - The docs help you choose a guide for your setup, including offline examples and local servers.
 - Ai has a new wordmark. The package name stays `@arocomputer/ai`.

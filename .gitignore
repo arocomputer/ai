@@ -1,6 +1,9 @@
 dist/
 node_modules/
 *.tgz
+# Copied in when the npm package is packed.
+/ts/LICENSE
+/ts/NOTICE
 .env*
 
 .claude/

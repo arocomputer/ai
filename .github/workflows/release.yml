@@ -75,7 +75,7 @@ jobs:
       - uses: arocomputer/actions/release/prepare@e7fef4c93dd4a2f2096cee6c1344d5a8a5de5cd7 # release/prepare/v1.3.1
         with:
           tag: ${{ inputs.client }}/${{ inputs.version }}
-          manifest: ${{ inputs.client == 'ts' && 'package.json' || '' }}
+          manifest: ${{ inputs.client == 'ts' && 'ts/package.json' || '' }}
           token: ${{ secrets.BOT_TOKEN }}
 
   # Tags each client's newest version in the changelog once CI passes on dev, unless it's already tagged.
@@ -132,23 +132,24 @@ jobs:
           package-manager-cache: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
-          bun-version-file: .bun-version
+          bun-version-file: ts/.bun-version
           no-cache: true
       - uses: arocomputer/actions/release/check@24d9b7646549785cf893840673ccffa15b955b55 # release/check/v1.3.0
         with:
           tag: ${{ github.ref_name }}
           token: ${{ github.token }}
-      - name: The tag matches package.json
+      - name: The tag matches ts/package.json
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          [ "$(node -p 'require("./package.json").version')" = "${TAG#ts/v}" ] ||
-            { echo "package.json isn't at ${TAG#ts/v}." >&2; exit 1; }
+          [ "$(node -p 'require("./ts/package.json").version')" = "${TAG#ts/v}" ] ||
+            { echo "ts/package.json isn't at ${TAG#ts/v}." >&2; exit 1; }
       - run: bun install --frozen-lockfile --ignore-scripts
-      - run: bun run check
-      - run: bun run test
+        working-directory: ts
+      - run: ./x check
+      - run: ./x test
       - name: Build the tarball and verify it as a consumer
-        run: bun run verify "$RUNNER_TEMP/dist"
+        run: ./x verify "$RUNNER_TEMP/dist"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: package

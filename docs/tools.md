@@ -282,7 +282,7 @@ arguments or throws. In Go, `JSONTool` decodes into your struct and rejects unkn
 fields, but a missing field keeps its zero value. Set `Parse` on the tool to check
 more than that. In Rust, serde decodes into your type and fails on a missing
 field. Add `#[serde(deny_unknown_fields)]` to reject extra ones.
-The [order lookup example](../examples/orders.ts) shows how to restrict
+The [order lookup example](../ts/examples/orders.ts) shows how to restrict
 a model to the requested record and keep the original status visible.
 
 ## Decide what can run

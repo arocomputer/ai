@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="docs/README.md">Docs</a> ·
-  <a href="examples/README.md">Examples</a> ·
+  <a href="ts/examples/README.md">Examples</a> ·
   <a href="https://www.npmjs.com/package/@arocomputer/ai">npm</a> ·
   <a href="ts/README.md">TypeScript</a> ·
   <a href="go/README.md">Go</a> ·
@@ -290,9 +290,9 @@ and Bedrock. [Change the provider](docs/providers.md) and its key, or
 
 ## Examples
 
-[Compare model costs](examples/README.md#compare-model-costs) without an
-API key. With a local model, [chat with memory](examples/chat.ts),
-[look up an order](examples/orders.ts) or [route support tickets](examples/triage.ts).
+[Compare model costs](ts/examples/README.md#compare-model-costs) without an
+API key. With a local model, [chat with memory](ts/examples/chat.ts),
+[look up an order](ts/examples/orders.ts) or [route support tickets](ts/examples/triage.ts).
 
 See the [client reference](docs/reference.md), [Go packages](go/README.md)
 and [Rust crate](rust/README.md).

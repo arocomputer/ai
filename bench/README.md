@@ -1,19 +1,18 @@
 # Verify an Ai build
 
-Use the pinned Bun version and Node 24+. Run
-`bun install --frozen-lockfile --ignore-scripts` and `bun run build` in
+Use the pinned Bun version and Node 24+. Run `./x setup` and `./x build` in
 your checkout before running individual scripts.
 
 ## Exercise the package
 
-`bun run verify` installs the local tarball in a temporary project. The
-[HTTP check](../test/integration/http.ts) runs 128 turns in groups of 32
+`./x verify` installs the local tarball in a temporary project. The
+[HTTP check](../ts/test/integration/http.ts) runs 128 turns in groups of 32
 on both Node and Bun. It interleaves HTTP 429 retries, HTTP 401 key renewals,
 cancellation after text, and successful replies split inside a UTF-8 character.
 It checks request identity, token counts, output and attempt counts.
 It also checks that the server sees every cancelled response close.
 
-The [tool replay check](../test/integration/tools.ts) adds 96 synthetic
+The [tool replay check](../ts/test/integration/tools.ts) adds 96 synthetic
 compiler results in batches of four. It checks that every result reaches
 the server in order, compares reported request bytes with the HTTP body
 and repeats the final request at its exact byte limit and one byte below.
@@ -21,15 +20,15 @@ Both checks use loopback without provider accounts.
 
 ## Measure performance
 
-- `bun run bench` runs [stream.ts](stream.ts) on Node and Bun. After the
+- `./x bench` runs [stream.mts](ts/stream.mts) on Node and Bun. After the
   first turn and 100 warm-up pairs, it alternates request order over
   1,000 pairs. Both clients send equivalent JSON over loopback. Raw fetch
   drains the response as text. Ai decodes the events, assembles a reply
   and reports usage. The difference between the two medians estimates
   the overhead of that extra work. Import time excludes process startup.
-- `bun run stress` runs [turns.ts](../test/stress/turns.ts) on Node.
+- `./x stress` runs [turns.ts](../ts/test/stress/turns.ts) on Node.
   It warms up for 1,000 turns and samples 10,000 more, resetting the
-  transcript every 100 turns. For a longer run use `bun run stress 50000`.
+  transcript every 100 turns. For a longer run use `./x stress 50000`.
   Compare the heap after garbage collection, process RSS, active timers
   and TCP socket handles. The client and server share a process. Pooled
   sockets can remain open while idle.
@@ -58,9 +57,9 @@ and two socket handles, matching the warm baseline.
 
 ## Check the Go client
 
-With Go installed, use `bun run go` to run race tests on the
+With Go installed, use `./x go` to run race tests on the
 [portable fixtures](../fixtures/README.md). The script also builds
-[a small application](../test/consumer/go/main.go) in a separate module
+[a small application](../consumers/go/main.go) in a separate module
 and runs one offline tool turn. The application imports Ai from this
 checkout to check that the package compiles outside its own module.
 
@@ -75,10 +74,10 @@ checkout to check that the package compiles outside its own module.
 
 ## Check the Rust client
 
-With Rust installed, use `bun run rust` to run the tests on the
+With Rust installed, use `./x rust` to run the tests on the
 [portable fixtures](../fixtures/README.md) with every feature and with none.
 The script packages the crate, then builds
-[a small application](../test/consumer/rust/main.rs) and every Rust sample in
+[a small application](../consumers/rust/main.rs) and every Rust sample in
 the guides against that package from a separate crate, and runs one offline
 tool turn. `cargo test` in `rust/` also damages each protocol's stream in 400
 reproducible ways. A turn
@@ -95,16 +94,16 @@ work=$(mktemp -d)
 mkdir "$work/released" "$work/proposed"
 npm pack @arocomputer/ai@latest --ignore-scripts --pack-destination "$work/released"
 npm pack --pack-destination "$work/proposed"
-sh test/integration/api.sh "$work/released/"*.tgz "$work/proposed/"*.tgz
-sh test/integration/apps.sh "$work/proposed/"*.tgz ../ask ../diffuse
+sh ts/test/integration/api.sh "$work/released/"*.tgz "$work/proposed/"*.tgz
+sh ts/test/integration/apps.sh "$work/proposed/"*.tgz ../ask ../diffuse
 ```
 
-[api.sh](../test/integration/api.sh) checks the runtime exports of every entry
+[api.sh](../ts/test/integration/api.sh) checks the runtime exports of every entry
 point, assignability of the public functions and the main input types. It needs a
 released package with the current names, so it can't compare against 0.1.1 or
 earlier. Type compatibility alone cannot prove identical behavior.
 
-[apps.sh](../test/integration/apps.sh) reads the local `origin/HEAD`
+[apps.sh](../ts/test/integration/apps.sh) reads the local `origin/HEAD`
 reference of each trusted repository. Fetch those refs first. The script
 extracts both into temporary directories, installs locked dependencies
 and substitutes the supplied archive. It runs Ask's provider and agent
@@ -115,7 +114,7 @@ archive to separate existing failures from regressions.
 
 ## Check model accounting
 
-[provider.ts](provider.ts) sends one coding question and checks the
+[provider.ts](../ts/examples/provider.ts) sends one coding question and checks the
 assembled text and usage against a separate reading of the SSE frames.
 It expects one JSON value per data line and fails if usage is missing.
 The counts include cached tokens. This check cannot verify a provider invoice.
@@ -125,15 +124,15 @@ With a local server supporting the corresponding routes, set `MODEL` and
 offline work.
 
 ```sh
-node bench/provider.ts chat
-node bench/provider.ts responses
-node bench/provider.ts messages
+node ts/examples/provider.ts chat
+node ts/examples/provider.ts responses
+node ts/examples/provider.ts messages
 ```
 
 These commands use the generic `custom` provider. For [llama.cpp](../docs/providers.md#local-servers),
 add `--llama` to select its preset on any of the three routes. It defaults
 to port 8080 unless you set `AI_PORT`. Check named selection on Responses
-with `MODEL=local node bench/provider.ts responses --llama --named`.
+with `MODEL=local node ts/examples/provider.ts responses --llama --named`.
 
 Add `--suite` to check streaming, two synthetic port lookups, a follow-up
 using both results and a structured JSON answer. The model may request
@@ -150,11 +149,11 @@ repository. Run only the selected command.
 
 | Provider | Key variable | Command |
 | --- | --- | --- |
-| OpenAI | `OPENAI_API_KEY` | `node bench/provider.ts openai --live` |
-| Anthropic | `ANTHROPIC_API_KEY` | `node bench/provider.ts anthropic --live` |
-| Gemini | `GEMINI_API_KEY` | `node bench/provider.ts google --live` |
-| OpenRouter | `OPENROUTER_API_KEY` | `node bench/provider.ts openrouter --live` |
-| OpenCode Go | `OPENCODE_API_KEY` | `node bench/provider.ts opencode-go --live` |
+| OpenAI | `OPENAI_API_KEY` | `node ts/examples/provider.ts openai --live` |
+| Anthropic | `ANTHROPIC_API_KEY` | `node ts/examples/provider.ts anthropic --live` |
+| Gemini | `GEMINI_API_KEY` | `node ts/examples/provider.ts google --live` |
+| OpenRouter | `OPENROUTER_API_KEY` | `node ts/examples/provider.ts openrouter --live` |
+| OpenCode Go | `OPENCODE_API_KEY` | `node ts/examples/provider.ts opencode-go --live` |
 
 To run the extended checks on a hosted provider, append `--suite` or
 `--named` to its command and keep `--live`. Use a model that supports the
@@ -169,8 +168,8 @@ still forward requests elsewhere, so verify its upstream settings first.
 Run from the checkout with the pinned tools.
 
 ```sh
-MODEL=local bun run --silent evaluate llama.cpp > results.json
-MODEL=other AI_PORT=1234 REPEATS=5 PROTOCOL=chat bun run --silent evaluate custom > other.json
+MODEL=local ./x evaluate llama.cpp > results.json
+MODEL=other AI_PORT=1234 REPEATS=5 PROTOCOL=chat ./x evaluate custom > other.json
 ```
 
 The CLI accepts only `llama.cpp`, which defaults to port 8080, and

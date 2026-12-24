@@ -229,15 +229,15 @@ to the criteria.
 model ID. It fails for missing entries and unsupported routes.
 
 For a repeatable check, use a reviewed snapshot like the
-[offline catalog example](../test/consumer/ts/catalog.ts). Treat endpoint URLs
+[offline catalog example](../consumers/ts/catalog.ts). Treat endpoint URLs
 and environment variable names as untrusted metadata. Choose trusted
 destinations and keys in your app. The provider determines account access.
 
 ## Find matching models
 
 To compare providers without a model request, run
-[models.ts](../examples/models.ts) from the [source checkout](install.md#work-from-a-checkout).
-For example, `bun examples/models.ts google` estimates the cost of 1,000
+[models.ts](../ts/examples/models.ts) from the [source checkout](install.md#work-from-a-checkout).
+For example, `bun ts/examples/models.ts google` estimates the cost of 1,000
 tool-enabled turns and lists the lowest priced matches.
 
 Load the public catalog, or pass a saved document to `parse`. The download has a 32 MiB limit and

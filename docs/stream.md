@@ -2,7 +2,7 @@
 
 Use `ai.stream()` to display a reply as it arrives and inspect the
 outcome at the end. To try follow-ups and cancellation with a local model, run
-the [chat example](../examples/README.md#chat-with-memory).
+the [chat example](../ts/examples/README.md#chat-with-memory).
 
 ## Display the text
 

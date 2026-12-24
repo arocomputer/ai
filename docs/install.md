@@ -95,12 +95,12 @@ Bun.
 ```sh
 git clone https://github.com/arocomputer/ai.git
 cd ai
-bun install --frozen-lockfile --ignore-scripts
-bun run build
-bun test/consumer/ts/tools.ts
+./x setup
+./x verify
 ```
 
-The last command prints `Preview port 4173` without a key or a network request.
+The last command packs the TypeScript client and runs it offline, without a key
+or a network request.
 
 To try an unreleased change in your own TypeScript project, run `bun pm pack` in
 the checkout, then `bun add /path/to/arocomputer-ai-VERSION.tgz` in the project.

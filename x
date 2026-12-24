@@ -9,6 +9,7 @@ Usage: ./x <command>
 
   setup              install the pinned dependencies and the Git hooks
   check              TypeScript contracts
+  build              build the TypeScript package into ts/dist
   test [file ...]    offline tests under Node and Bun, or one file under both
   verify             packed files, declarations, examples, guides and loopback HTTP
   bench              short-turn latency and throughput against loopback fetch
@@ -28,11 +29,13 @@ if [ "$#" -gt 0 ]; then shift; fi
 case "$command" in
     help | -h | --help) usage ;;
     setup)
-        bun install --frozen-lockfile --ignore-scripts
-        bunx husky
+        (cd ts && bun install --frozen-lockfile --ignore-scripts)
+        ts/node_modules/.bin/husky
         ;;
-    check) bun run check ;;
+    check) cd ts && bun run check ;;
+    build) cd ts && bun run build ;;
     test)
+        cd ts
         if [ "$#" -eq 0 ]; then
             bun run test
         else
@@ -40,12 +43,17 @@ case "$command" in
             bun test "$@"
         fi
         ;;
-    verify) bun run verify ;;
-    bench) bun run bench ;;
-    stress) bun run stress ;;
+    verify) cd ts && bun run build && cd .. && sh .github/ci/ts.sh "$@" ;;
+    bench) cd ts && bun run build && cd .. && node bench/ts/stream.mts && bun bench/ts/stream.mts ;;
+    stress) cd ts && bun run stress "$@" ;;
     go) sh .github/ci/go.sh ;;
     rust) sh .github/ci/rust.sh ;;
-    lint) bun run lint ;;
-    evaluate) bun run evaluate ;;
+    lint)
+        (cd ts && bun run lint)
+        actionlint
+        shellcheck x .github/*/*.sh ts/test/integration/*.sh
+        jq -e . .github/rulesets/*.json > /dev/null
+        ;;
+    evaluate) cd ts && bun run --silent evaluate "$@" ;;
     *) usage >&2; exit 2 ;;
 esac

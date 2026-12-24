@@ -2,7 +2,7 @@
 description: Run Ai's checks and fix what they find.
 ---
 
-Run `./x check`, `./x test` and `./x verify` from the repository root. Fix failures starting with the narrowest command: `./x check` for TypeScript contracts, one test file with `node --test test/<name>.test.ts` or `bun test test/<name>.test.ts`, then the full suite.
+Run `./x check`, `./x test` and `./x verify` from the repository root. Fix failures starting with the narrowest command: `./x check` for TypeScript contracts, one test file with `./x test test/<name>.test.ts`, then the full suite.
 
 For Go or shared fixture changes, run `./x go`. For Rust or shared fixture changes, run `./x rust`. For infrastructure changes, run `./x lint`; it needs actionlint, ShellCheck and jq.
 

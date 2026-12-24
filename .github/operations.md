@@ -65,13 +65,13 @@ The three clients release on their own. Each has its own version, its own tag
    **release**, **Run workflow**, choose the client and type the version, or run
    `gh workflow run release.yml -f client=go -f version=vX.Y.Z`. A pull request
    opens that moves that client's Unreleased notes under a dated heading, such
-   as `## go/vX.Y.Z · DATE`. For TypeScript it also sets `package.json` to the
+   as `## go/vX.Y.Z · DATE`. For TypeScript it also sets `ts/package.json` to the
    version. Run it again with the same version to include later changes.
 2. The owner reviews and merges it. That is the release: once CI passes on dev,
    `thearobot` tags the commit from the `Automations` environment, and the tag
    starts the workflow again.
-3. **For a `ts/` tag**, **verify** reruns the checks, confirms `package.json`
-   matches the tag and builds the tarball with `bun run verify`, which tests it
+3. **For a `ts/` tag**, **verify** reruns the checks, confirms `ts/package.json`
+   matches the tag and builds the tarball with `./x verify`, which tests it
    as a consumer would. A comment on the pull request then links the approval,
    and later says where to get the release or what failed. **publish** runs in
    the `Release` environment, which waits for the owner's approval. It attests
