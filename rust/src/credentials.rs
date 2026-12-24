@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use crate::http::{Method, Network, Request, Response, Transport};
+use crate::transport::http::{Method, Network, Request, Response, Transport};
 
 /// Why a key could not be verified.
 #[derive(Clone, Debug, PartialEq, Eq)]

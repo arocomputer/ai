@@ -5,8 +5,8 @@ use serde_json::value::RawValue;
 
 use super::budget::TokenLimits;
 use crate::error::Error;
-use crate::http::Transport;
-use crate::js::{self, MAX_SAFE, Value};
+use crate::transport::http::Transport;
+use crate::transport::js::{self, MAX_SAFE, Value};
 use crate::turn::{Endpoint, Limits, Protocol};
 
 /// The public models.dev catalog that [`load`] fetches.

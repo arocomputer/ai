@@ -5,7 +5,7 @@ use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
-use crate::connect::Json;
+use crate::client::connect::Json;
 use crate::turn::Tool;
 
 /// Formats that name a Rust number type. They are not JSON Schema, some

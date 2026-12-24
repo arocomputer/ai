@@ -9,8 +9,8 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::value::RawValue;
 
 use crate::error::{BoxError, Error, ProviderError};
-use crate::http::Transport;
-use crate::js;
+use crate::transport::http::Transport;
+use crate::transport::js;
 
 /// A boxed future, as the traits in this crate return.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;

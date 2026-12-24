@@ -5,7 +5,7 @@ use std::sync::Arc;
 use serde::de::DeserializeOwned;
 
 use crate::error::Error;
-use crate::js::{self, Rejected, Value};
+use crate::transport::js::{self, Rejected, Value};
 use crate::turn::{Call, Tool};
 
 impl Tool {

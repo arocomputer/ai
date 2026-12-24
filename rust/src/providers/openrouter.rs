@@ -7,10 +7,10 @@ use serde_json::json;
 
 use super::web::{challenge, first, parse_query, query, random};
 use crate::error::{Error, ProviderError};
-use crate::http::Transport;
-use crate::js;
+use crate::transport::http::Transport;
+use crate::transport::js;
+use crate::transport::url::parts;
 use crate::turn::{Endpoint, Limits};
-use crate::url::parts;
 
 /// Configures one sign-in. Leave `callback_url` empty when the user will
 /// paste the authorization code. `label` names the key in OpenRouter.
@@ -189,7 +189,7 @@ mod tests {
 
     use super::*;
     use crate::error::BoxError;
-    use crate::http::{Method, Request, Response};
+    use crate::transport::http::{Method, Request, Response};
 
     fn link(attempt: &Attempt) -> Vec<(String, String)> {
         parse_query(attempt.url.split_once('?').unwrap().1).0

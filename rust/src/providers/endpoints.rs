@@ -1,6 +1,6 @@
 use crate::error::Error;
+use crate::transport::url::parts;
 use crate::turn::Protocol;
-use crate::url::parts;
 
 pub(crate) const OPENAI_ROOT: &str = "https://api.openai.com/v1";
 const ANTHROPIC_ROOT: &str = "https://api.anthropic.com/v1";

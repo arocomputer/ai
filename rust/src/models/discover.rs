@@ -5,7 +5,7 @@ use serde_json::value::RawValue;
 
 use super::budget::TokenLimits;
 use crate::error::{Error, ProviderError};
-use crate::js::{self, Value};
+use crate::transport::js::{self, Value};
 use crate::turn::Endpoint;
 
 /// A server's model ID with any limits it advertises.

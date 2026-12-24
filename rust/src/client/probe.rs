@@ -5,10 +5,10 @@ use std::time::Duration;
 use serde_json::json;
 use tokio::time::Instant;
 
-use crate::connect::Client;
+use crate::client::connect::Client;
+use crate::client::retry::random;
 use crate::error::Error;
-use crate::js::{self, Value};
-use crate::retry::random;
+use crate::transport::js::{self, Value};
 use crate::turn::{Callback, Choice, Outcome, Reply, Tool, Turn, answer, user};
 
 /// One behavior [`Client::probe`] can exercise.

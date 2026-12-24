@@ -33,18 +33,24 @@ See [verification](bench/README.md) for commands and scope.
 
 ## Where things live
 
+| Part | TypeScript | Go | Rust |
+| --- | --- | --- | --- |
+| Public exports, shared types and errors | `ts/index.ts`, `ts/turn.ts` | `go/turn.go`, `go/errors.go` | `rust/src/lib.rs`, `turn.rs`, `error.rs` |
+| Client setup, streaming, retries, typed tools and probes | `ts/client/` | `go/connect.go`, `stream.go`, `retry.go`, `tools.go`, `parse.go`, `probe.go` | `rust/src/client/` |
+| Protocol encoders, decoders and turn validation | `ts/protocols/` | `go/responses.go`, `chat.go`, `anthropic.go`, `result.go` | `rust/src/protocols/` |
+| HTTP, SSE, JSON, deadlines and byte limits | `ts/transport/` | `go/send.go`, `sse.go`, `fetch.go`, `url.go`, `go/internal/js/` | `rust/src/transport/` |
+| Trusted endpoints and account connections | `ts/providers/` | `go/endpoints.go`, `go/chatgpt/`, `go/openrouter/`, `go/opencode/` | `rust/src/providers/` |
+| Catalog, cost, budgets and discovery | `ts/models/` | `go/models/` | `rust/src/models/` |
+| Key checks | None yet | `go/credentials/` | `rust/src/credentials.rs` |
+| Schemas from a validator or a type | `ts/schema.ts` | `go/tools.go` | `rust/src/schema.rs` |
+| The scripted test model | `ts/script.ts` | `go/aitest/` | `rust/src/testing.rs` |
+| Tests | `test/` | `go/*_test.go` | `rust/tests/`, and beside the code |
+
+Rust's folders match TypeScript's. Go's main package stays in one folder, because
+a Go package is one directory and splitting it would change what people import.
+
 | Task | Start here |
-| --- | --- |
-| Native Go client, one file per `ts/` module | `go/`, its topic packages and `fixtures/` |
-| Native Rust client, one file per `ts/` module | `rust/src/`, its topic modules and `fixtures/` |
-| Public exports and shared types | `ts/index.ts`, `ts/turn.ts` |
-| Client setup, streaming, retries and typed tools | `ts/client/` |
-| models.dev discovery and cost estimates | `ts/models/catalog.ts`, `ts/models/cost.ts` |
-| Protocol encoders, decoders and turn validation | `ts/protocols/` |
-| Trusted endpoints and account connections | `ts/providers/` |
-| HTTP, SSE, JSON, deadlines and byte limits | `ts/transport/` |
-| Validator schemas and the scripted test model | `ts/schema.ts`, `ts/script.ts`, `go/aitest/`, `rust/src/schema.rs`, `rust/src/testing.rs` |
-| Public guide and identity | [Docs](docs/README.md), [brand assets](.github/brand) |
+| --- | --- || Public guide and identity | [Docs](docs/README.md), [brand assets](.github/brand) |
 | Application examples | [Examples](examples/README.md) |
 | Protocol fixtures and packed examples | [Fixtures](fixtures/README.md), [consumer](test/consumer/README.md) |
 | HTTP, upgrades and performance | `test/integration/`, `test/stress/`, `bench/` |

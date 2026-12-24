@@ -2,9 +2,9 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::error::{Error, failed, interrupted, invalid};
-use crate::js::{self, Value, object};
-use crate::result::{Draft, LooseCall, result};
-use crate::send::{Decoder, Exchange, send};
+use crate::protocols::result::{Draft, LooseCall, result};
+use crate::transport::js::{self, Value, object};
+use crate::transport::send::{Decoder, Exchange, send};
 use crate::turn::{BoxFuture, Endpoint, Message, Protocol, Provider, Reply, Request, Tool};
 
 /// Adjusts the Responses request for a server.

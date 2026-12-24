@@ -4,14 +4,14 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tokio::time::{Instant, timeout_at};
 
-use crate::anthropic::decode_anthropic;
-use crate::chat::decode_chat;
 use crate::error::{BoxError, Error, ProviderError, exceeded, failed, timed_out};
-use crate::http::{self, Body, Method, Network, Transport};
-use crate::js::{self, Value};
-use crate::responses::decode_responses;
+use crate::protocols::anthropic::decode_anthropic;
+use crate::protocols::chat::decode_chat;
+use crate::protocols::responses::decode_responses;
+use crate::transport::http::{self, Body, Method, Network, Transport};
+use crate::transport::js::{self, Value};
+use crate::transport::url::trusted_url;
 use crate::turn::{Callback, Endpoint, Key, Limits, Reply, Request, Stats, tool_policy};
-use crate::url::trusted_url;
 
 /// Which protocol's decoder reads the response.
 pub(crate) enum Decoder {

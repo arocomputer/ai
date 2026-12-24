@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::error::Error;
-use crate::js::MAX_SAFE;
+use crate::transport::js::MAX_SAFE;
 
 /// The token limits a catalog or a server reports. `None` is unknown, which
 /// is different from zero.
