@@ -35,6 +35,7 @@ pub mod http;
 mod js;
 pub mod models;
 mod probe;
+pub mod providers;
 mod responses;
 mod result;
 mod retry;

@@ -57,7 +57,7 @@ struct Inner {
 
 /// Rejects a missing or malformed OpenCode Go credential before the user's
 /// prompt is sent anywhere.
-fn go_key(key: &str) -> Result<(), BoxError> {
+pub(crate) fn go_key(key: &str) -> Result<(), BoxError> {
     if js::blank(key) {
         return Err("missing OpenCode Go key".into());
     }

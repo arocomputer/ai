@@ -20,10 +20,16 @@ name = "ai"
 default = ["schema"]
 # Derive the JSON Schema of a tool or an answer from its Rust type.
 schema = ["dep:schemars"]
+# Sign in with a ChatGPT plan, through a loopback callback.
+chatgpt = ["dep:aws-lc-rs", "tokio/net", "tokio/io-util"]
+# Let a user authorize an OpenRouter key for your application.
+openrouter = ["dep:aws-lc-rs"]
 # Scripted replies for an application's own tests.
 testing = []
 
 [dependencies]
+# The crypto library reqwest's TLS already builds, for PKCE and ID tokens.
+aws-lc-rs = { version = "1", optional = true }
 futures-core = { version = "0.3", default-features = false, features = ["std"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2", "system-proxy"] }
 schemars = { version = "1", optional = true }
