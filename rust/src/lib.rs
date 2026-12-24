@@ -24,46 +24,28 @@
 //! This crate mirrors the TypeScript package `@arocomputer/ai` and the Go
 //! module `aro.computer/ai`. All three are held to the same portable fixtures.
 
-mod anthropic;
-mod chat;
-mod connect;
+mod client;
 pub mod credentials;
-mod endpoints;
 mod error;
-mod fetch;
-pub mod http;
-mod js;
 pub mod models;
-mod probe;
+pub mod protocols;
 pub mod providers;
-mod responses;
-mod result;
-mod retry;
 #[cfg(feature = "schema")]
 mod schema;
-mod send;
-mod stream;
 #[cfg(feature = "testing")]
 pub mod testing;
-mod tools;
+mod transport;
 mod turn;
-mod url;
 
-/// The protocol clients behind [`connect`], for composing your own.
-pub mod protocols {
-    pub use crate::anthropic::anthropic;
-    pub use crate::chat::chat;
-    pub use crate::responses::{ResponsesOptions, responses};
-}
-
-pub use connect::{Client, Json, Options, connect};
+pub use client::connect::{Client, Json, Options, connect};
+pub use client::probe::{ProbeCheck, ProbeOptions, ProbeReason, ProbeResult, ProbeStatus};
+pub use client::retry::{RetryPolicy, retry};
+pub use client::stream::{ReplyStream, StreamEvent};
+pub use client::tools::{ParsedCall, decode};
 pub use error::{AnswerError, BoxError, Error, ProviderError, overflowed};
-pub use probe::{ProbeCheck, ProbeOptions, ProbeReason, ProbeResult, ProbeStatus};
-pub use retry::{RetryPolicy, retry};
 #[cfg(feature = "schema")]
 pub use schema::tool;
-pub use stream::{ReplyStream, StreamEvent};
-pub use tools::{ParsedCall, decode};
+pub use transport::http;
 pub use turn::{
     BoxFuture, Call, Callback, Choice, Endpoint, Key, Limits, Message, Native, Outcome, Protocol,
     Provider, Reply, Request, RetryEvent, Stats, Timeout, Tool, Turn, Usage, answer, user,

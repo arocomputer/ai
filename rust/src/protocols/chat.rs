@@ -1,12 +1,12 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
-use crate::endpoints::GOOGLE_ROOT;
 use crate::error::{Error, ProviderError, interrupted, invalid};
-use crate::js::{self, Value, object};
-use crate::responses::{bearer, function, raw, stream_error};
-use crate::result::{Draft, LooseCall, result};
-use crate::send::{Decoder, Exchange, send};
+use crate::protocols::responses::{bearer, function, raw, stream_error};
+use crate::protocols::result::{Draft, LooseCall, result};
+use crate::providers::endpoints::GOOGLE_ROOT;
+use crate::transport::js::{self, Value, object};
+use crate::transport::send::{Decoder, Exchange, send};
 use crate::turn::{BoxFuture, Endpoint, Message, Protocol, Provider, Reply, Request};
 
 struct Chat {

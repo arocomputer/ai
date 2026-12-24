@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use serde_json::{Value, json};
 
 use crate::error::BoxError;
-use crate::http::{self, Response, Transport};
+use crate::transport::http::{self, Response, Transport};
 use crate::turn::{BoxFuture, Call, Outcome, Usage};
 
 /// One scripted answer. A string is a complete text reply.

@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use serde_json::value::RawValue;
 
 use crate::error::{Error, invalid};
-use crate::js::{self, MAX_SAFE, Value};
+use crate::transport::js::{self, MAX_SAFE, Value};
 use crate::turn::{Call, Message, Native, Outcome, Protocol, Reply, Usage};
 
 /// A decoded turn before validation. Fields hold raw JSON values because a

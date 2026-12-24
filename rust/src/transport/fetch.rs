@@ -3,11 +3,11 @@ use std::time::Duration;
 use tokio::time::{Instant, timeout_at};
 
 use crate::error::{Error, ProviderError, timed_out};
-use crate::http::{self, Method, Network, Transport};
-use crate::js;
-use crate::send::{Reader, credential, unreachable};
+use crate::transport::http::{self, Method, Network, Transport};
+use crate::transport::js;
+use crate::transport::send::{Reader, credential, unreachable};
+use crate::transport::url::trusted_url;
 use crate::turn::{Endpoint, Key};
-use crate::url::trusted_url;
 
 impl Endpoint {
     /// Reads one JSON document at `path`, such as `"/models"`, under the

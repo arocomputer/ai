@@ -8,7 +8,7 @@ use serde_json::json;
 use super::super::web::base64url;
 use super::*;
 use crate::error::BoxError;
-use crate::http::Response;
+use crate::transport::http::Response;
 
 /// A stand-in for OpenAI behind the transport. Tests edit the claims and the
 /// token answer before a request arrives. It never holds a real credential.

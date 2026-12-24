@@ -4,11 +4,11 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
-use crate::connect::go_key;
+use crate::client::connect::go_key;
 use crate::credentials::timestamp;
 use crate::error::{Error, ProviderError};
-use crate::http::Transport;
-use crate::js;
+use crate::transport::http::Transport;
+use crate::transport::js;
 use crate::turn::{Endpoint, Key, Limits};
 
 /// One usage window.
@@ -84,7 +84,7 @@ mod tests {
 
     use super::*;
     use crate::error::BoxError;
-    use crate::http::{Request, Response};
+    use crate::transport::http::{Request, Response};
 
     const BODY: &str = r#"{"usage":{"rolling":{"status":"ok","percent":5,"resetsAt":"2027-02-01T12:00:00Z"},"weekly":{"status":"ok","percent":5,"resetsAt":"2027-02-01T12:00:00Z"},"monthly":{"status":"rate-limited","percent":100,"resetsAt":"2027-02-01T12:00:00Z"}}}"#;
 

@@ -3,15 +3,15 @@ use std::sync::Arc;
 use serde::de::DeserializeOwned;
 use tokio::time::timeout;
 
-use crate::anthropic::anthropic;
-use crate::chat::chat;
-use crate::endpoints::{destination, is_openai, needs_key};
+use crate::client::retry::{RetryPolicy, retry};
+use crate::client::stream::ReplyStream;
 use crate::error::{AnswerError, BoxError, Error};
-use crate::http::Transport;
-use crate::js::{self, Rejected};
-use crate::responses::{ResponsesOptions, responses};
-use crate::retry::{RetryPolicy, retry};
-use crate::stream::ReplyStream;
+use crate::protocols::anthropic::anthropic;
+use crate::protocols::chat::chat;
+use crate::protocols::responses::{ResponsesOptions, responses};
+use crate::providers::endpoints::{destination, is_openai, needs_key};
+use crate::transport::http::Transport;
+use crate::transport::js::{self, Rejected};
 use crate::turn::{
     Callback, Endpoint, Key, Limits, Outcome, Protocol, Provider, Reply, Request, Timeout, Turn,
 };

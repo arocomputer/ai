@@ -2,10 +2,10 @@ use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
 use crate::error::{Error, ProviderError, interrupted, invalid};
-use crate::js::{self, Object, Value, object};
-use crate::responses::{function, raw, stream_error};
-use crate::result::{Draft, LooseCall, result};
-use crate::send::{Decoder, Exchange, send};
+use crate::protocols::responses::{function, raw, stream_error};
+use crate::protocols::result::{Draft, LooseCall, result};
+use crate::transport::js::{self, Object, Value, object};
+use crate::transport::send::{Decoder, Exchange, send};
 use crate::turn::{BoxFuture, Endpoint, Message, Protocol, Provider, Reply, Request};
 
 struct Anthropic {

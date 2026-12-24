@@ -241,9 +241,9 @@ impl From<Object> for Value {
 macro_rules! object {
     ($($key:literal => $value:expr),* $(,)?) => {{
         #[allow(unused_mut)]
-        let mut fields = $crate::js::Object::new();
-        $(fields.insert($key.to_string(), $crate::js::Value::from($value));)*
-        $crate::js::Value::Object(fields)
+        let mut fields = $crate::transport::js::Object::new();
+        $(fields.insert($key.to_string(), $crate::transport::js::Value::from($value));)*
+        $crate::transport::js::Value::Object(fields)
     }};
 }
 pub(crate) use object;
