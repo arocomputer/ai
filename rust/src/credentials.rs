@@ -166,7 +166,7 @@ fn validate(provider: &str, body: &[u8]) -> Result<(), VerifyError> {
 }
 
 /// Whether `text` has the shape of an RFC 3339 time, such as 2027-02-01T00:00:00Z.
-fn timestamp(text: &str) -> bool {
+pub(crate) fn timestamp(text: &str) -> bool {
     let bytes = text.as_bytes();
     let shaped = |part: &[u8], shape: &str| {
         part.len() == shape.len()
