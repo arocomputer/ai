@@ -15,8 +15,7 @@ work offline. Each build replaces the generated `dist/` directory.
 Verification packs the library and installs the tarball in a temporary
 consumer. It checks the types of the examples and of every TypeScript sample in
 the guides, and runs the scripts and a loopback HTTP
-server under Node and Bun. With Rust installed, run `./x bridge` to
-compile and run the Rust caller. CI runs it on Linux.
+server under Node and Bun.
 
 ## Work on the Go client
 

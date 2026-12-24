@@ -1,7 +1,7 @@
 // Typed parsing is opt-in. Plain tool callers retain the original argument string.
 import { check, describe, standard, type JSONSchema, type Schema } from "../schema.ts"
 import type { Call, Tool } from "../turn.ts"
-import { parseUnique } from "./parse.ts"
+import { parseUnique } from "../transport/json.ts"
 
 /**
  * Define a tool whose arguments `decode` checks and types. Pass a Standard Schema, or a JSON

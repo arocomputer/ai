@@ -6,14 +6,12 @@ Open a branch from current `dev`. Resolve review conversations and update the
 branch before squash merging. There is no minimum approval count so a single
 maintainer can merge their own reviewed PR. Direct pushes, force pushes and
 deleting the default branch are blocked. No actor has a configured bypass.
-Aro's [tag policy](https://github.com/arocomputer/.github/blob/main/rulesets/tags.json) prevents updating or deleting release tags: `ts/v*`, `go/v*` and the earlier `v0.1.0`.
-It doesn't cover `rust/v*` yet. Add that pattern there before the first Rust release.
+Aro's [tag policy](https://github.com/arocomputer/.github/blob/main/rulesets/tags.json) prevents updating or deleting release tags: `ts/v*`, `go/v*` and the earlier `v0.1.0`. It covers `rust/v*` too.
 It permits creation, so verify the target commit first.
 
 [CI](workflows/ci.yml) runs on every PR and push to dev. The required
 `ci` job depends on `unit` on Linux and macOS, the Go client (`go`) and the Rust
-client (`rust`) on Linux, macOS and Windows, the Rust caller of the Node bridge
-(`e2e`), workflow and shell `lint`, and `audit`: a full-history secret scan and
+client (`rust`) on Linux, macOS and Windows, workflow and shell `lint`, and `audit`: a full-history secret scan and
 known-vulnerability checks of the npm dependencies (`bun audit`), the Go
 client (`govulncheck`) and the Rust client (`cargo audit`). It fails if a dependency fails, skips or is
 cancelled. Keep it free of path filters. GitHub binds the check to the GitHub
@@ -120,9 +118,10 @@ in a clean project with that registry version installed.
 Only the publish job can reach npm. Its trust is set in two places, both by
 the owner: npm's trusted publisher for `@arocomputer/ai` names
 `arocomputer/ai`, `release.yml` and the `Release` environment, and that GitHub
-environment requires the owner's review and allows only `ts/v*` tags.
+environment requires the owner's review and allows only `ts/v*` and `rust/v*`
+tags.
 
-Before the first Rust release the owner sets the same up for the crate:
-crates.io's trusted publisher for `aroai` names `arocomputer/ai`,
-`release.yml` and the `Release` environment, and that environment also allows
-`rust/v*` tags. Until both are done, **publish-rust** can't publish.
+Only **publish-rust** can reach crates.io, the same way. Before the first Rust
+release the owner adds a trusted publisher for `aroai` in the crate's settings
+on crates.io, naming `arocomputer/ai`, `release.yml` and the `Release`
+environment. Until then **publish-rust** fails at its sign-in step.

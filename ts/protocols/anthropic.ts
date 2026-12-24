@@ -1,7 +1,7 @@
 // Anthropic Messages replays signed thinking blocks and groups tool results into user turns.
 import { failure, interrupted, send, type Stream } from "../transport/sse.ts"
 import { isObject } from "../transport/json.ts"
-import { parseUnique } from "../client/parse.ts"
+import { parseUnique } from "../transport/json.ts"
 import { result, invalid } from "./result.ts"
 import { describe, type Rejects } from "../schema.ts"
 import {

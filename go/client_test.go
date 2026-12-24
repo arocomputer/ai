@@ -298,3 +298,97 @@ func TestProbeStopsWhenCancelled(t *testing.T) {
 		t.Fatal(attempts, err)
 	}
 }
+
+func TestNativeReplayHoldsTheItemsThatWereValidated(t *testing.T) {
+	call := func(name string) string {
+		return `{"type":"function_call","id":"fc_1","call_id":"c1","name":"` + name + `","arguments":"{}","status":"completed"}`
+	}
+	body := `data: {"type":"response.completed","response":{"status":"completed","output":[` + call("lookup") + `],"Output":[` + call("other") + `]}}` + "\n\n"
+	client := scripted(t, ProtocolResponses, func(*http.Request) (*http.Response, error) { return fixture.Reply(200, body, nil), nil })
+	got, err := client.Generate(t.Context(), Turn{Messages: []Message{{Role: "user", Text: "hi"}}})
+	if err != nil || len(got.Calls) != 1 || got.Calls[0].Name != "lookup" ||
+		len(got.Message.Native.Items) != 1 || !strings.Contains(string(got.Message.Native.Items[0]), `"lookup"`) {
+		t.Fatalf("%+v %v", got.Message, err)
+	}
+}
+
+func TestChoiceRoundTripsAndAnEmptyNameIsNotAnOmittedChoice(t *testing.T) {
+	for _, choice := range []Choice{{}, Auto, Required, None, Named("lookup"), Named("")} {
+		data, err := json.Marshal(Turn{Choice: choice})
+		var back Turn
+		if err != nil || json.Unmarshal(data, &back) != nil || back.Choice != choice {
+			t.Errorf("%+v became %s then %+v (%v)", choice, data, back.Choice, err)
+		}
+	}
+	for _, bad := range []string{`""`, `"sometimes"`, `{"name":1}`, `{}`, `[]`, `1`} {
+		if json.Unmarshal([]byte(bad), new(Choice)) == nil {
+			t.Error("accepted", bad)
+		}
+	}
+	tools := []Tool{{Name: "lookup", Schema: json.RawMessage(`{"type":"object"}`)}}
+	for _, choice := range []Choice{Named(""), {Name: "lookup"}} {
+		if _, err := toolPolicy(Request{Turn: Turn{Tools: tools, Choice: choice}}); err == nil {
+			t.Errorf("%+v was treated as no choice", choice)
+		}
+	}
+}
+
+func TestARepliedChoiceIsEnforced(t *testing.T) {
+	prose := `data: {"choices":[{"delta":{"content":"No."},"finish_reason":"stop"}]}` + "\n\ndata: [DONE]\n\n"
+	called := func(names ...string) string {
+		var calls []string
+		for i, name := range names {
+			calls = append(calls, `{"index":`+string(rune('0'+i))+`,"id":"c`+string(rune('0'+i))+`","type":"function","function":{"name":"`+name+`","arguments":"{}"}}`)
+		}
+		return `data: {"choices":[{"delta":{"tool_calls":[` + strings.Join(calls, ",") + `]},"finish_reason":"tool_calls"}]}` + "\n\ndata: [DONE]\n\n"
+	}
+	tools := []Tool{{Name: "lookup", Schema: json.RawMessage(`{"type":"object"}`)}, {Name: "finish", Schema: json.RawMessage(`{"type":"object"}`)}}
+	for name, c := range map[string]struct {
+		choice Choice
+		body   string
+	}{
+		"prose when a call is required": {Required, prose},
+		"a call when none is allowed":   {None, called("lookup")},
+		"another tool than the named":   {Named("lookup"), called("finish")},
+		"a batch beyond the named tool": {Named("lookup"), called("lookup", "finish")},
+		"a tool that was never offered": {Auto, called("delete")},
+	} {
+		client := scripted(t, ProtocolChat, func(*http.Request) (*http.Response, error) { return fixture.Reply(200, c.body, nil), nil })
+		got, err := client.Generate(t.Context(), Turn{Messages: []Message{{Role: "user", Text: "hi"}}, Tools: tools, Choice: c.choice})
+		if code(err) != "invalid_turn" || len(got.Calls) != 0 {
+			t.Errorf("%s: %+v %v", name, got.Message, err)
+		}
+	}
+}
+
+func TestChatCountsAnImpliedToolIndexAgainstTheLimit(t *testing.T) {
+	var body strings.Builder
+	body.WriteString(`data: {"choices":[{"delta":{"tool_calls":[{"index":4095,"id":"a","function":{"name":"lookup","arguments":"{}"}}]}}]}` + "\n\n")
+	body.WriteString(`data: {"choices":[{"delta":{"tool_calls":[{"id":"b","function":{"name":"lookup","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}` + "\n\ndata: [DONE]\n\n")
+	client := scripted(t, ProtocolChat, func(*http.Request) (*http.Response, error) { return fixture.Reply(200, body.String(), nil), nil })
+	_, err := client.Generate(t.Context(), Turn{Messages: []Message{{Role: "user", Text: "hi"}}})
+	var failure *Error
+	if !errors.As(err, &failure) || failure.Message != "invalid tool index" {
+		t.Fatal(err)
+	}
+}
+
+func TestGuardsForAMissingDecoderAndAMissingSchema(t *testing.T) {
+	tool := Tool{Name: "lookup"}
+	if _, err := Decode([]Call{{ID: "c1", Name: "lookup", Arguments: "{}"}}, []Tool{tool}); err == nil {
+		t.Fatal("a tool without a decoder parsed a call")
+	}
+	requests := 0
+	client := scripted(t, ProtocolChat, func(*http.Request) (*http.Response, error) {
+		requests++
+		return fixture.Reply(200, "", nil), nil
+	})
+	for _, schema := range []string{"", "null", "[]", `"object"`} {
+		for _, prompt := range []bool{false, true} {
+			_, _, err := client.Parse(t.Context(), Turn{}, JSON[map[string]any]{Schema: json.RawMessage(schema), Prompt: prompt})
+			if err == nil || requests != 0 {
+				t.Fatal("sent an unconstrained request for schema", schema)
+			}
+		}
+	}
+}

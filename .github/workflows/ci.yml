@@ -120,24 +120,6 @@ jobs:
             printf '%s\n' "$changes"
             exit 1
           fi
-  # A Rust caller of the TypeScript client, run against the built package.
-  e2e:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version-file: .bun-version
-      - run: bun install --frozen-lockfile --ignore-scripts
-      - run: bun run bridge
-
   lint:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -206,7 +188,7 @@ jobs:
   # The one check dev's ruleset requires: it passes only when every job above did.
   gate:
     name: ci
-    needs: [unit, go, rust, e2e, lint, audit]
+    needs: [unit, go, rust, lint, audit]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

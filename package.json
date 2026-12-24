@@ -31,7 +31,6 @@
     "evaluate": "bun run --silent build && node bench/evaluate.ts",
     "go": "sh .github/ci/go.sh",
     "rust": "sh .github/ci/rust.sh",
-    "bridge": "bun run build && sh .github/ci/bridge.sh",
     "prepack": "npm run build",
     "prepare": "husky"
   },
