@@ -1,6 +1,6 @@
 import { answer, ProviderError, type Message, type Reply, type Request, type Turn } from "../turn.ts"
 import { isObject } from "../transport/json.ts"
-import { parseUnique } from "./parse.ts"
+import { parseUnique } from "../transport/json.ts"
 
 const checks = [
   "streaming",

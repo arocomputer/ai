@@ -11,6 +11,7 @@
   <a href="docs/README.md">Docs</a> ·
   <a href="examples/README.md">Examples</a> ·
   <a href="https://www.npmjs.com/package/@arocomputer/ai">npm</a> ·
+  <a href="ts/README.md">TypeScript</a> ·
   <a href="go/README.md">Go</a> ·
   <a href="rust/README.md">Rust</a> ·
   <a href="CHANGELOG.md">Changelog</a>

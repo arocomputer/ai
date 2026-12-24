@@ -106,8 +106,4 @@ The script prints a suggestion and never changes a ticket.
 
 See [account access](../docs/accounts.md) for billing and credential handling.
 
-## Rust
-
-The [Rust caller](../test/consumer/README.md#bridge)
-runs the TypeScript client through a Node process. For offline protocol
-examples, see the [package checks](../test/consumer/README.md).
+For offline protocol examples, see the [package checks](../test/consumer/README.md).

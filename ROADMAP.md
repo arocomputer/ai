@@ -17,8 +17,6 @@ permission checks, persistence and interface.
   that distinguish missing usage or prices from a free turn.
 - [Portable fixtures](fixtures/README.md) for complete and truncated turns
   on all three protocols.
-- A [Rust example](test/consumer/README.md#bridge) using Node over standard
-  input and output. It demonstrates the process boundary only.
 
 ## Verification on dev
 

@@ -20,7 +20,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::time::timeout;
 
-use super::web::{base64url_decode, challenge, first, parse_query, query, random};
+use super::oauth::{base64url_decode, challenge, first, parse_query, query, random};
 use crate::transport::http::{Method, Network, Request, Transport};
 
 const ISSUER: &str = "https://auth.openai.com";

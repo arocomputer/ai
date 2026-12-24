@@ -45,7 +45,7 @@ mkdir guides
 sh "$root/.github/ci/samples.sh" ts "$work/guides"
 "$root/node_modules/.bin/tsc" --noEmit --strict --target esnext --module nodenext \
   --allowImportingTsExtensions --types node --typeRoots "$root/node_modules/@types" \
-  guides/*.ts examples/*.ts bench/*.ts test/consumer/*.ts test/consumer/bridge/turn.ts test/integration/*.ts test/stress/*.ts
+  guides/*.ts examples/*.ts bench/*.ts test/consumer/ts/*.ts test/integration/*.ts test/stress/*.ts
 
 for runtime in node bun; do
   "$runtime" --input-type=module -e 'import { begin, refresh, models, revoke } from "@arocomputer/ai/chatgpt"'
@@ -54,13 +54,12 @@ for runtime in node bun; do
   "$runtime" --input-type=module -e 'import { begin } from "@arocomputer/ai/openrouter"'
   "$runtime" --input-type=module -e 'import { usage } from "@arocomputer/ai/opencode"'
   "$runtime" --input-type=module -e 'import { script } from "@arocomputer/ai/test"'
-  test "$("$runtime" test/consumer/catalog.ts)" = "org/small responses 8192"
-  test "$("$runtime" test/consumer/structured.ts)" = "4173"
-  test "$("$runtime" test/consumer/tools.ts)" = "Preview port 4173"
-  test "$("$runtime" test/consumer/stream.ts)" = 'Retrying after 503
+  test "$("$runtime" test/consumer/ts/catalog.ts)" = "org/small responses 8192"
+  test "$("$runtime" test/consumer/ts/structured.ts)" = "4173"
+  test "$("$runtime" test/consumer/ts/tools.ts)" = "Preview port 4173"
+  test "$("$runtime" test/consumer/ts/stream.ts)" = 'Retrying after 503
 Preview port 4173'
-  test "$("$runtime" test/consumer/retry.ts)" = "Ready 2"
-  test "$(echo hello | "$runtime" test/consumer/bridge/turn.ts)" = "Offline echo hello"
+  test "$("$runtime" test/consumer/ts/retry.ts)" = "Ready 2"
   "$runtime" test/integration/http.ts
   "$runtime" test/integration/tools.ts
   echo "Verified $archive with $runtime"

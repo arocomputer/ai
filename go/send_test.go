@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -9,6 +10,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"aro.computer/ai/internal/fixture"
@@ -310,5 +312,77 @@ func TestCutOffErrorBodyKeepsItsStatusAndWait(t *testing.T) {
 	if _, err := client.Generate(t.Context(), hello); !errors.As(err, &failure) || failure.Status != 429 ||
 		failure.Wait == nil || *failure.Wait != 2*time.Minute {
 		t.Fatalf("got %+v", failure)
+	}
+}
+
+func TestLoopbackHostsMustBeSpelledAsTheProxyBypassExpects(t *testing.T) {
+	for _, host := range []string{"localhost", "127.0.0.1", "127.8.9.10", "[::1]"} {
+		if _, err := trustedURL("http://"+host+":8080", "/v1", false); err != nil {
+			t.Error(host, err)
+		}
+	}
+	for _, host := range []string{"LOCALHOST", "127.000.000.001", "127.1", "localhost.example.invalid", "128.0.0.1"} {
+		if _, err := trustedURL("http://"+host+":8080", "/v1", false); err == nil {
+			t.Error("a key could reach", host, "over plain HTTP")
+		}
+	}
+}
+
+func TestAFarRetryAfterCannotOutlastTheRetryBudget(t *testing.T) {
+	requests := 0
+	provider, err := Retry(providerFunc(func(context.Context, Request) (Reply, error) {
+		requests++
+		wait := time.Duration(1<<63 - 1)
+		return Reply{}, &Error{Message: "busy", Status: 429, Wait: &wait}
+	}), RetryPolicy{Attempts: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	if _, err = provider.Generate(ctx, Request{}); code(err) != "" || requests != 1 || ctx.Err() != nil {
+		t.Fatal("waited on a delay beyond the budget", requests, err)
+	}
+}
+
+type providerFunc func(context.Context, Request) (Reply, error)
+
+func (f providerFunc) Generate(ctx context.Context, req Request) (Reply, error) {
+	return f(ctx, req)
+}
+
+func TestALongEventReadByteByByteIsCheckedOnce(t *testing.T) {
+	text := strings.Repeat("é", 400_000)
+	body := `data: {"choices":[{"delta":{"content":"` + text + `"},"finish_reason":"stop"}]}` + "\n\ndata: [DONE]\n\n"
+	client := scripted(t, ProtocolChat, func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(iotest.OneByteReader(strings.NewReader(body)))}, nil
+	})
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	got, err := client.Generate(ctx, Turn{Messages: []Message{{Role: "user", Text: "hi"}}})
+	if err != nil || got.Text != text {
+		t.Fatal(len(got.Text), err)
+	}
+	cut := bytes.Replace([]byte(body), []byte("é"), []byte{0xc3, 0x28}, 1)
+	client = scripted(t, ProtocolChat, func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(iotest.OneByteReader(bytes.NewReader(cut)))}, nil
+	})
+	if _, err = client.Generate(ctx, Turn{Messages: []Message{{Role: "user", Text: "hi"}}}); err == nil {
+		t.Fatal("accepted malformed UTF-8")
+	}
+}
+
+func TestAByteOrderMarkDoesNotHideAnErrorCode(t *testing.T) {
+	failure := decodeError(429, []byte("\uFEFF"+`{"error":{"code":"insufficient_quota","message":"Quota exhausted"}}`), nil)
+	if failure.Code != "insufficient_quota" || transient(failure) {
+		t.Fatalf("%+v", failure)
+	}
+}
+
+func TestATransportErrorIsNotCopiedIntoTheMessage(t *testing.T) {
+	client := scripted(t, ProtocolChat, func(*http.Request) (*http.Response, error) { return nil, errors.New("proxy said sk-private") })
+	_, err := client.Generate(t.Context(), Turn{Messages: []Message{{Role: "user", Text: "hi"}}})
+	if err == nil || strings.Contains(err.Error(), "private") {
+		t.Fatal(err)
 	}
 }

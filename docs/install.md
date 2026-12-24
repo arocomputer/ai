@@ -97,7 +97,7 @@ git clone https://github.com/arocomputer/ai.git
 cd ai
 bun install --frozen-lockfile --ignore-scripts
 bun run build
-bun test/consumer/tools.ts
+bun test/consumer/ts/tools.ts
 ```
 
 The last command prints `Preview port 4173` without a key or a network request.

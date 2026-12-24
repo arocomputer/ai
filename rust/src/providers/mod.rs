@@ -5,8 +5,8 @@
 #[cfg(feature = "chatgpt")]
 pub mod chatgpt;
 pub(crate) mod endpoints;
+#[cfg(any(feature = "chatgpt", feature = "openrouter"))]
+mod oauth;
 pub mod opencode;
 #[cfg(feature = "openrouter")]
 pub mod openrouter;
-#[cfg(any(feature = "chatgpt", feature = "openrouter"))]
-mod web;

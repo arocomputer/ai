@@ -229,7 +229,7 @@ to the criteria.
 model ID. It fails for missing entries and unsupported routes.
 
 For a repeatable check, use a reviewed snapshot like the
-[offline catalog example](../test/consumer/catalog.ts). Treat endpoint URLs
+[offline catalog example](../test/consumer/ts/catalog.ts). Treat endpoint URLs
 and environment variable names as untrusted metadata. Choose trusted
 destinations and keys in your app. The provider determines account access.
 

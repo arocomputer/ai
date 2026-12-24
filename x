@@ -15,7 +15,6 @@ Usage: ./x <command>
   stress             retained memory and handles over 10,000 turns on Node
   go                 Go formatting, vet, race tests, consumer and guide samples
   rust               Rust formatting, lints, tests, docs, consumer and guide samples
-  bridge             Rust caller using the Node bridge
   lint               TypeScript, Actions, shell scripts and ruleset JSON
   evaluate           run the evaluation script against a model
   help               show this list
@@ -44,9 +43,8 @@ case "$command" in
     verify) bun run verify ;;
     bench) bun run bench ;;
     stress) bun run stress ;;
-    go) bun run go ;;
-    rust) bun run rust ;;
-    bridge) bun run bridge ;;
+    go) sh .github/ci/go.sh ;;
+    rust) sh .github/ci/rust.sh ;;
     lint) bun run lint ;;
     evaluate) bun run evaluate ;;
     *) usage >&2; exit 2 ;;

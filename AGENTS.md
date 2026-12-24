@@ -1,37 +1,37 @@
 # Working on Ai
 
-Ai streams one model turn from TypeScript, on Node.js 24+ and Bun, from Go and
-from Rust.
-Applications own the
-conversation, credentials, permissions, tool execution and decision to continue.
-Keep the TypeScript and Go clients free of runtime dependencies, and the Rust
-client's few.
+Ai is one library in three languages. Each client streams a single model turn
+and returns text, proposed tool calls, usage and an outcome. The application
+keeps the conversation, credentials, permissions, tool execution and the
+decision to continue.
 
-## Commands
+| Client | Folder | Installs as | Runs on | Depends on |
+| --- | --- | --- | --- | --- |
+| TypeScript | `ts/` | `@arocomputer/ai` | Node.js 24+ and Bun | Nothing |
+| Go | `go/` | `aro.computer/ai` | Go 1.27+ | The standard library |
+| Rust | `rust/` | The crate `aroai`, library `ai` | Rust 1.85+ on Tokio | Tokio, reqwest and serde |
 
-Use the Bun version in [.bun-version](.bun-version). Run commands from the root. `./x help` lists the same scripts CI runs.
-
-| Command | What it checks |
-| --- | --- |
-| `./x setup` | Install the pinned development tools and the pre-commit hook |
-| `./x check` | TypeScript contracts |
-| `./x test` | Offline tests under Node and Bun |
-| `./x verify` | Packed files, declarations, example and guide sample types, and loopback HTTP in a separate consumer |
-| `./x bench` | Short-turn latency and throughput against loopback fetch |
-| `./x stress` | Retained memory and handles over 10,000 turns on Node |
-| `./x go` | Format-check, vet and race-test the native Go client against portable fixtures, then build a consumer and the guides' Go samples from a separate module |
-| `./x rust` | Format-check, lint and test the native Rust client against portable fixtures, then build a consumer and the guides' Rust samples against the packaged crate |
-| `./x bridge` | Rust caller using the Node bridge |
-| `./x lint` | TypeScript with `bun lint` (rules in `bunfig.toml`); actions, shell scripts and ruleset JSON with actionlint, ShellCheck and jq |
-| `sh .github/rulesets/check.sh` | Compare live GitHub rulesets with the repository using authenticated `gh` and jq |
-
-Run check, test and verify before review. Run `./x go` for Go or shared fixture changes and `./x rust` for Rust or shared fixture changes. Run bridge for example, package
-or bridge changes and lint for infrastructure changes. Report skipped checks
-and missing tools. Keep provider accounts, live calls and operator credentials
-out of tests. Run hosted checks only by explicit request outside CI.
-See [verification](bench/README.md) for commands and scope.
+TypeScript is the reference. A change in behavior lands in all three clients in
+one pull request, with a case in `fixtures/` that every client runs.
 
 ## Where things live
+
+```
+ts/  go/  rust/     the three clients
+fixtures/           cases every client must pass
+docs/               the public guides, with a sample per language
+examples/           TypeScript applications
+test/               TypeScript tests
+test/consumer/      one application per language that installs the packed client
+test/integration/   loopback HTTP and upgrade checks
+test/stress/        retained memory over many turns
+bench/              latency, the model evaluation script and the verification guide
+.github/ci/         the scripts behind ./x
+.github/workflows/  CI, releases, docs and triage
+x                   every command
+```
+
+Each client has the same parts. Find one by its row.
 
 | Part | TypeScript | Go | Rust |
 | --- | --- | --- | --- |
@@ -39,116 +39,194 @@ See [verification](bench/README.md) for commands and scope.
 | Client setup, streaming, retries, typed tools and probes | `ts/client/` | `go/connect.go`, `stream.go`, `retry.go`, `tools.go`, `parse.go`, `probe.go` | `rust/src/client/` |
 | Protocol encoders, decoders and turn validation | `ts/protocols/` | `go/responses.go`, `chat.go`, `anthropic.go`, `result.go` | `rust/src/protocols/` |
 | HTTP, SSE, JSON, deadlines and byte limits | `ts/transport/` | `go/send.go`, `sse.go`, `fetch.go`, `url.go`, `go/internal/js/` | `rust/src/transport/` |
-| Trusted endpoints and account connections | `ts/providers/` | `go/endpoints.go`, `go/chatgpt/`, `go/openrouter/`, `go/opencode/` | `rust/src/providers/` |
+| Trusted endpoints and account sign-in | `ts/providers/` | `go/endpoints.go`, `go/chatgpt/`, `go/openrouter/`, `go/opencode/` | `rust/src/providers/` |
 | Catalog, cost, budgets and discovery | `ts/models/` | `go/models/` | `rust/src/models/` |
 | Key checks | None yet | `go/credentials/` | `rust/src/credentials.rs` |
 | Schemas from a validator or a type | `ts/schema.ts` | `go/tools.go` | `rust/src/schema.rs` |
 | The scripted test model | `ts/script.ts` | `go/aitest/` | `rust/src/testing.rs` |
 | Tests | `test/` | `go/*_test.go` | `rust/tests/`, and beside the code |
 
-Rust's folders match TypeScript's. Go's main package stays in one folder, because
-a Go package is one directory and splitting it would change what people import.
+Rust's folders match TypeScript's. Go's main package stays in one folder: a Go
+package is one directory, and splitting it would change what people import.
 
-| Task | Start here |
-| --- | --- || Public guide and identity | [Docs](docs/README.md), [brand assets](.github/brand) |
-| Application examples | [Examples](examples/README.md) |
-| Protocol fixtures and packed examples | [Fixtures](fixtures/README.md), [consumer](test/consumer/README.md) |
-| HTTP, upgrades and performance | `test/integration/`, `test/stress/`, `bench/` |
-| Package checks and CI | `.github/ci/`, `.github/workflows/ci.yml` |
+What an application imports beyond the main package:
+
+| Topic | TypeScript | Go | Rust |
+| --- | --- | --- | --- |
+| Models | `/models`, from `ts/models/index.ts` | `/models` | `ai::models` |
+| Protocol clients | `/protocols`, from `ts/protocols/index.ts` | The main package | `ai::protocols` |
+| Scripted model | `/test`, from `ts/script.ts` | `/aitest` | `ai::testing` |
+| Account sign-in | `/openrouter`, `/opencode`, `/chatgpt`, from `ts/providers/` | `/openrouter`, `/opencode`, `/chatgpt` | `ai::providers` |
+| Key checks | None yet | `/credentials` | `ai::credentials` |
+
+`ts/index.ts` holds only the package's exports. Modules inside `ts/` import each
+other directly.
+
+The rest of the repository:
+
+| For | Read |
+| --- | --- |
+| The public guides and the brand | [Docs](docs/README.md), [brand assets](.github/brand) |
+| Example applications | [Examples](examples/README.md) |
+| Fixtures and the consumer applications | [Fixtures](fixtures/README.md), [consumer](test/consumer/README.md) |
+| What each check covers | [Verification](bench/README.md) |
 | Triage labels by client and part | `.github/labels.json` |
-| Repository settings and releases | [Operations](.github/operations.md), [changelog](CHANGELOG.md) |
+| Repository settings and the release procedure | [Operations](.github/operations.md), [changelog](CHANGELOG.md) |
 
-Keep `ts/index.ts` for package exports. Internal modules import their dependencies
-directly. The topic entry points map to `ts/models/index.ts`,
-`ts/protocols/index.ts`, `ts/script.ts` for `/test`, and `openrouter.ts`,
-`opencode.ts` and `chatgpt.ts` in `ts/providers/`. Go has a package for each
-topic except protocols, and calls its test package `aitest`. Rust has a module
-for each topic, with the sign-in helpers under `ai::providers` and the test
-module called `ai::testing`.
+## Commands
 
-## Working rules
+Use the Bun version in [.bun-version](.bun-version) and run from the root.
+`./x help` lists these, and CI runs the same scripts.
 
-- Preserve unrelated work. Use a descriptive `<type>/<slug>` branch from
-  `dev`, stage explicit paths and sign off commits. Ship through a PR.
-  Leave merging to the owner unless they explicitly authorize it.
-- Write the product name **Ai**. Keep the npm scope and imports lowercase.
-  Each client installs by the product's plain name in its ecosystem's form:
-  `@arocomputer/ai` on npm, `aro.computer/ai` in Go. On crates.io the plain
-  name belongs to someone else, so the crate is `aroai` and its library is
-  `ai`. The language appears
-  only in folders, tags and labels (`go/`, `go/v0.2.0`, `go: client`,
-  `rust/`, `rust/v0.2.0`, `rust: client`, and `ts/`, `ts/v0.2.0`, `ts: client`). Each client has its own version and
-  releases on its own.
-- Preserve `@arocomputer/ai` and its topic entry points. Keep wire
-  encoding and decoding together. Keep provider-specific data out of other
-  protocols. A catalog entry never authorizes sending credentials.
-- Treat streamed text as provisional. Validate the entire call batch before
-  exposing calls. Never dispatch tools, silently change providers or replay
-  delivered text. Preserve the distinction between missing and zero usage.
-- Add focused regressions using synthetic inputs. Put portable cases in
-  `fixtures/`. Document public contracts and non-obvious constraints.
-  Update affected examples and docs with the code.
-- TypeScript is the reference. Change behavior in `ts/`, `go/` and `rust/`
-  with a fixture every client runs. Keep the Go module on the standard library.
-  Keep the Rust crate on Tokio and reqwest, and add a dependency only when the
+| Command | What it checks |
+| --- | --- |
+| `./x setup` | Installs the pinned development tools and the pre-commit hook |
+| `./x check` | TypeScript contracts |
+| `./x test` | Offline tests under Node and Bun |
+| `./x verify` | The packed npm package from a separate consumer: files, declarations, examples, guide samples and loopback HTTP |
+| `./x go` | Go formatting, vet and race tests on the fixtures, then a consumer and the guides' Go samples from a separate module |
+| `./x rust` | Rust formatting, Clippy, tests on the fixtures and docs, then a consumer and the guides' Rust samples against the packaged crate |
+| `./x lint` | TypeScript with `bun lint` (rules in `bunfig.toml`), and workflows, shell scripts and ruleset JSON with actionlint, ShellCheck and jq |
+| `./x bench` | Short-turn latency and throughput against loopback fetch |
+| `./x stress` | Retained memory and handles over 10,000 turns on Node |
+| `./x evaluate` | Runs the evaluation script against a model you name |
+| `sh .github/rulesets/check.sh` | Compares the live GitHub rulesets with the repository, using authenticated `gh` and jq |
+
+| You changed | Run before review |
+| --- | --- |
+| Anything | `./x check`, `./x test` and `./x verify` |
+| `go/` or `fixtures/` | `./x go` |
+| `rust/` or `fixtures/` | `./x rust` |
+| Workflows, shell scripts or rulesets | `./x lint` |
+
+`./x go` and `./x rust` need only that language's tools and a POSIX shell.
+Report every check you skipped and every tool you were missing. Tests use no
+provider account, live call or operator credential. Run hosted checks outside
+CI only when asked.
+
+## Rules
+
+### What a turn guarantees
+
+- Streamed text is provisional until the reply arrives.
+- Validate the whole batch of tool calls before exposing any of them.
+- Never dispatch a tool, change providers silently or replay delivered text.
+- Keep missing usage apart from zero usage.
+- A catalog entry never authorizes sending credentials.
+
+### Changing a client
+
+- Keep the TypeScript and Go clients free of runtime dependencies. Keep the
+  Rust crate on Tokio and reqwest, and add a dependency only when the
   alternative is writing cryptography or HTTP by hand.
-- Write the guides for all three languages. Follow each `ts` sample in `docs/` directly
-  with its `go` one and then its `rs` one, and say in the text where Go or Rust differs. The site shows them
-  as one sample with a switch. Every sample is a whole file, and `./x verify`,
-  `./x go` and `./x rust` compile them.
-- Pin Actions by full commit SHA. Keep PR jobs read-only. Preserve the
-  `ci` check and its failure behavior. Coordinate any required check
-  change with the live GitHub ruleset.
+- Preserve `@arocomputer/ai` and its topic entry points.
+- Keep a protocol's encoding and decoding together, and keep one provider's
+  data out of the other protocols.
+- Add a focused regression with synthetic inputs. Put it in `fixtures/` when
+  every client should pass it.
+- Document public contracts and constraints a reader wouldn't guess. Update the
+  examples and docs the change touches.
+
+### Names
+
+- The product is **Ai**. The npm scope and imports stay lowercase.
+- Each client installs by the product's plain name in its ecosystem's form:
+  `@arocomputer/ai` on npm and `aro.computer/ai` in Go. On crates.io the plain
+  name belongs to someone else, so the crate is `aroai` and its library is `ai`.
+- The language appears only in folders, tags and labels: `ts/`, `ts/v0.2.0` and
+  `ts: client`, and the same for `go` and `rust`.
+- Each client has its own version and releases on its own.
+
+### Guides
+
+- Write every guide for all three languages. Each `ts` sample in `docs/` is
+  followed directly by its `go` one and then its `rs` one. The site shows them
+  as one sample with a switch.
+- Say in the text where Go or Rust differs.
+- Every sample is a whole file. `./x verify`, `./x go` and `./x rust` compile
+  them.
+
+### Pull requests
+
+- Preserve unrelated work.
+- Branch from `dev` as `<type>/<slug>`, stage explicit paths and sign off
+  commits.
+- Ship through a pull request. Leave merging to the owner unless they
+  explicitly authorize it.
+
+### CI
+
+- Pin Actions by full commit SHA and keep pull request jobs read-only.
+- Preserve the `ci` check and the way it fails. Coordinate any change to the
+  required checks with the live GitHub ruleset.
 
 ## Issues
 
-- A bug report includes the reproduction, expected and actual result, and the package version or commit, runtime version and OS. Use synthetic values and never paste credentials or private transcripts.
-- A feature idea says what the application is trying to do, what it uses today and what a successful turn looks like.
-- Report vulnerabilities privately as [SECURITY.md](SECURITY.md) says.
+- A bug report includes the reproduction, the expected and actual result, the
+  package version or commit, the runtime version and the OS. Use synthetic
+  values and never paste credentials or private transcripts.
+- A feature idea says what the application is trying to do, what it uses today
+  and what a successful turn looks like.
+- Report vulnerabilities privately, as [SECURITY.md](SECURITY.md) says.
 
 ## Releases
 
-- Record user-visible changes in `CHANGELOG.md` under the client they reach,
-  `## ts/Unreleased`, `## go/Unreleased` or `## rust/Unreleased`, using `### New`, `### Improved`
-  or `### Fixed`. A release with a lot in it opens with `### Highlights`: up to
-  four new or improved things, each `**Short title.** One or two sentences.`,
-  and not repeated in the lists below. The site shows those and folds the rest. A change to several clients gets a line in each. Leave out
-  empty headings. A section with notes needs a title line above its lists.
-  Keep the Unreleased sections on top and the releases of every client below
+### The changelog
+
+- Record a user-visible change in `CHANGELOG.md` under the client it reaches:
+  `## ts/Unreleased`, `## go/Unreleased` or `## rust/Unreleased`. A change to
+  several clients gets a line in each.
+- Use `### New`, `### Improved` and `### Fixed`, and leave out empty headings.
+  A section with notes needs a title line above its lists.
+- A release with a lot in it opens with `### Highlights`: up to four new or
+  improved things, each `**Short title.** One or two sentences.`, and not
+  repeated in the lists below. The site shows those and folds the rest.
+- Keep a bullet to one sentence where you can. Give it at most one link, at its
+  end, and only when the reader needs the page to act. Link each page once per
+  release. Put in backticks only what the reader types or looks up.
+- Start a breaking change with `**Breaking:**`, exactly so. The site folds
+  Improved and Fixed behind their counts but always shows those.
+- Keep the Unreleased sections on top and the releases of every client below
   them in one list, newest first, the higher version first on the same day.
-- Keep a bullet to one sentence where you can. Give it at most one link, at
-  its end, and only when the reader needs the page to act. Link each page once
-  per release. Put in backticks only what the reader types or looks up. Start
-  a breaking change with `**Breaking:**`, exactly so: the site folds Improved
-  and Fixed behind their counts but always shows those.
+
+### Releasing
+
 - **Ask the owner which client and exact version to release and wait for
-  their answer.** If the owner already specified it for this release, use that
-  version. Go's `v0.1.0` is taken: Go's module proxy cached it from a tag
-  since deleted, so the first Go release is `v0.1.1` or later. Never
-  choose a number, infer a bump from the changes or apply a version schedule.
-  The Rust crate stays at `0.0.0` in the repository: its release workflow sets
+  their answer.** If the owner already named it for this release, use that
+  version. Never choose a number, infer a bump from the changes or apply a
+  version schedule.
+- Go's `v0.1.0` is taken: Go's module proxy cached it from a tag since deleted,
+  so the first Go release is `v0.1.1` or later.
+- The Rust crate stays at `0.0.0` in the repository. Its release workflow sets
   the tag's version when it packages the crate.
 - Confirm the intended action. Running the release workflow only opens the
-  release pull request; merging that pull request is the release. A version
-  suggestion or a successful check alone grants no release authority.
-- Follow the [release procedure](.github/operations.md#releases). Only run
-  the workflow, merge its pull request, push a tag or approve the `Release` environment when the owner
-  authorizes it for the exact version. Never publish to npm or crates.io from
-  a machine: the Release workflow does it.
+  release pull request. Merging that pull request is the release. A version
+  suggestion or a passing check grants no authority to release.
+- Follow the [release procedure](.github/operations.md#releases). Run the
+  workflow, merge its pull request, push a tag or approve the `Release`
+  environment only when the owner authorizes it for the exact version.
+- Never publish to npm or crates.io from a machine. The Release workflow does
+  it.
 
 ## Skills
 
-Ai's own workflows live in `.opencode/skills/`. OpenCode offers each to the model when its description matches.
+Ai's own workflows live in `.opencode/skills/`. OpenCode offers each to the
+model when its description matches.
 
 | Skill | Use |
 | --- | --- |
-| [develop](.opencode/skills/develop/SKILL.md) | Run, debug or change the TypeScript and Go clients |
-| [tests](.opencode/skills/tests/SKILL.md) | Write and fix Node, Bun, Go and fixture tests |
+| [develop](.opencode/skills/develop/SKILL.md) | Run, debug or change the three clients |
+| [tests](.opencode/skills/tests/SKILL.md) | Write and fix Node, Bun, Go, Rust and fixture tests |
 | [release](.opencode/skills/release/SKILL.md) | Changelog and release rules for each client |
 
-Commands live in `.opencode/commands/`. They are explicit and take `$ARGUMENTS`: `/check`, `/review`, `/learn`, `/writing`, `/unslop` and `/decomment`.
+Commands live in `.opencode/commands/`. They are explicit and take
+`$ARGUMENTS`: `/check`, `/review`, `/learn`, `/writing`, `/unslop` and
+`/decomment`.
 
-The prose commands are adapted from [arocomputer/plugins](https://github.com/arocomputer/plugins) and pstack's unslop by Lauren Tan; see [.opencode/commands/LICENSE](.opencode/commands/LICENSE) for their MIT license and credit.
+The prose commands are adapted from
+[arocomputer/plugins](https://github.com/arocomputer/plugins) and pstack's
+unslop by Lauren Tan. Their MIT license and credit are in
+[.opencode/commands/LICENSE](.opencode/commands/LICENSE).
 
 ## Decomment
 

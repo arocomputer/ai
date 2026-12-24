@@ -12,7 +12,7 @@ import {
   type Request,
   type Turn,
 } from "../turn.ts"
-import { parseUnique } from "./parse.ts"
+import { parseUnique } from "../transport/json.ts"
 import { probe, type ProbeOptions } from "./probe.ts"
 import { retry } from "./retry.ts"
 import { check, describe, standard, type JSONSchema, type Schema } from "../schema.ts"
