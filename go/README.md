@@ -72,7 +72,7 @@ loop cancels the request.
 
 | Package | What it has |
 | --- | --- |
-| `aro.computer/ai/aitest` | [Scripted replies](../docs/testing.md) for your tests |
+| `aro.computer/ai/test` | [Scripted replies](../docs/testing.md) for your tests |
 | `aro.computer/ai/models` | [The model catalog, costs, token budgets and discovery](../docs/catalog.md) |
 | `aro.computer/ai/credentials` | [Key checks](../docs/accounts.md#check-a-key-before-saving-it) that send no prompt |
 | `aro.computer/ai/opencode` | [OpenCode Go usage](../docs/accounts.md#use-opencode-go) |

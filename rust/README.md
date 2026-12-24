@@ -77,7 +77,7 @@ If your project also uses the unrelated `ai` crate, rename this one in
 
 | Module | What it has |
 | --- | --- |
-| `ai::testing` | [Scripted replies](../docs/testing.md) for your tests |
+| `ai::test` | [Scripted replies](../docs/testing.md) for your tests |
 | `ai::models` | [The model catalog, costs, token budgets and discovery](../docs/catalog.md) |
 | `ai::credentials` | [Key checks](../docs/accounts.md#check-a-key-before-saving-it) that send no prompt |
 | `ai::providers::opencode` | [OpenCode Go usage](../docs/accounts.md#use-opencode-go) |
@@ -91,7 +91,7 @@ If your project also uses the unrelated `ai` crate, rename this one in
 | Feature | Default | What it adds |
 | --- | --- | --- |
 | `schema` | Yes | `ai::tool` and `Json::derive`, which take a JSON Schema from your type with `schemars` |
-| `testing` | No | `ai::testing` |
+| `test` | No | `ai::test` |
 | `openrouter` | No | `ai::providers::openrouter` |
 | `chatgpt` | No | `ai::providers::chatgpt` |
 

@@ -13,7 +13,7 @@ Add the crate `aroai` and write `use ai::connect`.
 - **All three protocols.** Stream a reply, wait for one or parse it into your own type over Responses, Chat Completions and Anthropic Messages.
 - **Tools and answers from your types.** `ai::tool` and `Json::derive` take the JSON Schema from a struct, and `decode` checks a whole batch of calls before you run one.
 - **Cancel by dropping.** Ai starts no tasks, so dropping a future or a stream stops its request.
-- **Tests without a model.** `ai::testing::script` plays back the replies, tool calls and failures you write. [Write a test](docs/testing.md).
+- **Tests without a model.** `ai::test::script` plays back the replies, tool calls and failures you write. [Write a test](docs/testing.md).
 
 ### New
 
@@ -24,6 +24,10 @@ Add the crate `aroai` and write `use ai::connect`.
 ## go/Unreleased
 
 Retries stop when your ChatGPT plan runs out
+
+### Improved
+
+- **Breaking:** The scripted model moved from `aro.computer/ai/aitest` to `aro.computer/ai/test`, the name it has in TypeScript and Rust, so change the import and write `test.Script`.
 
 ### Fixed
 

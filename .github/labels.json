@@ -18,7 +18,7 @@
     },
     "go: client": {
       "description": "Go: connect, streaming, retries, typed tools and probes",
-      "paths": ["go/connect.go", "go/turn.go", "go/errors.go", "go/retry.go", "go/stream.go", "go/tools.go", "go/parse.go", "go/probe.go", "go/aitest/**", "go/go.mod"]
+      "paths": ["go/connect.go", "go/turn.go", "go/errors.go", "go/retry.go", "go/stream.go", "go/tools.go", "go/parse.go", "go/probe.go", "go/test/**", "go/go.mod"]
     },
     "go: protocols": {
       "description": "Go: the three protocols and their transport",

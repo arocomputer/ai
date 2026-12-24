@@ -445,10 +445,10 @@ jobs:
           cargo init --name app app && cd app
           # The index can take a moment to list a new version.
           for attempt in 1 2 3 4 5 6; do
-            cargo add "aroai@=${TAG#rust/v}" --features chatgpt,openrouter,testing && break
+            cargo add "aroai@=${TAG#rust/v}" --features chatgpt,openrouter,test && break
             [ "$attempt" -lt 6 ] && sleep 20
           done
-          printf 'use ai::{credentials, models, providers, testing};\nfn main() {\n    let _ = (credentials::verify, models::SOURCE, providers::chatgpt::USAGE_PAGE, testing::script::<&str>);\n    println!("{:?}", ai::user("Ready"));\n}\n' > src/main.rs
+          printf 'use ai::{credentials, models, providers, test};\nfn main() {\n    let _ = (credentials::verify, models::SOURCE, providers::chatgpt::USAGE_PAGE, test::script::<&str>);\n    println!("{:?}", ai::user("Ready"));\n}\n' > src/main.rs
           cargo run --quiet
   # Turns that comment into where to get the release, or what failed.
   done:

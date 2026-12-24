@@ -1,9 +1,9 @@
-//! The scripted model, held to the same fixture as `@arocomputer/ai/test` and `aitest`.
-#![cfg(feature = "testing")]
+//! The scripted model, held to the same fixture as the TypeScript and Go clients'.
+#![cfg(feature = "test")]
 
 mod common;
 
-use ai::testing::{Reply, script};
+use ai::test::{Reply, script};
 use ai::{Call, Options, Outcome, Protocol, Usage};
 use common::{hello, load};
 use serde_json::Value;

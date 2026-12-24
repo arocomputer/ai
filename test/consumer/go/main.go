@@ -10,7 +10,7 @@ import (
 	"log"
 
 	"aro.computer/ai"
-	"aro.computer/ai/aitest"
+	"aro.computer/ai/test"
 	"aro.computer/ai/chatgpt"
 	"aro.computer/ai/credentials"
 	"aro.computer/ai/models"
@@ -19,7 +19,7 @@ import (
 )
 
 func main() {
-	model := aitest.Script(aitest.Reply{
+	model := test.Script(test.Reply{
 		Calls: []ai.Call{{Name: "port", Arguments: `{"service":"preview"}`}},
 		Usage: &ai.Usage{Input: 12, Output: 5},
 	})

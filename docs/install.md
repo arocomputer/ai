@@ -38,14 +38,14 @@ each example as `main.go` in a directory of its own. Files that start with
 You need Rust 1.85 or newer. In an empty directory, run `cargo init` first.
 
 ```sh
-cargo add aroai --features testing
+cargo add aroai --features test
 cargo add tokio --features macros,rt-multi-thread,time
 cargo add serde --features derive
 cargo add serde_json schemars
 ```
 
 The crate is `aroai` and the library in it is `ai`, so the guides write
-`use ai::connect`. Ai runs on [Tokio](https://tokio.rs). The `testing` feature
+`use ai::connect`. Ai runs on [Tokio](https://tokio.rs). The `test` feature
 adds the scripted model, and the guides use `serde`, `serde_json` and `schemars`
 for typed answers and tools. Save each example as `src/main.rs`. Files without a
 `main` function are functions to copy into your own crate.

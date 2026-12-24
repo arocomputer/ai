@@ -2,7 +2,7 @@
 //! modules, as a consumer would import them. `bun run rust` builds and runs it
 //! from a separate crate.
 
-use ai::testing::{Reply, script};
+use ai::test::{Reply, script};
 use ai::{
     Call, Choice, Options, Tool, Turn, Usage, connect, credentials, decode, models, providers, user,
 };

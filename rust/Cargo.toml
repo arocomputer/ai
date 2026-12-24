@@ -25,7 +25,7 @@ chatgpt = ["dep:aws-lc-rs", "tokio/net", "tokio/io-util"]
 # Let a user authorize an OpenRouter key for your application.
 openrouter = ["dep:aws-lc-rs"]
 # Scripted replies for an application's own tests.
-testing = []
+test = []
 
 [dependencies]
 # The crypto library reqwest's TLS already builds, for PKCE and ID tokens.
@@ -44,8 +44,8 @@ schemars = "1"
 tokio = { version = "1", features = ["io-util", "macros", "net", "rt", "sync", "time"] }
 
 [[test]]
-name = "testing"
-required-features = ["testing"]
+name = "script"
+required-features = ["test"]
 
 [package.metadata.docs.rs]
 all-features = true

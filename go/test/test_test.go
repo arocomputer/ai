@@ -1,4 +1,4 @@
-package aitest
+package test
 
 import (
 	"errors"
