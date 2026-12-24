@@ -12,7 +12,7 @@ page uses the TypeScript names. [Names in Go](#names-in-go) and
 | `/openrouter` | [`begin` an OpenRouter sign-in](accounts.md#sign-in-with-openrouter) |
 | `/opencode` | [Read OpenCode Go `usage`](accounts.md#use-opencode-go) |
 | `/chatgpt` | [ChatGPT sign-in](chatgpt.md) |
-| `/test` | [`script` a model's replies](testing.md) in your tests. In Go it's `/aitest`, in Rust `ai::testing`. |
+| `/test` | [`script` a model's replies](testing.md) in your tests. Go's is `/test` too, and Rust's is `ai::test`. |
 | `/credentials` | [Check a key](accounts.md#check-a-key-before-saving-it), in Go and Rust only |
 
 In TypeScript, import a topic as a namespace, such as

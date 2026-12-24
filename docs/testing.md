@@ -2,8 +2,8 @@
 
 Check how your app handles a reply, a tool call or a failure without a key, a
 network connection or a bill. Write the replies you need, and `script` plays them
-back in order. In Go, it's `aitest.Script`. In Rust, it's `ai::testing::script`, behind the
-`testing` feature.
+back in order. In Go, it's `test.Script`. In Rust, it's `ai::test::script`, behind the
+`test` feature.
 
 ## Script a tool call
 
@@ -47,7 +47,7 @@ import (
 	"testing"
 
 	"aro.computer/ai"
-	"aro.computer/ai/aitest"
+	"aro.computer/ai/test"
 )
 
 // Your app's code takes the client, so a test can pass one with a script.
@@ -76,9 +76,9 @@ func ask(ctx context.Context, client *ai.Client, question string) (string, error
 }
 
 func TestPortLookup(t *testing.T) {
-	model := aitest.Script(
-		aitest.Reply{Calls: []ai.Call{{Name: "preview_port"}}},
-		aitest.Reply{Text: "It's on port 4173."},
+	model := test.Script(
+		test.Reply{Calls: []ai.Call{{Name: "preview_port"}}},
+		test.Reply{Text: "It's on port 4173."},
 	)
 	client, err := ai.Connect("openai/test", ai.Options{Key: "test", HTTPClient: model.Client()})
 	if err != nil {
@@ -96,7 +96,7 @@ func TestPortLookup(t *testing.T) {
 ```
 
 ```rs
-use ai::testing::{Reply, script};
+use ai::test::{Reply, script};
 use ai::{Call, Client, Options, Tool, Turn, answer, connect, user};
 use serde_json::json;
 
@@ -155,9 +155,9 @@ a reply. To find out how a real model behaves, [probe it](evaluate.md).
 ## Choose the replies
 
 In TypeScript, a string is a complete text reply. Use an object for anything else.
-In Go, every reply is an `aitest.Reply` with the same fields, capitalized.
+In Go, every reply is an `test.Reply` with the same fields, capitalized.
 In Rust, a `&str` becomes a text reply with `.into()` and anything else is an
-`ai::testing::Reply`.
+`ai::test::Reply`.
 
 | Field | What the model does |
 | --- | --- |

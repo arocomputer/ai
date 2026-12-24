@@ -43,7 +43,7 @@ Each client has the same parts. Find one by its row.
 | Catalog, cost, budgets and discovery | `ts/models/` | `go/models/` | `rust/src/models/` |
 | Key checks | None yet | `go/credentials/` | `rust/src/credentials.rs` |
 | Schemas from a validator or a type | `ts/schema.ts` | `go/tools.go` | `rust/src/schema.rs` |
-| The scripted test model | `ts/script.ts` | `go/aitest/` | `rust/src/testing.rs` |
+| The scripted test model | `ts/script.ts` | `go/test/` | `rust/src/test.rs` |
 | Tests | `test/` | `go/*_test.go` | `rust/tests/`, and beside the code |
 
 Rust's folders match TypeScript's. Go's main package stays in one folder: a Go
@@ -55,7 +55,7 @@ What an application imports beyond the main package:
 | --- | --- | --- | --- |
 | Models | `/models`, from `ts/models/index.ts` | `/models` | `ai::models` |
 | Protocol clients | `/protocols`, from `ts/protocols/index.ts` | The main package | `ai::protocols` |
-| Scripted model | `/test`, from `ts/script.ts` | `/aitest` | `ai::testing` |
+| Scripted model | `/test`, from `ts/script.ts` | `/test` | `ai::test` |
 | Account sign-in | `/openrouter`, `/opencode`, `/chatgpt`, from `ts/providers/` | `/openrouter`, `/opencode`, `/chatgpt` | `ai::providers` |
 | Key checks | None yet | `/credentials` | `ai::credentials` |
 

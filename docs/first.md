@@ -26,11 +26,11 @@ import (
 	"log"
 
 	"aro.computer/ai"
-	"aro.computer/ai/aitest"
+	"aro.computer/ai/test"
 )
 
 func main() {
-	model := aitest.Script(aitest.Reply{Text: "Hello from a scripted model."})
+	model := test.Script(test.Reply{Text: "Hello from a scripted model."})
 	client, err := ai.Connect("openai/test", ai.Options{Key: "test", HTTPClient: model.Client()})
 	if err != nil {
 		log.Fatal(err)
@@ -46,7 +46,7 @@ func main() {
 ```
 
 ```rs
-use ai::testing::script;
+use ai::test::script;
 use ai::{Options, Turn, connect, user};
 
 #[tokio::main]

@@ -6,13 +6,13 @@ import (
 	"fmt"
 
 	"aro.computer/ai"
-	"aro.computer/ai/aitest"
+	"aro.computer/ai/test"
 )
 
 // connect returns a client with scripted replies, so the examples run without
 // a provider. A real program leaves HTTPClient unset.
-func connect(replies ...aitest.Reply) *ai.Client {
-	client, err := ai.Connect("openai/example", ai.Options{Key: "example", HTTPClient: aitest.Script(replies...).Client()})
+func connect(replies ...test.Reply) *ai.Client {
+	client, err := ai.Connect("openai/example", ai.Options{Key: "example", HTTPClient: test.Script(replies...).Client()})
 	if err != nil {
 		panic(err)
 	}
@@ -23,8 +23,8 @@ func connect(replies ...aitest.Reply) *ai.Client {
 // the same call ID.
 func ExampleClient_Generate() {
 	client := connect(
-		aitest.Reply{Calls: []ai.Call{{Name: "preview_port", Arguments: `{"service":"web"}`}}},
-		aitest.Reply{Text: "Preview port 4173"},
+		test.Reply{Calls: []ai.Call{{Name: "preview_port", Arguments: `{"service":"web"}`}}},
+		test.Reply{Text: "Preview port 4173"},
 	)
 	type lookup struct{ Service string }
 	port := ai.JSONTool[lookup](ai.Tool{
@@ -61,7 +61,7 @@ func ExampleClient_Generate() {
 
 // Print text as it arrives. The final event carries the validated turn.
 func ExampleClient_Stream() {
-	client := connect(aitest.Reply{Text: "Ready", Usage: &ai.Usage{Input: 9, Output: 1}})
+	client := connect(test.Reply{Text: "Ready", Usage: &ai.Usage{Input: 9, Output: 1}})
 	turn := ai.Turn{Messages: []ai.Message{{Role: "user", Text: "Are you ready?"}}}
 	for event, err := range client.Stream(context.Background(), turn) {
 		if err != nil {
@@ -79,7 +79,7 @@ func ExampleClient_Stream() {
 
 // Ask for a JSON answer and check its range locally.
 func ExampleClient_Parse() {
-	client := connect(aitest.Reply{Text: `{"port":4173}`})
+	client := connect(test.Reply{Text: `{"port":4173}`})
 	type preview struct{ Port int }
 	turn := ai.Turn{Messages: []ai.Message{{Role: "user", Text: "Which port serves the preview?"}}}
 	value, _, err := client.Parse(context.Background(), turn, ai.JSON[preview]{

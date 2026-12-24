@@ -1,7 +1,7 @@
-// Package aitest answers an Ai client with scripted replies, so an application
+// Package test answers an Ai client with scripted replies, so an application
 // can test its own code offline. It stands in for the HTTP transport, so Ai's
 // encoding and validation still run.
-package aitest
+package test
 
 import (
 	"bytes"

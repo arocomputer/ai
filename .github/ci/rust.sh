@@ -39,7 +39,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
-aroai = { path = "../aroai", features = ["chatgpt", "openrouter", "testing"] }
+aroai = { path = "../aroai", features = ["chatgpt", "openrouter", "test"] }
 schemars = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

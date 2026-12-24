@@ -32,8 +32,8 @@ pub mod protocols;
 pub mod providers;
 #[cfg(feature = "schema")]
 mod schema;
-#[cfg(feature = "testing")]
-pub mod testing;
+#[cfg(feature = "test")]
+pub mod test;
 mod transport;
 mod turn;
 
