@@ -120,26 +120,21 @@ topic except protocols, and calls its test package `aitest`.
 
 ## Skills
 
-Skills live in `.agents/skills/`, one `SKILL.md` each, with any scripts beside it. Codex, OpenCode, Pi and Cursor read that folder. Claude Code reads only `.claude/skills`, which this repository does not keep. `CLAUDE.md` links to this file.
+Ai's own workflows live in `.opencode/skills/`. OpenCode offers each to the model when its description matches.
 
-Project skills:
+| Skill | Use |
+| --- | --- |
+| [develop](.opencode/skills/develop/SKILL.md) | Run, debug or change the TypeScript and Go clients |
+| [tests](.opencode/skills/tests/SKILL.md) | Write and fix Node, Bun, Go and fixture tests |
+| [release](.opencode/skills/release/SKILL.md) | Changelog and release rules for each client |
 
-| Skill | Mode | Use |
-| --- | --- | --- |
-| [check](.agents/skills/check/SKILL.md) | Explicit | Run the checks and fix what they find |
-| [review](.agents/skills/review/SKILL.md) | Explicit | Review the current change before a pull request |
-| [learn](.agents/skills/learn/SKILL.md) | Explicit | Move non-obvious session findings into `AGENTS.md` |
-| [develop](.agents/skills/develop/SKILL.md) | Model | Run, debug or change the TypeScript and Go clients |
-| [tests](.agents/skills/tests/SKILL.md) | Model | Write and fix Node, Bun, Go and fixture tests |
-| [release](.agents/skills/release/SKILL.md) | Model | Changelog and release rules for each client |
+Commands live in `.opencode/commands/`. They are explicit and take `$ARGUMENTS`: `/check`, `/review`, `/learn`, `/writing`, `/unslop` and `/decomment`.
 
-Run explicit-only skills by name: `$name` in Codex, `@name` in OpenCode, `/skill:name` in Pi. Model skills are offered when the description matches.
-
-Shared skills are copies pinned in `.agents/skills.json`: `writing`, `decomment` and `unslop` come from [arocomputer/plugins](https://github.com/arocomputer/plugins). `unslop` is based on pstack's unslop by Lauren Tan, under the MIT License. Don't edit shared copies here. Change a skill in its source; the weekly `skills` workflow opens a pull request with the new version, and CI fails when a copy differs from its pin.
+The prose commands are adapted from [arocomputer/plugins](https://github.com/arocomputer/plugins) and pstack's unslop by Lauren Tan; see [.opencode/commands/LICENSE](.opencode/commands/LICENSE) for their MIT license and credit.
 
 ## Decomment
 
-What the `decomment` skill needs to know about this repository.
+What the `/decomment` command needs to know about this repository.
 
 - **What we can't change:** Node.js, Bun, Go's toolchain and standard library, provider protocols and OAuth.
 - **Checks:** `./x check`, `./x test` and `npm pack --dry-run`, and `./x go` when Go or a fixture changed.

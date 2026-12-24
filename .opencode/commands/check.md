@@ -1,10 +1,6 @@
 ---
-name: check
 description: Run Ai's checks and fix what they find.
-disable-model-invocation: true
 ---
-
-# Checks
 
 Run `./x check`, `./x test` and `./x verify` from the repository root. Fix failures starting with the narrowest command: `./x check` for TypeScript contracts, one test file with `node --test test/<name>.test.ts` or `bun test test/<name>.test.ts`, then the full suite.
 

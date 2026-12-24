@@ -25,18 +25,16 @@ test("every link between the Markdown files points at a file", () => {
   assert.deepEqual(broken, [])
 })
 
-test("every skill names its folder and explicit-only skills tell Codex", () => {
-  const skills = tracked.filter((file) => /^\.agents\/skills\/[^/]+\/SKILL\.md$/.test(file))
+test("every skill and command names its front matter", () => {
+  const skills = tracked.filter((file) => /^\.opencode\/skills\/[^/]+\/SKILL\.md$/.test(file))
+  assert.notDeepEqual(skills, [])
   for (const file of skills) {
     const text = readFileSync(join(root, file), "utf8")
     const folder = file.split("/")[2]
-    const name = /^name: (.+)$/m.exec(text)?.[1]
-    assert.equal(name, folder, `${file} name must match its folder`)
+    assert.equal(/^name: (.+)$/m.exec(text)?.[1], folder, `${file} name must match its folder`)
     assert.match(text, /^description: .+$/m, `${file} needs a description`)
-    if (/^disable-model-invocation: true$/m.test(text)) {
-      const policy = join(root, dirname(file), "agents/openai.yaml")
-      assert.ok(existsSync(policy), `${file} needs agents/openai.yaml`)
-      assert.match(readFileSync(policy, "utf8"), /allow_implicit_invocation: false/)
-    }
   }
+  const commands = tracked.filter((file) => /^\.opencode\/commands\/[^/]+\.md$/.test(file))
+  assert.notDeepEqual(commands, [])
+  for (const file of commands) assert.match(readFileSync(join(root, file), "utf8"), /^description: .+$/m, `${file} needs a description`)
 })
