@@ -19,7 +19,7 @@ pub struct Reply {
     pub calls: Vec<Call>,
     /// `None` for a reply that reports no usage. `cache_write` is ignored.
     pub usage: Option<Usage>,
-    /// `Refused` or `Truncated` ends the reply early.
+    /// `Refused` or `Truncated` ends the reply early. Any other outcome is ignored.
     pub outcome: Option<Outcome>,
     /// Fails the request with this HTTP status instead. A client with
     /// retries tries again at once.

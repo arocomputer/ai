@@ -13,6 +13,7 @@ use crate::turn::{Callback, Choice, Outcome, Reply, Tool, Turn, answer, user};
 
 /// One behavior [`Client::probe`] can exercise.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
 pub enum ProbeCheck {
     Streaming,
     Instructions,
@@ -48,6 +49,7 @@ pub enum ProbeStatus {
 
 /// Why a check did not pass.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ProbeReason {
     Text,
     Stream,

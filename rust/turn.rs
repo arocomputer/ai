@@ -18,6 +18,7 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 /// A wire format. Replay native data only with its own protocol.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[non_exhaustive]
 pub enum Protocol {
     Responses,
     Chat,
@@ -27,6 +28,7 @@ pub enum Protocol {
 /// One transcript entry. It serializes in the format the TypeScript and Go
 /// clients use, so a saved conversation moves between them.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Message {
     User {
         text: String,
@@ -288,6 +290,7 @@ pub struct Usage {
 /// How a turn ended. Only `Text` and `Tools` are complete.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[non_exhaustive]
 pub enum Outcome {
     Text,
     Tools,

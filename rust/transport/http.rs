@@ -14,13 +14,15 @@ use crate::error::BoxError;
 use crate::turn::BoxFuture;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Method {
     Get,
     Post,
 }
 
 /// One HTTP request, complete. Header names are lowercase, and nothing else is sent.
-#[derive(Clone, Debug)]
+/// Its debug form leaves out header values and the body, which hold the key and the prompt.
+#[derive(Clone)]
 pub struct Request {
     pub method: Method,
     pub url: String,
@@ -35,6 +37,18 @@ impl Request {
             .iter()
             .find(|(key, _)| key.eq_ignore_ascii_case(name))
             .map(|(_, value)| value.as_str())
+    }
+}
+
+impl fmt::Debug for Request {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let names: Vec<&str> = self.headers.iter().map(|(name, _)| name.as_str()).collect();
+        f.debug_struct("Request")
+            .field("method", &self.method)
+            .field("url", &self.url)
+            .field("headers", &names)
+            .field("body", &format_args!("{} bytes", self.body.len()))
+            .finish()
     }
 }
 

@@ -720,3 +720,47 @@ async fn a_damaged_stream_fails_or_is_a_complete_turn() {
         }
     }
 }
+
+#[tokio::test]
+async fn a_request_does_not_print_its_key_or_prompt() {
+    let printed = Arc::new(Mutex::new(String::new()));
+    let seen = printed.clone();
+    let client = connect(
+        Options {
+            key: "sk-secret".into(),
+            retries: u32::MAX,
+            ..Default::default()
+        },
+        move |request| {
+            *seen.lock().unwrap() = format!("{request:?}");
+            async { Ok(reply(200, COMPLETED)) }
+        },
+    );
+    client.generate(hello()).await.unwrap();
+    let printed = printed.lock().unwrap();
+    assert!(printed.contains("authorization") && printed.contains("example.invalid"));
+    assert!(
+        !printed.contains("sk-secret") && !printed.contains("Hello"),
+        "{printed}"
+    );
+}
+
+#[tokio::test]
+async fn a_limit_too_long_to_count_sets_no_deadline() {
+    let forever = Some(Duration::MAX);
+    let client = connect(
+        Options {
+            timeout: Timeout {
+                total: forever,
+                first_byte: forever,
+                idle: forever,
+            },
+            ..Default::default()
+        },
+        |_| async { Ok(reply(200, COMPLETED)) },
+    );
+    assert_eq!(
+        client.generate(hello()).await.unwrap().outcome,
+        Outcome::Text
+    );
+}
