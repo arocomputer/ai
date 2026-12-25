@@ -254,7 +254,9 @@ func send(ctx context.Context, endpoint Endpoint, path string, auth func(key str
 			}
 			return Reply{}, decodeError(res.StatusCode, text, retryAfter(res.Header.Get("Retry-After")))
 		}
-		reply, err := decode(&events{ctx: ctx, body: stream, limit: limits.Event}, onText)
+		buf := buffers.Get().(*[32 << 10]byte)
+		reply, err := decode(&events{ctx: ctx, body: stream, limit: limits.Event, buf: buf}, onText)
+		buffers.Put(buf)
 		res.Body.Close()
 		if stopped := cause(ctx); stopped != nil {
 			return Reply{}, stopped

@@ -20,17 +20,6 @@ type missing struct{}
 // Undefined is the value of a field that is absent, as opposed to JSON null.
 var Undefined = missing{}
 
-// Parse decodes one complete JSON document, keeping numbers as written.
-func Parse(data []byte) (any, bool) {
-	if !json.Valid(data) {
-		return nil, false
-	}
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.UseNumber()
-	var v any
-	return v, dec.Decode(&v) == nil
-}
-
 // At reads a field. Anything but an object has no fields.
 func At(v any, key string) any {
 	if o, ok := v.(Object); ok {
