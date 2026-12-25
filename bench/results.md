@@ -9,11 +9,11 @@ scale only, and rerun on your own machine to compare.
 | TypeScript | Bun 1.5.0 | 7.7 µs | 7.8 µs | 12.4 µs |
 | Rust | Rust 1.100.0 | 10.1 µs | 7.4 µs | 13.9 µs |
 | TypeScript | Node 26.15.1 | 13.9 µs | 12.0 µs | 19.7 µs |
-| Go | Go 1.27.5 | 116.1 µs | 128.3 µs | 176.3 µs |
+| Go | Go 1.27.5 | 41.4 µs | 43.7 µs | 65.1 µs |
 
-The Go client allocates about 59 to 70 KiB across 276 to 491 allocations a turn.
-It is about ten times slower than the others here, and nobody has looked into
-why yet.
+The Go client allocates about 14 to 21 KiB across 203 to 367 allocations a turn.
+Most of its time here is the garbage collector, which runs often because the
+benchmark keeps almost nothing alive: with `GOGC=off` a turn takes 14 to 22 µs.
 
 ## A whole request over loopback
 
