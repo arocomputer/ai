@@ -5,7 +5,7 @@
 # usage: crate.sh VERSION
 set -eu
 version=$1
-cd "$(dirname "$0")/../../rust"
+cd "$(dirname "$0")/../rust"
 case "$version" in
   [0-9]*.[0-9]*.[0-9]*) ;;
   *) echo "Expected a version such as 0.2.0, not $version." >&2; exit 1 ;;

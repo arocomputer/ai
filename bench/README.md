@@ -35,4 +35,4 @@ that extra work. Import time excludes process startup. Investigate a median
 difference above 1 ms.
 
 For retained memory, see `./x stress` in
-[contributing](../.github/CONTRIBUTING.md#check-an-upgrade).
+[contributing](../CONTRIBUTING.md#check-an-upgrade).

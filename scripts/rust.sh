@@ -5,7 +5,7 @@
 # every Rust sample in the guides against that package from a separate crate.
 #
 # With --tests, run only what can differ between platforms: the tests, the
-# packaged crate's consumer and the samples' tests. Formatting, lints, docs and
+# packaged crate's consumer, and the samples' build and tests. Formatting, lints, docs and
 # the benchmark come out the same everywhere, so CI checks them on Linux alone.
 # usage: rust.sh [--tests]
 set -eu
@@ -16,7 +16,7 @@ case "${1-}" in
   *) echo "usage: rust.sh [--tests]" >&2; exit 2 ;;
 esac
 
-cd "$(dirname "$0")/../../rust"
+cd "$(dirname "$0")/../rust"
 if $full; then
   cargo fmt --check
   cargo clippy --locked --all-targets --all-features -- -D warnings
@@ -43,7 +43,7 @@ mkdir -p "$work/consumer/src" "$work/consumer/examples" "$work/consumer/tests"
 cp ../consumers/rust/main.rs "$work/consumer/src/"
 # The client's lock file pins what the consumer resolves.
 cp Cargo.lock "$work/consumer/"
-samples=$(pwd)/../.github/ci/samples.sh
+samples=$(pwd)/../scripts/samples.sh
 bench=$(pwd)/../bench/rust
 cd "$work/consumer"
 cat > Cargo.toml <<'TOML'
@@ -73,7 +73,6 @@ if $full; then
   cargo fmt --check
   cargo clippy --offline --quiet --all-targets -- -D warnings
 else
-  # Clippy isn't there to build the samples that have a main function.
   cargo check --offline --quiet --examples
 fi
 cargo test --offline --quiet --tests

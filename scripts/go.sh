@@ -5,7 +5,7 @@
 # imports it.
 set -eu
 
-cd "$(dirname "$0")/../../go"
+cd "$(dirname "$0")/../go"
 unformatted=$(gofmt -l .)
 if [ -n "$unformatted" ]; then
   printf 'Run gofmt on:\n%s\n' "$unformatted" >&2
@@ -29,7 +29,7 @@ test "$answer" = 'tools port preview 12'
 echo "Verified a Go consumer"
 
 mkdir guides
-sh "$module/../.github/ci/samples.sh" go "$work/guides"
+sh "$module/../scripts/samples.sh" go "$work/guides"
 unformatted=$(gofmt -l guides)
 if [ -n "$unformatted" ]; then
   printf 'Run gofmt on these samples, numbered by guide:\n%s\n' "$unformatted" >&2

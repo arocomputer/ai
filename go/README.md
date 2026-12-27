@@ -169,4 +169,4 @@ and Bedrock. [Change the provider](../docs/providers.md) and its key, or
 
 See [every exported type](https://pkg.go.dev/aro.computer/ai) and the
 [runnable examples](example_test.go). To change the client, read
-[contributing](../.github/CONTRIBUTING.md#work-on-the-go-client).
+[contributing](../CONTRIBUTING.md#work-on-the-go-client).

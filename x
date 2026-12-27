@@ -8,7 +8,8 @@ usage() {
 Usage: ./x <command>
 
   setup              install the pinned dependencies and the Git hooks
-  check              TypeScript contracts
+  check              types, lint and test; run it before a pull request
+  types              TypeScript contracts
   build              build the TypeScript package into ts/dist
   test [file ...]    offline tests under Node and Bun, or one file under both
   verify             packed files, declarations, examples, guides and loopback HTTP
@@ -16,7 +17,8 @@ Usage: ./x <command>
   stress             retained memory and handles over 10,000 turns on Node
   go                 Go formatting, vet, race tests, consumer and guide samples
   rust               Rust formatting, lints, tests, docs, consumer and guide samples
-  lint               TypeScript, Actions, shell scripts and ruleset JSON
+  lint               lint the TypeScript; its rules are in ts/bunfig.toml
+  workflows          actionlint, ShellCheck on every script, and the ruleset JSON
   evaluate           run the evaluation script against a model
   help               show this list
 
@@ -48,8 +50,11 @@ case "$command" in
     check)
         bun_pin
         hooks_hint
-        cd ts && bun run check
+        ./x types
+        ./x lint
+        ./x test
         ;;
+    types) cd ts && bun run check ;;
     build) cd ts && bun run build ;;
     test)
         cd ts
@@ -60,7 +65,7 @@ case "$command" in
             bun test "$@"
         fi
         ;;
-    verify) cd ts && bun run build && cd .. && sh .github/ci/ts.sh "$@" ;;
+    verify) cd ts && bun run build && cd .. && sh scripts/ts.sh "$@" ;;
     bench)
         case "${1:-ts}" in
             ts)
@@ -76,12 +81,12 @@ case "$command" in
         esac
         ;;
     stress) cd ts && bun run stress "$@" ;;
-    go) sh .github/ci/go.sh ;;
-    rust) sh .github/ci/rust.sh ;;
-    lint)
-        (cd ts && bun run lint)
+    go) sh scripts/go.sh ;;
+    rust) sh scripts/rust.sh ;;
+    lint) cd ts && bun run lint ;;
+    workflows)
         actionlint
-        shellcheck x .github/*/*.sh ts/test/integration/*.sh
+        shellcheck x scripts/*.sh .github/*/*.sh ts/test/integration/*.sh
         jq -e . .github/rulesets/*.json > /dev/null
         ;;
     evaluate) cd ts && bun run --silent evaluate "$@" ;;
