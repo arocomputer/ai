@@ -30,7 +30,7 @@ case "$command" in
     help | -h | --help) usage ;;
     setup)
         (cd ts && bun install --frozen-lockfile --ignore-scripts)
-        ts/node_modules/.bin/husky
+        git config core.hooksPath .githooks
         ;;
     check) cd ts && bun run check ;;
     build) cd ts && bun run build ;;
