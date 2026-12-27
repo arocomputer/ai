@@ -14,7 +14,7 @@ updates:
     multi-ecosystem-group: dependencies
   - package-ecosystem: cargo
     labels: [dependencies]
-    directory: /rust
+    directories: [/rust, /bench/rust]
     patterns: ["*"]
     multi-ecosystem-group: dependencies
   - package-ecosystem: github-actions
