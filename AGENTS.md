@@ -222,8 +222,8 @@ model when its description matches.
 | [release](.opencode/skills/release/SKILL.md) | Changelog and release rules for each client |
 
 Commands live in `.opencode/commands/`. They are explicit and take
-`$ARGUMENTS`: `/check`, `/review`, `/learn`, `/writing`, `/unslop` and
-`/decomment`.
+`$ARGUMENTS`: `/check`, `/review`, `/learn`, `/writing`, `/unslop`,
+`/decomment` and `/optimize`.
 
 The prose commands are adapted from
 [arocomputer/plugins](https://github.com/arocomputer/plugins) and pstack's
@@ -235,4 +235,12 @@ unslop by Lauren Tan. Their MIT license and credit are in
 What the `/decomment` command needs to know about this repository.
 
 - **What we can't change:** Node.js, Bun, Go's toolchain and standard library, Rust's toolchain and the crates it depends on, provider protocols and OAuth.
+- **Checks:** `./x check` and `./x verify`, `./x go` when Go or a fixture changed, and `./x rust` when Rust or a fixture changed.
+
+## Optimize
+
+What the `/optimize` command needs to know about this repository.
+
+- **Contracts:** each client's public exports, what a turn guarantees, and the cases in `fixtures/`, which all three clients pass.
+- **Benchmarks:** `./x bench`, `./x bench go` and `./x bench rust` for one decoded turn per protocol, and `./x stress` for retained memory.
 - **Checks:** `./x check` and `./x verify`, `./x go` when Go or a fixture changed, and `./x rust` when Rust or a fixture changed.
