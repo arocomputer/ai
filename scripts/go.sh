@@ -5,7 +5,7 @@
 # imports it.
 set -eu
 
-cd "$(dirname "$0")/../../go"
+cd "$(dirname "$0")/../go"
 unformatted=$(gofmt -l .)
 if [ -n "$unformatted" ]; then
   printf 'Run gofmt on:\n%s\n' "$unformatted" >&2

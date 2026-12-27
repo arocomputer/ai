@@ -7,7 +7,7 @@
 # usage: samples.sh ts|go|rs OUT
 set -eu
 language=$1 out=$2
-cd "$(dirname "$0")/../.."
+cd "$(dirname "$0")/.."
 awk -v language="$language" -v out="$out" '
   FNR == 1 { name = FILENAME; gsub(/[\/.]/, "_", name); n = 0; inside = 0 }
   !inside && $0 == "```" language { inside = 1; n++; text = ""; next }

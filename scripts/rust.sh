@@ -16,7 +16,7 @@ case "${1-}" in
   *) echo "usage: rust.sh [--tests]" >&2; exit 2 ;;
 esac
 
-cd "$(dirname "$0")/../../rust"
+cd "$(dirname "$0")/../rust"
 if $full; then
   cargo fmt --check
   cargo clippy --locked --all-targets --all-features -- -D warnings

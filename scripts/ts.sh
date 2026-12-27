@@ -3,7 +3,7 @@
 # the repository. Run ./x verify, which builds first. With a folder as the
 # argument, the tarball is left there.
 set -eu
-cd "$(dirname "$0")/../.."
+cd "$(dirname "$0")/.."
 repo=$(pwd)
 out=${1-}
 case $out in
