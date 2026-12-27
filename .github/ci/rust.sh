@@ -72,6 +72,9 @@ done
 if $full; then
   cargo fmt --check
   cargo clippy --offline --quiet --all-targets -- -D warnings
+else
+  # Clippy isn't there to build the samples that have a main function.
+  cargo check --offline --quiet --examples
 fi
 cargo test --offline --quiet --tests
 echo "Verified the Rust samples"

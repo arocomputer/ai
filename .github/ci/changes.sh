@@ -4,8 +4,10 @@
 # in the form GITHUB_OUTPUT takes. CI skips the jobs of a client marked false.
 #
 # A client is checked when its own code, consumer, benchmark or check script
-# changes. The fixtures and the guides' samples belong to all three. Prose and
-# repository settings that no check reads call for none. Any other path calls
+# changes. The fixtures and the guides' samples belong to all three. Other
+# prose and the skills call for TypeScript alone, whose tests check their links
+# and front matter. Repository settings that no check reads call for none. Any
+# other path calls
 # for all three, so a path this script doesn't know is never skipped: add a new
 # folder here only once it's clear which checks read it.
 set -eu
@@ -19,12 +21,12 @@ while IFS= read -r path; do
         go/* | consumers/go/* | bench/go/* | .github/ci/go.sh) go=true ;;
         rust/* | consumers/rust/* | bench/rust/* | .github/ci/rust.sh | .github/ci/crate.sh) rust=true ;;
         .github/workflows/ci.yml) ts=true go=true rust=true ;;
+        # ts/test/rules.test.ts reads every Markdown file and the skills.
+        *.md | .opencode/*) ts=true ;;
         # Read by no client's checks. The lint job covers workflows and rulesets.
-        AGENTS.md | CLAUDE.md | CHANGELOG.md | TRADEMARKS.md) ;;
-        bench/README.md | bench/results.md | consumers/README.md | fixtures/README.md) ;;
-        .github/*.md | .github/ISSUE_TEMPLATE/* | .github/brand/* | .github/CODEOWNERS) ;;
+        .github/ISSUE_TEMPLATE/* | .github/brand/* | .github/CODEOWNERS) ;;
         .github/labels.json | .github/dependabot.yml | .github/rulesets/* | .github/workflows/*) ;;
-        .opencode/* | .githooks/*) ;;
+        .githooks/*) ;;
         *) ts=true go=true rust=true ;;
     esac
 done
