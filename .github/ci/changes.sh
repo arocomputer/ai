@@ -24,7 +24,7 @@ while IFS= read -r path; do
         bench/README.md | bench/results.md | consumers/README.md | fixtures/README.md) ;;
         .github/*.md | .github/ISSUE_TEMPLATE/* | .github/brand/* | .github/CODEOWNERS) ;;
         .github/labels.json | .github/dependabot.yml | .github/rulesets/* | .github/workflows/*) ;;
-        .opencode/* | .husky/*) ;;
+        .opencode/* | .githooks/*) ;;
         *) ts=true go=true rust=true ;;
     esac
 done

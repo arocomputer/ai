@@ -11,9 +11,10 @@ It permits creation, so verify the target commit first.
 
 [CI](workflows/ci.yml) runs on every PR and push to dev. The required
 `ci` job depends on `unit` on Linux and macOS, the Go client (`go`) and the Rust
-client (`rust`) on Linux, macOS and Windows, workflow and shell `lint`, and `audit`: a full-history secret scan and
+client (`rust`) on Linux, macOS and Windows, workflow and shell `lint`, and `audit`:
 known-vulnerability checks of the npm dependencies (`bun audit`), the Go
-client (`govulncheck`) and the Rust client (`cargo audit`).
+client (`govulncheck`) and the Rust client (`cargo audit`). The full-history secret scan is
+[guard](workflows/guard.yml)'s `secrets` job, which Aro's Guard ruleset requires.
 
 A client's jobs run only when the change touches that client, the fixtures or
 the guides: the `changes` job decides with [changes.sh](ci/changes.sh), and a
