@@ -13,8 +13,14 @@ It permits creation, so verify the target commit first.
 `ci` job depends on `unit` on Linux and macOS, the Go client (`go`) and the Rust
 client (`rust`) on Linux, macOS and Windows, workflow and shell `lint`, and `audit`: a full-history secret scan and
 known-vulnerability checks of the npm dependencies (`bun audit`), the Go
-client (`govulncheck`) and the Rust client (`cargo audit`). It fails if a dependency fails, skips or is
-cancelled. Keep it free of path filters. GitHub binds the check to the GitHub
+client (`govulncheck`) and the Rust client (`cargo audit`).
+
+A client's jobs run only when the change touches that client, the fixtures or
+the guides: the `changes` job decides with [changes.sh](ci/changes.sh), and a
+path the script doesn't know runs all three. `ci` fails if a job fails or is
+cancelled, or skips when the change called for it. Keep the workflow itself
+free of path filters, or `ci` would never report. The Go and Rust jobs reuse
+build caches that only runs on dev save. GitHub binds the check to the GitHub
 Actions app. That binding alone cannot identify a particular workflow file.
 Review workflow changes carefully.
 
