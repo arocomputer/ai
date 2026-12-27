@@ -5,7 +5,7 @@
 # every Rust sample in the guides against that package from a separate crate.
 #
 # With --tests, run only what can differ between platforms: the tests, the
-# packaged crate's consumer and the samples' tests. Formatting, lints, docs and
+# packaged crate's consumer, and the samples' build and tests. Formatting, lints, docs and
 # the benchmark come out the same everywhere, so CI checks them on Linux alone.
 # usage: rust.sh [--tests]
 set -eu
@@ -73,7 +73,6 @@ if $full; then
   cargo fmt --check
   cargo clippy --offline --quiet --all-targets -- -D warnings
 else
-  # Clippy isn't there to build the samples that have a main function.
   cargo check --offline --quiet --examples
 fi
 cargo test --offline --quiet --tests

@@ -17,7 +17,8 @@ client (`govulncheck`) and the Rust client (`cargo audit`). The full-history sec
 [guard](workflows/guard.yml)'s `secrets` job, which Aro's Guard ruleset requires.
 
 A client's jobs run only when the change touches that client, the fixtures or
-the guides; other prose runs the TypeScript jobs, whose tests check its links: the `changes` job decides with [changes.sh](../scripts/changes.sh), and a
+the guides. Other prose runs the TypeScript jobs, whose tests check its links.
+The `changes` job decides with [changes.sh](../scripts/changes.sh), and a
 path the script doesn't know runs all three. `ci` fails if a job fails or is
 cancelled, or skips when the change called for it. Keep the workflow itself
 free of path filters, or `ci` would never report. The Go and Rust jobs reuse
