@@ -3,17 +3,31 @@
 # portable fixtures with every feature and with none, and the API docs. Then
 # package the crate as crates.io would get it, and build an application and
 # every Rust sample in the guides against that package from a separate crate.
+#
+# With --tests, run only what can differ between platforms: the tests, the
+# packaged crate's consumer and the samples' tests. Formatting, lints, docs and
+# the benchmark come out the same everywhere, so CI checks them on Linux alone.
+# usage: rust.sh [--tests]
 set -eu
 
+case "${1-}" in
+  "") full=true ;;
+  --tests) full=false ;;
+  *) echo "usage: rust.sh [--tests]" >&2; exit 2 ;;
+esac
+
 cd "$(dirname "$0")/../../rust"
-cargo fmt --check
-cargo clippy --locked --all-targets --all-features -- -D warnings
-cargo clippy --locked --all-targets --no-default-features -- -D warnings
+if $full; then
+  cargo fmt --check
+  cargo clippy --locked --all-targets --all-features -- -D warnings
+  cargo clippy --locked --all-targets --no-default-features -- -D warnings
+fi
 cargo test --locked --all-features
 cargo test --locked --no-default-features
-RUSTDOCFLAGS='-D warnings' cargo doc --locked --no-deps --all-features
+if $full; then
+  RUSTDOCFLAGS='-D warnings' cargo doc --locked --no-deps --all-features
+fi
 echo "Verified the Rust client"
-
 # Cargo names its own paths the way the platform does, which a path from the
 # shell isn't on Windows. The consumer shares this build directory, which
 # already holds every dependency.
@@ -55,12 +69,19 @@ sh "$samples" rs "$work/consumer"
 for sample in src/*_md*.rs; do
   echo "pub mod $(basename "$sample" .rs);" >> src/lib.rs
 done
-cargo fmt --check
-cargo clippy --offline --quiet --all-targets -- -D warnings
+if $full; then
+  cargo fmt --check
+  cargo clippy --offline --quiet --all-targets -- -D warnings
+else
+  # Clippy isn't there to build the samples that have a main function.
+  cargo check --offline --quiet --examples
+fi
 cargo test --offline --quiet --tests
 echo "Verified the Rust samples"
 
 # The benchmark is a crate of its own. Lint it, so it keeps building.
-cargo fmt --check --manifest-path "$bench/Cargo.toml"
-cargo clippy --locked --quiet --manifest-path "$bench/Cargo.toml" -- -D warnings
-echo "Verified the Rust benchmark"
+if $full; then
+  cargo fmt --check --manifest-path "$bench/Cargo.toml"
+  cargo clippy --locked --quiet --manifest-path "$bench/Cargo.toml" -- -D warnings
+  echo "Verified the Rust benchmark"
+fi

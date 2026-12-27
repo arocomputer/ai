@@ -63,7 +63,9 @@ and the crate stays at `0.0.0` in the repository. Use Rust 1.85 or newer.
 The script checks formatting, runs Clippy, and tests the shared fixtures with
 every feature and with none. It then packages the crate and builds
 [a consumer](../consumers/rust/main.rs) and every Rust sample in the guides
-against that package. CI runs the script on Linux, macOS and Windows.
+against that package. CI runs the script on Linux, and on macOS and Windows
+with `--tests`, which leaves out formatting, lints and docs: those come out
+the same on every platform.
 
 Each Rust file ports one module under `ts/`, like Go's. The crate runs on Tokio
 and sends requests with reqwest. It starts no tasks, so dropping a future
