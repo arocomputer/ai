@@ -158,6 +158,8 @@ jobs:
       run:
         shell: bash
     env:
+      # A runner builds once, so incremental state would only make the cache larger.
+      CARGO_INCREMENTAL: "0"
       RUST_CACHE: |
         ~/.cargo/registry
         ~/.cargo/git
