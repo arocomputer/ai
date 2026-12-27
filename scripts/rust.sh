@@ -43,7 +43,7 @@ mkdir -p "$work/consumer/src" "$work/consumer/examples" "$work/consumer/tests"
 cp ../consumers/rust/main.rs "$work/consumer/src/"
 # The client's lock file pins what the consumer resolves.
 cp Cargo.lock "$work/consumer/"
-samples=$(pwd)/../.github/ci/samples.sh
+samples=$(pwd)/../scripts/samples.sh
 bench=$(pwd)/../bench/rust
 cd "$work/consumer"
 cat > Cargo.toml <<'TOML'

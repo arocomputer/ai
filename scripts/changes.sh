@@ -17,9 +17,9 @@ while IFS= read -r path; do
         # samples.sh compiles the code blocks in these for every client.
         README.md | ts/README.md | go/README.md | rust/README.md | docs/*.md)
             ts=true go=true rust=true ;;
-        ts/* | consumers/ts/* | bench/ts/* | .github/ci/ts.sh) ts=true ;;
-        go/* | consumers/go/* | bench/go/* | .github/ci/go.sh) go=true ;;
-        rust/* | consumers/rust/* | bench/rust/* | .github/ci/rust.sh | .github/ci/crate.sh) rust=true ;;
+        ts/* | consumers/ts/* | bench/ts/* | scripts/ts.sh) ts=true ;;
+        go/* | consumers/go/* | bench/go/* | scripts/go.sh) go=true ;;
+        rust/* | consumers/rust/* | bench/rust/* | scripts/rust.sh | scripts/crate.sh) rust=true ;;
         .github/workflows/ci.yml) ts=true go=true rust=true ;;
         # ts/test/rules.test.ts reads every Markdown file and the skills.
         *.md | .opencode/*) ts=true ;;

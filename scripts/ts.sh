@@ -50,7 +50,7 @@ for (const field of ["dependencies", "optionalDependencies", "peerDependencies"]
 JS
 
 mkdir guides
-sh "$repo/.github/ci/samples.sh" ts "$work/guides"
+sh "$repo/scripts/samples.sh" ts "$work/guides"
 "$root/node_modules/.bin/tsc" --noEmit --strict --target esnext --module nodenext \
   --allowImportingTsExtensions --types node --typeRoots "$root/node_modules/@types" \
   guides/*.ts examples/*.ts consumers/ts/*.ts test/integration/*.ts test/stress/*.ts "$repo"/bench/ts/*.mts

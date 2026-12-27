@@ -20,11 +20,10 @@ Read `AGENTS.md` and the relevant guide under `docs/` before changing behavior. 
 ```sh
 ./x setup
 ./x check
-./x test
 ./x verify
 ./x go
 ./x rust
-./x lint
+./x workflows
 ```
 
 Use `./x bench` for short turns, `./x stress` for retained memory, and `./x evaluate` for a model evaluation. Keep provider accounts, live calls and operator credentials out of tests. Report skipped checks and missing tools.

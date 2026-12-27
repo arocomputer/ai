@@ -22,7 +22,7 @@ fixtures/           cases every client must pass
 docs/               the public guides, with a sample per language
 consumers/          one application per language that installs the packed client
 bench/              the same benchmark in each client
-.github/ci/         the scripts behind ./x
+scripts/            the scripts behind ./x
 .github/workflows/  CI, releases, docs and triage
 x                   every command
 ```
@@ -67,7 +67,7 @@ The rest of the repository:
 | --- | --- |
 | The public guides and the brand | [Docs](docs/README.md), [brand assets](.github/brand) |
 | Fixtures and the consumer applications | [Fixtures](fixtures/README.md), [consumer](consumers/README.md) |
-| What each check covers | [Contributing](.github/CONTRIBUTING.md) |
+| What each check covers | [Contributing](CONTRIBUTING.md) |
 | Benchmarks of all three clients | [Bench](bench/README.md) |
 | Triage labels by client and part | `.github/labels.json` |
 | Repository settings and the release procedure | [Operations](.github/operations.md), [changelog](CHANGELOG.md) |
@@ -80,13 +80,15 @@ Use the Bun version in [.bun-version](ts/.bun-version) and run from the root.
 | Command | What it checks |
 | --- | --- |
 | `./x setup` | Installs the pinned development tools and the pre-commit hook |
-| `./x check` | TypeScript contracts |
+| `./x check` | `types`, `lint` and `test`: the TypeScript client, before a pull request |
+| `./x types` | TypeScript contracts |
+| `./x lint` | TypeScript with `bun lint` (rules in `ts/bunfig.toml`) |
 | `./x build` | Builds the TypeScript package into `ts/dist` |
 | `./x test` | Offline tests under Node and Bun |
 | `./x verify` | The packed npm package from a separate consumer: files, declarations, examples, guide samples and loopback HTTP |
 | `./x go` | Go formatting, vet and race tests on the fixtures, then a consumer and the guides' Go samples from a separate module |
 | `./x rust` | Rust formatting, Clippy, tests on the fixtures and docs, then a consumer and the guides' Rust samples against the packaged crate |
-| `./x lint` | TypeScript with `bun lint` (rules in `ts/bunfig.toml`), and workflows, shell scripts and ruleset JSON with actionlint, ShellCheck and jq |
+| `./x workflows` | Workflows, shell scripts and ruleset JSON with actionlint, ShellCheck and jq |
 | `./x bench` | One decoded turn per protocol; `./x bench go` and `./x bench rust` for the others |
 | `./x stress` | Retained memory and handles over 10,000 turns on Node |
 | `./x evaluate` | Runs the evaluation script against a model you name |
@@ -94,10 +96,10 @@ Use the Bun version in [.bun-version](ts/.bun-version) and run from the root.
 
 | You changed | Run before review |
 | --- | --- |
-| Anything | `./x check`, `./x test` and `./x verify` |
+| Anything | `./x check` and `./x verify` |
 | `go/` or `fixtures/` | `./x go` |
 | `rust/` or `fixtures/` | `./x rust` |
-| Workflows, shell scripts or rulesets | `./x lint` |
+| Workflows, shell scripts or rulesets | `./x workflows` |
 
 `./x go` and `./x rust` need only that language's tools and a POSIX shell.
 Report every check you skipped and every tool you were missing. Tests use no
@@ -167,7 +169,7 @@ CI only when asked.
   values and never paste credentials or private transcripts.
 - A feature idea says what the application is trying to do, what it uses today
   and what a successful turn looks like.
-- Report vulnerabilities privately, as [SECURITY.md](.github/SECURITY.md) says.
+- Report vulnerabilities privately, as [SECURITY.md](SECURITY.md) says.
 
 ## Releases
 
@@ -233,4 +235,4 @@ unslop by Lauren Tan. Their MIT license and credit are in
 What the `/decomment` command needs to know about this repository.
 
 - **What we can't change:** Node.js, Bun, Go's toolchain and standard library, Rust's toolchain and the crates it depends on, provider protocols and OAuth.
-- **Checks:** `./x check`, `./x test` and `./x verify`, `./x go` when Go or a fixture changed, and `./x rust` when Rust or a fixture changed.
+- **Checks:** `./x check` and `./x verify`, `./x go` when Go or a fixture changed, and `./x rust` when Rust or a fixture changed.

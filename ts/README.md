@@ -141,4 +141,4 @@ API key. With a local model, [chat with memory](examples/chat.ts),
 | `schema.ts`, `script.ts` | Validator schemas and the scripted test model |
 
 See the [client reference](../docs/reference.md). To change the client, read
-[contributing](../.github/CONTRIBUTING.md).
+[contributing](../CONTRIBUTING.md).

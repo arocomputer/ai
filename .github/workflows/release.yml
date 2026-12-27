@@ -146,7 +146,7 @@ jobs:
             { echo "ts/package.json isn't at ${TAG#ts/v}." >&2; exit 1; }
       - run: bun install --frozen-lockfile --ignore-scripts
         working-directory: ts
-      - run: ./x check
+      - run: ./x types
       - run: ./x test
       - name: Build the tarball and verify it as a consumer
         run: ./x verify "$RUNNER_TEMP/dist"
@@ -274,7 +274,7 @@ jobs:
         with:
           tag: ${{ github.ref_name }}
           token: ${{ github.token }}
-      - run: sh .github/ci/go.sh
+      - run: sh scripts/go.sh
 
   # A Go release is its tag, so nothing is uploaded: the GitHub release carries the notes.
   publish-go:
@@ -357,8 +357,8 @@ jobs:
       - name: Set the crate to the tag's version
         env:
           TAG: ${{ github.ref_name }}
-        run: sh .github/ci/crate.sh "${TAG#rust/v}"
-      - run: sh .github/ci/rust.sh
+        run: sh scripts/crate.sh "${TAG#rust/v}"
+      - run: sh scripts/rust.sh
 
   # Comments on the release's pull request with the link to approve it.
   ready-rust:
@@ -403,7 +403,7 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          sh .github/ci/crate.sh "${TAG#rust/v}"
+          sh scripts/crate.sh "${TAG#rust/v}"
           cd rust
           cargo package --locked --allow-dirty
           echo "file=rust/target/package/aroai-${TAG#rust/v}.crate" >> "$GITHUB_OUTPUT"

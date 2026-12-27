@@ -17,7 +17,7 @@ client (`govulncheck`) and the Rust client (`cargo audit`). The full-history sec
 [guard](workflows/guard.yml)'s `secrets` job, which Aro's Guard ruleset requires.
 
 A client's jobs run only when the change touches that client, the fixtures or
-the guides; other prose runs the TypeScript jobs, whose tests check its links: the `changes` job decides with [changes.sh](ci/changes.sh), and a
+the guides; other prose runs the TypeScript jobs, whose tests check its links: the `changes` job decides with [changes.sh](../scripts/changes.sh), and a
 path the script doesn't know runs all three. `ci` fails if a job fails or is
 cancelled, or skips when the change called for it. Keep the workflow itself
 free of path filters, or `ci` would never report. The Go and Rust jobs reuse
@@ -43,7 +43,7 @@ on the old workflow after merging the CI change.
 
 Keep the default workflow token read-only, disable Actions PR approvals and
 require full SHA pins. Keep secret scanning, push protection, private reporting,
-Dependabot alerts and security updates enabled. See [SECURITY.md](SECURITY.md)
+Dependabot alerts and security updates enabled. See [SECURITY.md](../SECURITY.md)
 for private reports.
 
 [Dependabot](dependabot.yml) checks weekly for updates. It groups Aro’s
@@ -94,7 +94,7 @@ The three clients release on their own. Each has its own version, its own tag
    approval: a Go release is its tag, and anyone can fetch it once it exists.
    Merging the pull request is the only gate.
 5. **For a `rust/` tag**, **verify-rust** checks the tag, sets the crate to the
-   tag's version with [crate.sh](ci/crate.sh) and runs the Rust client's checks.
+   tag's version with [crate.sh](../scripts/crate.sh) and runs the Rust client's checks.
    The repository keeps the crate at `0.0.0`, so the release pull request
    changes only the changelog. **publish-rust** runs in the `Release`
    environment, which waits for the owner's approval. It builds the crate
@@ -113,7 +113,7 @@ bytes. Never move or delete a release tag; fix forward with a new version.
 
 ## Check a package before release
 
-[Compare the two tarballs](CONTRIBUTING.md#compare-releases) before
+[Compare the two tarballs](../CONTRIBUTING.md#compare-releases) before
 adopting a new version in Ask or Diffuse. The release's tarball is on its GitHub
 release. For a registry copy, compare `npm view @arocomputer/ai@VERSION dist.integrity`
 with `sha512-` followed by the base64 output of

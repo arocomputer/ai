@@ -182,4 +182,4 @@ Requests go through `reqwest` with rustls. Ai starts no tasks of its own:
 dropping a future or a stream cancels its request.
 
 See [every public item](https://docs.rs/aroai/latest/ai/). To change the
-client, read [contributing](../.github/CONTRIBUTING.md#work-on-the-rust-client).
+client, read [contributing](../CONTRIBUTING.md#work-on-the-rust-client).

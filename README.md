@@ -74,6 +74,6 @@ and Bedrock. [Change the provider](docs/providers.md) and its key, or
 
 ## Project
 
-[Contributing](.github/CONTRIBUTING.md) · [Security](.github/SECURITY.md) ·
+[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) ·
 [Brand](.github/brand) · [License](LICENSE) · [Notices](NOTICE) ·
 [Trademarks](TRADEMARKS.md)
