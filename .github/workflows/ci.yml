@@ -32,11 +32,12 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           # A pull request is checked as its merge into dev, whose first parent
-          # is dev. A path of "." is one changes.sh doesn't know, so it asks for
-          # everything.
+          # is dev. --no-renames lists both sides of a move, so a file moved out
+          # of a client still counts. A path of "." is one changes.sh doesn't
+          # know, so it asks for everything.
           case "$EVENT" in
-            pull_request) git diff --name-only HEAD^1 HEAD > "$RUNNER_TEMP/paths" ;;
-            push) git diff --name-only "$BEFORE" HEAD > "$RUNNER_TEMP/paths" || echo . > "$RUNNER_TEMP/paths" ;;
+            pull_request) git diff --name-only --no-renames HEAD^1 HEAD > "$RUNNER_TEMP/paths" ;;
+            push) git diff --name-only --no-renames "$BEFORE" HEAD > "$RUNNER_TEMP/paths" || echo . > "$RUNNER_TEMP/paths" ;;
             *) echo . > "$RUNNER_TEMP/paths" ;;
           esac
           sh .github/ci/changes.sh < "$RUNNER_TEMP/paths" > "$RUNNER_TEMP/plan"
@@ -278,7 +279,9 @@ jobs:
         run: |
           jq -e '
             (.changes.outputs // {}) as $plan
-            | def want(client): if $plan[client] == "true" then "success" else "skipped" end;
+            | def want(client):
+                if $plan[client] == "true" then "success" elif $plan[client] == "false" then "skipped"
+                else error("the plan says nothing about " + client) end;
             .changes.result == "success" and .lint.result == "success" and .audit.result == "success"
             and .unit.result == want("ts") and .go.result == want("go") and .rust.result == want("rust")
           ' <<< "$NEEDS"
