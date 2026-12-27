@@ -13,42 +13,37 @@ permissions:
   contents: read
 jobs:
   # Which clients this change calls for checking, so the others' jobs are
-  # skipped: scripts/changes.sh has the rules. A run by hand checks all three.
-  changes:
+  # skipped. A client is checked when its own code, consumer, benchmark or check
+  # script changes. The guides belong to all three, whose samples samples.sh
+  # compiles; other prose and the skills call for TypeScript, whose tests check
+  # their links and front matter. A path no rule matches, or a run by hand, checks
+  # all three.
+  plan:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
-      ts: ${{ steps.plan.outputs.ts }}
-      go: ${{ steps.plan.outputs.go }}
-      rust: ${{ steps.plan.outputs.rust }}
+      plan: ${{ steps.plan.outputs.plan }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
       - id: plan
-        env:
-          EVENT: ${{ github.event_name }}
-          BEFORE: ${{ github.event.before }}
-        run: |
-          # A pull request is checked as its merge into dev, whose first parent
-          # is dev. --no-renames lists both sides of a move, so a file moved out
-          # of a client still counts. A path of "." is one changes.sh doesn't
-          # know, so it asks for everything.
-          case "$EVENT" in
-            pull_request) git diff --name-only --no-renames HEAD^1 HEAD > "$RUNNER_TEMP/paths" ;;
-            push) git diff --name-only --no-renames "$BEFORE" HEAD > "$RUNNER_TEMP/paths" || echo . > "$RUNNER_TEMP/paths" ;;
-            *) echo . > "$RUNNER_TEMP/paths" ;;
-          esac
-          sh scripts/changes.sh < "$RUNNER_TEMP/paths" > "$RUNNER_TEMP/plan"
-          cat "$RUNNER_TEMP/plan"
-          cat "$RUNNER_TEMP/plan" >> "$GITHUB_OUTPUT"
+        uses: arocomputer/actions/plan@58d8dd137eafb8c6a8a076e2b16f43e65592d3f1 # plan/v1.0.0
+        with:
+          rules: |
+            all: README.md ts/README.md go/README.md rust/README.md docs/*.md .github/workflows/ci.yml
+            ts: ts/* consumers/ts/* bench/ts/* scripts/ts.sh
+            go: go/* consumers/go/* bench/go/* scripts/go.sh
+            rust: rust/* consumers/rust/* bench/rust/* scripts/rust.sh scripts/crate.sh
+            ts: *.md .opencode/*
+            none: .github/ISSUE_TEMPLATE/* .github/brand/* .github/CODEOWNERS .github/labels.json
+            none: .github/dependabot.yml .github/rulesets/* .github/workflows/* .githooks/*
 
   # Types, tests and the packed package, under Node and Bun.
   unit:
     name: unit (${{ matrix.name }})
-    needs: changes
-    if: needs.changes.outputs.ts == 'true'
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).ts
     strategy:
       fail-fast: false
       matrix:
@@ -65,10 +60,9 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           package-manager-cache: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+      - uses: arocomputer/actions/bun@97c77bffe8cd7e0c453698fc49e50a9a204853f3 # bun/v1.1.0
         with:
-          bun-version-file: ts/.bun-version
-          no-cache: true
+          version-file: ts/.bun-version
       - run: bun install --frozen-lockfile --ignore-scripts
         working-directory: ts
       - run: ./x types
@@ -89,8 +83,8 @@ jobs:
   # version or a go.mod changes.
   go:
     name: go (${{ matrix.name }})
-    needs: changes
-    if: needs.changes.outputs.go == 'true'
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).go
     strategy:
       fail-fast: false
       matrix:
@@ -144,8 +138,8 @@ jobs:
   # changes.
   rust:
     name: rust (${{ matrix.name }})
-    needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).rust
     strategy:
       fail-fast: false
       matrix:
@@ -210,10 +204,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+      - uses: arocomputer/actions/bun@97c77bffe8cd7e0c453698fc49e50a9a204853f3 # bun/v1.1.0
         with:
-          bun-version-file: ts/.bun-version
-          no-cache: true
+          version-file: ts/.bun-version
       - name: Install actionlint
         run: |
           archive="$RUNNER_TEMP/actionlint.tar.gz"
@@ -236,10 +229,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+      - uses: arocomputer/actions/bun@97c77bffe8cd7e0c453698fc49e50a9a204853f3 # bun/v1.1.0
         with:
-          bun-version-file: ts/.bun-version
-          no-cache: true
+          version-file: ts/.bun-version
       - name: Check npm dependencies for known vulnerabilities
         working-directory: ts
         run: bun audit
@@ -268,21 +260,16 @@ jobs:
   # every job the change calls for passed, and the rest were skipped by plan.
   gate:
     name: ci
-    needs: [changes, unit, go, rust, lint, audit]
+    needs: [plan, unit, go, rust, lint, audit]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
     steps:
-      - name: Require every job
-        env:
-          NEEDS: ${{ toJSON(needs) }}
-        run: |
-          jq -e '
-            (.changes.outputs // {}) as $plan
-            | def want(client):
-                if $plan[client] == "true" then "success" elif $plan[client] == "false" then "skipped"
-                else error("the plan says nothing about " + client) end;
-            .changes.result == "success" and .lint.result == "success" and .audit.result == "success"
-            and .unit.result == want("ts") and .go.result == want("go") and .rust.result == want("rust")
-          ' <<< "$NEEDS"
+      - uses: arocomputer/actions/gate@0c465be85be491f9e554bf006414c4132ce57a6b # gate/v1.0.0
+        with:
+          needs: ${{ toJSON(needs) }}
+          jobs: |
+            unit: ts
+            go: go
+            rust: rust
