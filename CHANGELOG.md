@@ -42,6 +42,7 @@ Retries stop when your ChatGPT plan runs out
 ### Improved
 
 - Long Claude conversations take less work to send on each turn.
+- Long replies decode with about a fifth less work.
 
 ### Fixed
 

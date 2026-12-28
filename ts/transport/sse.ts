@@ -225,8 +225,15 @@ async function* events(chunks: AsyncIterable<Uint8Array>, limit: number): Stream
         continue
       }
       cr = byte === 13
+      if (!cr && byte !== 10) {
+        let end = i + 1
+        while (end < chunk.length && chunk[end] !== 10 && chunk[end] !== 13) end++
+        size += end - i
+        i = end - 1
+        if (size > limit) exceeded("event")
+        continue
+      }
       if (++size > limit) exceeded("event")
-      if (!cr && byte !== 10) continue
       line += decode(chunk.subarray(start, i), false)
       start = i + 1
       if (first) {
