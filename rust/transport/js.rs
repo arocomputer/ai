@@ -614,7 +614,16 @@ impl Parser<'_> {
                     out.extend_from_slice(c.encode_utf8(&mut [0; 4]).as_bytes());
                 }
                 b if b < 0x20 => return None,
-                b => out.push(b),
+                _ => {
+                    let start = self.i - 1;
+                    while self
+                        .peek()
+                        .is_some_and(|b| b >= 0x20 && b != b'"' && b != b'\\')
+                    {
+                        self.i += 1;
+                    }
+                    out.extend_from_slice(&self.s[start..self.i]);
+                }
             }
         }
     }
