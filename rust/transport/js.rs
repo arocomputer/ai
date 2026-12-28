@@ -301,7 +301,8 @@ pub(crate) fn parse_unique(data: &str) -> Result<Value, Rejected> {
 }
 
 /// Returns the text of an object's member exactly as the document wrote it.
-/// Replay sends these bytes back, so a signed item survives unchanged.
+/// Replay sends these bytes back, so a signed item survives unchanged. Like
+/// `elements` and `members`, it reads only a document `parse` accepted.
 pub(crate) fn member<'a>(data: &'a str, key: &str) -> Option<&'a str> {
     let mut found = None;
     for (name, text) in members(data)? {
@@ -331,7 +332,7 @@ pub(crate) fn elements(data: &str) -> Option<Vec<&str>> {
     loop {
         parser.space();
         let start = parser.i;
-        parser.value(1)?;
+        parser.skip()?;
         items.push(&data[start..parser.i]);
         parser.space();
         match parser.next()? {
@@ -367,7 +368,7 @@ pub(crate) fn members(data: &str) -> Option<Vec<(String, &str)>> {
         }
         parser.space();
         let start = parser.i;
-        parser.value(1)?;
+        parser.skip()?;
         fields.push((name, &data[start..parser.i]));
         parser.space();
         match parser.next()? {
@@ -491,6 +492,36 @@ impl Parser<'_> {
             }
             b'-' | b'0'..=b'9' => self.number(),
             _ => None,
+        }
+    }
+
+    /// Passes one value of a document `parse` accepted, without building it.
+    fn skip(&mut self) -> Option<()> {
+        let mut depth = 0usize;
+        loop {
+            match self.next()? {
+                b'{' | b'[' => depth += 1,
+                b'}' | b']' => depth = depth.checked_sub(1)?,
+                b'"' => loop {
+                    match self.next()? {
+                        b'"' => break,
+                        b'\\' => self.i += 1,
+                        _ => {}
+                    }
+                },
+                b',' | b':' | b' ' | b'\t' | b'\n' | b'\r' => continue,
+                _ => {
+                    while !matches!(
+                        self.peek(),
+                        None | Some(b',' | b']' | b'}' | b' ' | b'\t' | b'\n' | b'\r')
+                    ) {
+                        self.i += 1;
+                    }
+                }
+            }
+            if depth == 0 {
+                return Some(());
+            }
         }
     }
 
@@ -644,6 +675,13 @@ mod tests {
             Some(vec!["1", "2"])
         );
         assert_eq!(member(doc, "none"), None);
+        let doc = r#"{"a":{"b":"]}\"\\"},"n":[ -1e2 , ",", [] ],"t":true}"#;
+        assert_eq!(member(doc, "a"), Some(r#"{"b":"]}\"\\"}"#));
+        assert_eq!(
+            elements(member(doc, "n").unwrap()),
+            Some(vec!["-1e2", r#"",""#, "[]"])
+        );
+        assert_eq!(member(doc, "t"), Some("true"));
     }
 
     #[test]
