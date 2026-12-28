@@ -28,6 +28,7 @@ Retries stop when your ChatGPT plan runs out
 ### Improved
 
 - A short turn decodes about three times faster and allocates a quarter of the memory.
+- Parsing a large model catalog is about nine times faster.
 - **Breaking:** The scripted model moved from `aro.computer/ai/aitest` to `aro.computer/ai/test`, the name it has in TypeScript and Rust, so change the import and write `test.Script`.
 
 ### Fixed
