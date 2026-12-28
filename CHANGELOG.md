@@ -39,6 +39,10 @@ Retries stop when your ChatGPT plan runs out
 
 Retries stop when your ChatGPT plan runs out
 
+### Improved
+
+- Long Claude conversations take less work to send on each turn.
+
 ### Fixed
 
 - When a ChatGPT plan runs out, retries stop at once and you get the error. Ai used to keep asking, though the plan doesn't reset for hours or days.
