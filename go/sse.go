@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"strings"
@@ -84,6 +85,19 @@ func (e *events) next() (frame, bool, error) {
 			continue
 		}
 		b := e.buf[e.pos]
+		if b != '\r' && b != '\n' {
+			text := e.buf[e.pos:e.n]
+			if end := bytes.IndexAny(text, "\r\n"); end >= 0 {
+				text = text[:end]
+			}
+			e.cr = false
+			if e.size += len(text); e.size > e.limit {
+				return frame{}, false, exceeded("event")
+			}
+			e.line = append(e.line, text...)
+			e.pos += len(text)
+			continue
+		}
 		e.pos++
 		if e.cr && b == '\n' {
 			e.cr = false
@@ -97,10 +111,6 @@ func (e *events) next() (frame, bool, error) {
 		e.cr = b == '\r'
 		if e.size++; e.size > e.limit {
 			return frame{}, false, exceeded("event")
-		}
-		if !e.cr && b != '\n' {
-			e.line = append(e.line, b)
-			continue
 		}
 		if !utf8.Valid(e.line[e.valid:]) {
 			return frame{}, false, malformedUTF8
