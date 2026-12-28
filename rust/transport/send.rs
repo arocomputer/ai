@@ -343,7 +343,7 @@ pub(crate) async fn send(
         on_stats: turn.on_stats.clone(),
     };
     let run = async {
-        let payload = body.encode().into_bytes();
+        let mut payload = body.encode().into_bytes();
         if payload.len() > limits.request {
             return Err(exceeded("request"));
         }
@@ -379,7 +379,12 @@ pub(crate) async fn send(
                 method: Method::Post,
                 url: target.url.clone(),
                 headers,
-                body: payload.clone(),
+                // Only a refused supplied key sends the body again.
+                body: if attempt == 0 && matches!(endpoint.key, Key::Supplied(_)) {
+                    payload.clone()
+                } else {
+                    std::mem::take(&mut payload)
+                },
             });
             let response = match deadline {
                 Some(deadline) => timeout_at(deadline, sending)
