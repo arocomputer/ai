@@ -175,19 +175,22 @@ impl Value {
 
 fn quote(s: &str, out: &mut String) {
     out.push('"');
-    for c in s.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            '\u{8}' => out.push_str("\\b"),
-            '\u{c}' => out.push_str("\\f"),
-            c if c < ' ' => out.push_str(&format!("\\u{:04x}", c as u32)),
-            c => out.push(c),
+    let mut rest = s;
+    while let Some(at) = rest.find(|c: char| c < ' ' || c == '"' || c == '\\') {
+        out.push_str(&rest[..at]);
+        match rest.as_bytes()[at] {
+            b'"' => out.push_str("\\\""),
+            b'\\' => out.push_str("\\\\"),
+            b'\n' => out.push_str("\\n"),
+            b'\r' => out.push_str("\\r"),
+            b'\t' => out.push_str("\\t"),
+            8 => out.push_str("\\b"),
+            12 => out.push_str("\\f"),
+            c => out.push_str(&format!("\\u{c:04x}")),
         }
+        rest = &rest[at + 1..];
     }
+    out.push_str(rest);
     out.push('"');
 }
 
@@ -301,7 +304,8 @@ pub(crate) fn parse_unique(data: &str) -> Result<Value, Rejected> {
 }
 
 /// Returns the text of an object's member exactly as the document wrote it.
-/// Replay sends these bytes back, so a signed item survives unchanged.
+/// Replay sends these bytes back, so a signed item survives unchanged. Like
+/// `elements` and `members`, it reads only a document `parse` accepted.
 pub(crate) fn member<'a>(data: &'a str, key: &str) -> Option<&'a str> {
     let mut found = None;
     for (name, text) in members(data)? {
@@ -331,7 +335,7 @@ pub(crate) fn elements(data: &str) -> Option<Vec<&str>> {
     loop {
         parser.space();
         let start = parser.i;
-        parser.value(1)?;
+        parser.skip()?;
         items.push(&data[start..parser.i]);
         parser.space();
         match parser.next()? {
@@ -367,7 +371,7 @@ pub(crate) fn members(data: &str) -> Option<Vec<(String, &str)>> {
         }
         parser.space();
         let start = parser.i;
-        parser.value(1)?;
+        parser.skip()?;
         fields.push((name, &data[start..parser.i]));
         parser.space();
         match parser.next()? {
@@ -494,6 +498,36 @@ impl Parser<'_> {
         }
     }
 
+    /// Passes one value of a document `parse` accepted, without building it.
+    fn skip(&mut self) -> Option<()> {
+        let mut depth = 0usize;
+        loop {
+            match self.next()? {
+                b'{' | b'[' => depth += 1,
+                b'}' | b']' => depth = depth.checked_sub(1)?,
+                b'"' => loop {
+                    match self.next()? {
+                        b'"' => break,
+                        b'\\' => self.i += 1,
+                        _ => {}
+                    }
+                },
+                b',' | b':' | b' ' | b'\t' | b'\n' | b'\r' => continue,
+                _ => {
+                    while !matches!(
+                        self.peek(),
+                        None | Some(b',' | b']' | b'}' | b' ' | b'\t' | b'\n' | b'\r')
+                    ) {
+                        self.i += 1;
+                    }
+                }
+            }
+            if depth == 0 {
+                return Some(());
+            }
+        }
+    }
+
     fn digits(&mut self) -> usize {
         let start = self.i;
         while matches!(self.peek(), Some(b'0'..=b'9')) {
@@ -583,7 +617,16 @@ impl Parser<'_> {
                     out.extend_from_slice(c.encode_utf8(&mut [0; 4]).as_bytes());
                 }
                 b if b < 0x20 => return None,
-                b => out.push(b),
+                _ => {
+                    let start = self.i - 1;
+                    while self
+                        .peek()
+                        .is_some_and(|b| b >= 0x20 && b != b'"' && b != b'\\')
+                    {
+                        self.i += 1;
+                    }
+                    out.extend_from_slice(&self.s[start..self.i]);
+                }
             }
         }
     }
@@ -644,6 +687,13 @@ mod tests {
             Some(vec!["1", "2"])
         );
         assert_eq!(member(doc, "none"), None);
+        let doc = r#"{"a":{"b":"]}\"\\"},"n":[ -1e2 , ",", [] ],"t":true}"#;
+        assert_eq!(member(doc, "a"), Some(r#"{"b":"]}\"\\"}"#));
+        assert_eq!(
+            elements(member(doc, "n").unwrap()),
+            Some(vec!["-1e2", r#"",""#, "[]"])
+        );
+        assert_eq!(member(doc, "t"), Some("true"));
     }
 
     #[test]

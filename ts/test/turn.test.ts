@@ -160,3 +160,28 @@ test("structured rejects invalid JSON, duplicate keys and refusals before callin
     )
   }
 })
+
+test("Messages replays native blocks without changing the caller's transcript", async () => {
+  let body: any
+  const client = connect("anthropic/m", {
+    key: "k",
+    fetch: async (_, init) => {
+      body = JSON.parse(String(init.body))
+      return stream({ type: "message_delta", delta: { stop_reason: "end_turn" } }, { type: "message_stop" })
+    },
+  })
+  const paused = (text: string) => ({
+    role: "assistant" as const,
+    text,
+    calls: [],
+    native: { protocol: "anthropic" as const, items: [{ type: "text", text }] },
+  })
+  const messages = [...input.messages, paused("a"), paused("b")]
+  const before = structuredClone(messages)
+  await client.generate({ messages })
+  assert.deepEqual(messages, before)
+  assert.deepEqual(body.messages[1].content, [
+    { type: "text", text: "a" },
+    { type: "text", text: "b", cache_control: { type: "ephemeral" } },
+  ])
+})

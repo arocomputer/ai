@@ -64,8 +64,8 @@ impl Provider for Retrying {
             let policy = self.policy;
             let start = Instant::now();
             let delivered = Arc::new(AtomicBool::new(false));
-            let mut input = request.clone();
-            if let Some(on_text) = request.on_text.clone() {
+            let mut input = request;
+            if let Some(on_text) = input.on_text.take() {
                 let delivered = delivered.clone();
                 input.on_text = Some(Callback::new(move |delta: &str| {
                     delivered.store(true, Ordering::Relaxed);
@@ -102,7 +102,7 @@ impl Provider for Retrying {
                 {
                     return Err(error);
                 }
-                if let Some(on_retry) = &request.turn.on_retry {
+                if let Some(on_retry) = &input.turn.on_retry {
                     on_retry.call(&RetryEvent {
                         attempt,
                         wait,

@@ -87,15 +87,17 @@ function encode(messages: Message[]): Turn[] {
   for (const m of messages) {
     if (m.role === "user") add("user", [{ type: "text", text: m.text }])
     else if (m.role === "tool") add("user", [{ type: "tool_result", tool_use_id: m.id, content: m.output }])
-    else if (m.native?.protocol === "anthropic") add("assistant", structuredClone(m.native.items))
+    else if (m.native?.protocol === "anthropic") add("assistant", [...m.native.items])
     else
       add("assistant", [
         ...(m.text ? [{ type: "text", text: m.text }] : []),
         ...m.calls.map((c) => ({ type: "tool_use", id: c.id, name: c.name, input: parse(c.arguments) })),
       ])
   }
-  const last = turns.at(-1)?.content.at(-1)
-  if (last) last.cache_control = { type: "ephemeral" }
+  // Mark a copy: a replayed block belongs to the caller's transcript.
+  const content = turns.at(-1)?.content
+  const last = content?.pop()
+  if (last) content?.push({ ...last, cache_control: { type: "ephemeral" } })
   return turns
 }
 

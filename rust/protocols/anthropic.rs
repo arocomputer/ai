@@ -160,7 +160,7 @@ struct Block {
     fragments: String,
     /// Streamed text fields, joined when the block stops.
     grown: BTreeMap<String, String>,
-    /// The compact text of the input the block started with, if it had one.
+    /// The compact text of the input a tool block started with, if it had one.
     initial: Value,
 }
 
@@ -222,13 +222,15 @@ pub(crate) async fn decode_anthropic(stream: &mut Exchange) -> Result<Reply, Err
                     };
                     stream.text(s);
                 }
-                let sent = js::member(&frame.raw, "content_block")
-                    .and_then(|block| js::member(block, "input"));
-                let initial =
-                    sent.map_or(Value::Undefined, |input| Value::String(js::compact(input)));
-                // Parsing the event kept only the last of any repeated argument.
-                if kind == "tool_use" && js::parse_unique(&frame.raw).is_err() {
-                    repeated = true;
+                let mut initial = Value::Undefined;
+                if kind == "tool_use" {
+                    let sent = js::member(&frame.raw, "content_block")
+                        .and_then(|block| js::member(block, "input"));
+                    if let Some(input) = sent {
+                        initial = Value::String(js::compact(input));
+                    }
+                    // Parsing the event kept only the last of any repeated argument.
+                    repeated = repeated || js::parse_unique(&frame.raw).is_err();
                 }
                 open.insert(index);
                 blocks.push(Block {

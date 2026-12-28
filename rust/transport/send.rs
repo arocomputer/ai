@@ -208,6 +208,19 @@ impl Exchange {
                 continue;
             }
             let b = e.buf[e.pos];
+            if !matches!(b, b'\r' | b'\n') {
+                let text = &e.buf[e.pos..];
+                let end = text.iter().position(|b| matches!(b, b'\r' | b'\n'));
+                let text = &text[..end.unwrap_or(text.len())];
+                e.cr = false;
+                e.size += text.len();
+                if e.size > limit {
+                    return Err(exceeded("event"));
+                }
+                e.line.extend_from_slice(text);
+                e.pos += text.len();
+                continue;
+            }
             e.pos += 1;
             if e.cr && b == b'\n' {
                 e.cr = false;
@@ -223,10 +236,6 @@ impl Exchange {
             e.size += 1;
             if e.size > limit {
                 return Err(exceeded("event"));
-            }
-            if !e.cr && b != b'\n' {
-                e.line.push(b);
-                continue;
             }
             let mut line =
                 String::from_utf8(std::mem::take(&mut e.line)).map_err(|_| malformed())?;
@@ -343,7 +352,7 @@ pub(crate) async fn send(
         on_stats: turn.on_stats.clone(),
     };
     let run = async {
-        let payload = body.encode().into_bytes();
+        let mut payload = body.encode().into_bytes();
         if payload.len() > limits.request {
             return Err(exceeded("request"));
         }
@@ -379,7 +388,12 @@ pub(crate) async fn send(
                 method: Method::Post,
                 url: target.url.clone(),
                 headers,
-                body: payload.clone(),
+                // Only a refused supplied key sends the body again.
+                body: if attempt == 0 && matches!(endpoint.key, Key::Supplied(_)) {
+                    payload.clone()
+                } else {
+                    std::mem::take(&mut payload)
+                },
             });
             let response = match deadline {
                 Some(deadline) => timeout_at(deadline, sending)

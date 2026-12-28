@@ -1,19 +1,19 @@
 # Benchmark results
 
 One short tool turn per protocol, decoded with no network. Measured on
-24 December 2026 on Linux x64, a 12th Gen Intel Core i9-12900KF. Use these for
+27 December 2026 on Linux x64, a 12th Gen Intel Core i9-12900KF. Use these for
 scale only, and rerun on your own machine to compare.
 
 | Client | Runtime | Responses | Chat Completions | Anthropic Messages |
 | --- | --- | ---: | ---: | ---: |
-| TypeScript | Bun 1.5.0 | 7.7 µs | 7.8 µs | 12.4 µs |
-| Rust | Rust 1.100.0 | 10.1 µs | 7.4 µs | 13.9 µs |
-| TypeScript | Node 26.15.1 | 13.9 µs | 12.0 µs | 19.7 µs |
-| Go | Go 1.27.5 | 41.4 µs | 43.7 µs | 65.1 µs |
+| TypeScript | Bun 1.5.0 | 7.1 µs | 7.3 µs | 11.5 µs |
+| Rust | Rust 1.100.0 | 7.7 µs | 6.0 µs | 10.6 µs |
+| TypeScript | Node 26.15.1 | 12.8 µs | 11.3 µs | 18.2 µs |
+| Go | Go 1.27.5 | 36.3 µs | 40.9 µs | 59.8 µs |
 
-The Go client allocates about 14 to 21 KiB across 203 to 367 allocations a turn.
+The Go client allocates about 13 to 19 KiB across 200 to 339 allocations a turn.
 Most of its time here is the garbage collector, which runs often because the
-benchmark keeps almost nothing alive: with `GOGC=off` a turn takes 14 to 22 µs.
+benchmark keeps almost nothing alive: with `GOGC=off` a turn takes 10 to 15 µs.
 
 ## A whole request over loopback
 

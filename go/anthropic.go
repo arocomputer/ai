@@ -198,16 +198,16 @@ func decodeAnthropic(stream *events, onText func(string)) (Reply, error) {
 				onText(s)
 			}
 			var input any = js.Undefined
-			if sent := js.Member(js.Member(f.raw, "content_block"), "input"); sent != nil {
-				var compact bytes.Buffer
-				if json.Compact(&compact, sent) != nil {
-					return Reply{}, invalid("invalid block start")
+			if started["type"] == "tool_use" {
+				if sent := js.Member(js.Member(f.raw, "content_block"), "input"); sent != nil {
+					var compact bytes.Buffer
+					if json.Compact(&compact, sent) != nil {
+						return Reply{}, invalid("invalid block start")
+					}
+					input = compact.String()
 				}
-				input = compact.String()
-			}
-			// Parsing the event kept only the last of any repeated argument.
-			if started["type"] == "tool_use" && parseUnique(f.raw) != nil {
-				repeated = true
+				// Parsing the event kept only the last of any repeated argument.
+				repeated = repeated || parseUnique(f.raw) != nil
 			}
 			open[index] = true
 			blocks = append(blocks, started)
