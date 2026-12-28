@@ -7,6 +7,7 @@ package js
 
 import (
 	"encoding/json"
+	"strings"
 	"unicode/utf16"
 	"unicode/utf8"
 )
@@ -207,6 +208,37 @@ func (p *parser) text() (string, bool) {
 		p.pos++
 	}
 	return "", false
+}
+
+// skip passes one value of a document Parse accepted, without building it.
+func (p *parser) skip() {
+	for depth := 0; p.pos < len(p.data); {
+		c := p.data[p.pos]
+		p.pos++
+		switch c {
+		case '{', '[':
+			depth++
+		case '}', ']':
+			depth--
+		case '"':
+			for p.pos < len(p.data) && p.data[p.pos] != '"' {
+				if p.data[p.pos] == '\\' {
+					p.pos++
+				}
+				p.pos++
+			}
+			p.pos++
+		case ',', ':', ' ', '\t', '\n', '\r':
+			continue
+		default:
+			for p.pos < len(p.data) && !strings.ContainsRune(",]} \t\n\r", rune(p.data[p.pos])) {
+				p.pos++
+			}
+		}
+		if depth == 0 {
+			return
+		}
+	}
 }
 
 func (p *parser) hex() (rune, bool) {

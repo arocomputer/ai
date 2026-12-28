@@ -141,13 +141,30 @@ func Encode(v any) ([]byte, error) {
 	return bytes.TrimSuffix(buf.Bytes(), []byte("\n")), nil
 }
 
-// Member returns the raw value of an object's key, matched exactly. Decoding
-// into a struct would also accept other spellings of the key's case, and so
-// could read a different value than the one that was validated.
+// Member returns the raw value of an object's key, matched exactly, from a
+// document Parse accepted. It shares data's memory. Decoding into a struct
+// would also accept other spellings of the key's case, and so could read a
+// different value than the one that was validated.
 func Member(data []byte, key string) json.RawMessage {
-	var fields map[string]json.RawMessage
-	_ = json.Unmarshal(data, &fields)
-	return fields[key]
+	p := parser{data: data}
+	var found json.RawMessage
+	if p.space(); !p.literal("{") {
+		return nil
+	}
+	for p.space(); p.pos < len(data) && data[p.pos] == '"'; p.space() {
+		name, _ := p.text()
+		p.space()
+		p.literal(":")
+		p.space()
+		start := p.pos
+		p.skip()
+		if name == key {
+			found = data[start:p.pos]
+		}
+		p.space()
+		p.literal(",")
+	}
+	return found
 }
 
 // IsObject reports whether v is a decoded JSON object.

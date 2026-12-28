@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -260,7 +261,7 @@ func decodeResponses(stream *events, onText func(string), namespace string) (Rep
 					}
 				}
 			}
-			streamed = append(streamed, item{done, js.Member(f.raw, "item")})
+			streamed = append(streamed, item{done, bytes.Clone(js.Member(f.raw, "item"))})
 		case "response.completed", "response.incomplete":
 			r, ok := js.At(data, "response").(js.Object)
 			status := js.At(r, "status")
