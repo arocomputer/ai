@@ -17,6 +17,6 @@ jobs:
       name: Automations
       deployment: false
     steps:
-      - uses: arocomputer/actions/docs@6788e6f454189018c9158040ac26678864cc2f8b # docs/v1.0.0
+      - uses: arocomputer/actions/docs@18300aae24c77b8dcc35abd0e9ec5c82fd3d152b # docs/v1.1.0
         with:
           token: ${{ secrets.BOT_TOKEN }}
